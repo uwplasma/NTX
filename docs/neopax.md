@@ -432,7 +432,7 @@ scan payload:
 
 Those helpers are documented on the [Profiles](profiles.md) page.
 
-## Recorded scans and local derivative utilities
+## Recorded scans and bounded transposes
 
 The ordinary scan builder keeps its generic reverse path. To retain the
 prepared systems for a later compact transpose, opt in explicitly:
@@ -451,13 +451,3 @@ surface_bars, Es_bar = ntx.pullback_neopax_scan_coefficient_blocks_from_primal_r
 `batched_vmec_native` pullback accepts a leading objective axis, accumulates
 compact geometry bars before the surface transpose, and requires VMEC surfaces.
 It reuses the recorded prepared systems; callers control the record's lifetime.
-
-For one prepared system,
-`solve_prepared_coefficient_vector_hessian_factorized(prepared, case)` returns
-`(value, d_nu, d_epsi, d_nunu, d_nuepsi, d_epsiepsi)`. These are derivatives
-in the resolved local `(nu_hat, epsi_hat)` coordinates and reuse one operator
-factorization. The two-directional helper returns the value and two specified
-case tangents. The prepared-support custom-VJP wrapper retains those local
-primal residuals for its reverse rule. Grouped `lowdot_two_pullbacks` views
-also expose case, geometry or complete prepared-support cotangents, including
-compact and matrix-RHS variants for callers with several objective rows.

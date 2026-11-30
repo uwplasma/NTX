@@ -1,7 +1,8 @@
-"""Recorded scan lifetimes and bounded transposes across surfaces and scan points."""
+"""Recorded NEOPAX runtime scans and bounded scalar/VMEC transposes."""
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Literal, cast, overload
@@ -10,17 +11,402 @@ import jax
 import jax.numpy as jnp
 from jax import Array
 
-from .._geometry import BoozerSurface, VmecSurface, geometry_on_grid
-from .._solver import MonoenergeticCase, PreparedMonoenergeticSystem, prepare_monoenergetic_system
-from .._solver_scan import _resolved_scan_inputs, _scan_coefficients_serial
-from ..grids import GridSpec
-from .adjoints import (
-    pullback_prepared_coefficient_vector_case_and_prepared,
-    pullback_prepared_database_coefficients_to_vmec_primitive_multi_rhs,
+from ._geometry import BoozerSurface, VmecSurface, geometry_on_grid
+from ._solver import (
+    MonoenergeticCase,
+    PreparedMonoenergeticSystem,
+    _coefficient_mode_pullback,
+    _operator_context,
+    _parameter_gradient_from_adjoint,
+    _prepared_implicit_vjp_primal,
+    _solve_factorized_adjoint,
+    prepare_monoenergetic_system,
 )
+from ._solver_scan import _resolved_scan_inputs, _scan_coefficients_serial
+from .grids import GridSpec
+from .operators import (
+    OperatorContext,
+    apply_nullspace_condition,
+    block_parameters,
+    operator_blocks_from_parameters,
+    parameter_derivative_blocks,
+    source_modes,
+)
+from .transport import coefficients_from_modes
+
+
+def _geometry_gradient_from_adjoint(
+    prepared: PreparedMonoenergeticSystem,
+    ctx: OperatorContext,
+    f1_full: Array,
+    f3_full: Array,
+    lambda1: Array,
+    lambda3: Array,
+    coefficient_bar: Array,
+):
+    """Transpose the fixed residual and direct coefficients to geometry only.
+
+    Reuse the solved modes and adjoints: ``g_bar = direct_bar - lambda.T F_g``.
+    Resolved epsilon is held fixed; callers own the outer support chain.
+    """
+
+    def _residual_and_direct_coefficients(geometry):
+        local_ctx = OperatorContext(
+            surface=prepared.surface, geometry=geometry, nu_hat=ctx.nu_hat, epsi_hat=ctx.epsi_hat
+        )
+        inputs = (geometry, prepared.d_theta, prepared.d_zeta, block_parameters(local_ctx))
+        return _compact_residual_and_direct_coefficients(
+            inputs,
+            surface=prepared.surface,
+            n_xi=int(prepared.grid.n_xi),
+            f1_full=f1_full,
+            f3_full=f3_full,
+        )
+
+    _, pullback = jax.vjp(
+        _residual_and_direct_coefficients,
+        prepared.geometry,
+    )
+    (geometry_bar,) = pullback((coefficient_bar, -lambda1, -lambda3))
+    return geometry_bar
+
+
+def _prepared_gradient_from_adjoint(
+    prepared: PreparedMonoenergeticSystem,
+    ctx: OperatorContext,
+    f1_full: Array,
+    f3_full: Array,
+    lambda1: Array,
+    lambda3: Array,
+    coefficient_bar: Array,
+):
+    """Transpose the same fixed residual to all differentiable prepared leaves.
+
+    This VJP includes surface, geometry and derivative operators without
+    differentiating a factorization or solving another primal/adjoint system.
+    """
+
+    def _residual_and_direct_coefficients(prepared_value):
+        return _compact_residual_and_direct_coefficients(
+            _compact_prepared_residual_inputs(prepared_value, ctx.nu_hat, ctx.epsi_hat),
+            surface=prepared_value.surface,
+            n_xi=int(prepared.grid.n_xi),
+            f1_full=f1_full,
+            f3_full=f3_full,
+        )
+
+    _, pullback = jax.vjp(_residual_and_direct_coefficients, prepared)
+    (prepared_bar,) = pullback((coefficient_bar, -lambda1, -lambda3))
+    return prepared_bar
+
+
+def _compact_prepared_residual_inputs(
+    prepared: PreparedMonoenergeticSystem,
+    nu_hat: Array,
+    epsi_hat: Array,
+):
+    """Return the dynamic inputs to the fixed prepared residual.
+
+    The dense residual depends on the complete prepared pytree only through
+    the geometry used by the coefficient contraction, the two derivative
+    matrices, and the compact block-parameter arrays.  Keeping this tuple
+    explicit lets the expensive residual transpose stop there; a separate,
+    small VJP subsequently chains its cotangent back to ``prepared``.
+    """
+    ctx = _operator_context(
+        prepared.surface,
+        prepared.geometry,
+        prepared.grid,
+        nu_hat,
+        epsi_hat,
+    )
+    return (
+        prepared.geometry,
+        prepared.d_theta,
+        prepared.d_zeta,
+        block_parameters(ctx),
+    )
+
+
+def _compact_residual_and_direct_coefficients(
+    compact_inputs,
+    *,
+    surface,
+    n_xi: int,
+    f1_full: Array,
+    f3_full: Array,
+):
+    """Fixed-primal residual expressed in compact prepared inputs only."""
+    geometry, d_theta, d_zeta, params = compact_inputs
+    local_ctx = OperatorContext(
+        surface=surface,
+        geometry=geometry,
+        nu_hat=params["nu_hat"],
+        epsi_hat=params["epsi_hat"],
+    )
+    source1, source3 = source_modes(local_ctx, n_xi)
+
+    def _residual(modes, source):
+        rows = []
+        for mode_index in range(n_xi + 1):
+            lower, diagonal, upper = operator_blocks_from_parameters(
+                params,
+                mode_index,
+                d_theta,
+                d_zeta,
+            )
+            if mode_index == 0:
+                diagonal, upper = apply_nullspace_condition(diagonal, upper)
+                assert upper is not None
+            row = diagonal @ modes[mode_index] - source[mode_index]
+            if mode_index > 0:
+                row = row + lower @ modes[mode_index - 1]
+            if mode_index < n_xi:
+                row = row + upper @ modes[mode_index + 1]
+            rows.append(row)
+        return jnp.stack(rows)
+
+    direct_coefficients = jnp.stack(
+        coefficients_from_modes(
+            geometry,
+            f1_full[:3],
+            f3_full[:3],
+            params["nu_hat"],
+        )
+    )
+    return (
+        direct_coefficients,
+        _residual(f1_full, source1),
+        _residual(f3_full, source3),
+    )
+
+
+def _solve_factorized_adjoint_field_pair(
+    saved_lu: Array,
+    saved_piv: Array,
+    saved_lower: Array,
+    saved_upper: Array,
+    first_field_rhs: Array,
+    second_field_rhs: Array,
+) -> tuple[Array, Array]:
+    """Solve two compatible adjoint field RHS through one matrix-RHS call.
+
+    The leading block and unknown axes are shared and a trailing RHS-column
+    axis is required. It is deliberately independent of the scalar low-dot
+    helper; scalar vector RHS must use the established scalar solve.
+    """
+
+    if first_field_rhs.ndim != 3 or second_field_rhs.shape != first_field_rhs.shape:
+        raise ValueError("Paired adjoint RHS must both have shape (mode, unknown, n_rhs).")
+    packed = _solve_factorized_adjoint(
+        saved_lu,
+        saved_piv,
+        saved_lower,
+        saved_upper,
+        jnp.concatenate([first_field_rhs, second_field_rhs], axis=-1),
+    )
+    first_solution, second_solution = jnp.split(packed, 2, axis=-1)
+    return first_solution, second_solution
+
+
+def _prepared_primal_context(prepared, case):
+    """Share local primal setup without adding solves or JIT boundaries."""
+    transport_scale = prepared.geometry.transport_psi_scale
+    epsi = case.resolved_epsi_hat(transport_scale)
+    primal = _prepared_implicit_vjp_primal(prepared, case.nu_hat, epsi)
+    ctx = _operator_context(prepared.surface, prepared.geometry, prepared.grid, case.nu_hat, epsi)
+    return transport_scale, ctx, primal
+
+
+def pullback_prepared_coefficient_vector_case_and_prepared(
+    prepared: PreparedMonoenergeticSystem,
+    case: MonoenergeticCase,
+    coefficient_bar: Array,
+) -> tuple[MonoenergeticCase, PreparedMonoenergeticSystem]:
+    """Exact grouped implicit pullback for case and complete prepared support.
+
+    The returned prepared cotangent includes every differentiable leaf of the
+    prepared NTX system.  It reuses the primal factorization and transpose
+    solutions exactly as the geometry-only API does.
+    """
+    transport_scale, ctx, primal = _prepared_primal_context(prepared, case)
+    (_coefficients, f1_full, f3_full, saved_lu, saved_piv, saved_lower, saved_upper) = primal
+    f1_bar_low, f3_bar_low, nu_hat_direct_bar = _coefficient_mode_pullback(
+        prepared.geometry, f1_full[:3], f3_full[:3], ctx.nu_hat, coefficient_bar
+    )
+    g1 = jnp.zeros_like(f1_full).at[:3].set(f1_bar_low)
+    g3 = jnp.zeros_like(f3_full).at[:3].set(f3_bar_low)
+    lambda1 = _solve_factorized_adjoint(saved_lu, saved_piv, saved_lower, saved_upper, g1)
+    lambda3 = _solve_factorized_adjoint(saved_lu, saved_piv, saved_lower, saved_upper, g3)
+    nu_hat_implicit_bar, epsi_hat_bar = _parameter_gradient_from_adjoint(
+        prepared, ctx, f1_full, f3_full, lambda1, lambda3
+    )
+    prepared_bar = _prepared_gradient_from_adjoint(
+        prepared, ctx, f1_full, f3_full, lambda1, lambda3, coefficient_bar
+    )
+    prepared_bar = _add_er_coordinate_scale_bar(prepared_bar, case, epsi_hat_bar, transport_scale)
+    case_bar = _case_cotangent_from_resolved_epsi_bar(
+        case,
+        nu_hat_bar=nu_hat_direct_bar + nu_hat_implicit_bar,
+        epsi_hat_bar=epsi_hat_bar,
+        transport_scale=transport_scale,
+    )
+    return case_bar, prepared_bar
+
+
+def pullback_prepared_database_coefficients_to_vmec_primitive_multi_rhs(
+    prepared: PreparedMonoenergeticSystem,
+    case: MonoenergeticCase,
+    coefficient_bars: Array,
+) -> tuple[MonoenergeticCase, dict[str, Array]]:
+    """Database-only base-coefficient transpose to GeometryOnGrid bars.
+
+    This is intentionally separate from the Lij low-dot helpers.  It shares
+    one prepared primal and factorization across a leading table-bar RHS axis.
+    Returning geometry bars lets a scan caller add every ``(nu, Er)`` case
+    before one exact geometry-to-surface VJP, without materialising an
+    RHS-batched prepared-system cotangent.
+    """
+    coefficient_bars = jnp.asarray(coefficient_bars)
+    if coefficient_bars.ndim != 2:
+        raise ValueError("coefficient_bars must have shape (n_rhs, n_coefficients).")
+    if case.epsi_hat is None:
+        raise ValueError("The database VMEC multi-RHS transpose requires explicit epsi_hat.")
+    _, ctx, primal = _prepared_primal_context(prepared, case)
+    (_coefficients, f1_full, f3_full, saved_lu, saved_piv, saved_lower, saved_upper) = primal
+
+    def _low_modes(one_bar):
+        return _coefficient_mode_pullback(
+            prepared.geometry, f1_full[:3], f3_full[:3], ctx.nu_hat, one_bar
+        )
+
+    f1_bar_low, f3_bar_low, nu_direct = jax.vmap(_low_modes)(coefficient_bars)
+    rhs_count = coefficient_bars.shape[0]
+    g1 = (
+        jnp.zeros((*f1_full.shape, rhs_count), dtype=f1_full.dtype)
+        .at[:3]
+        .set(jnp.moveaxis(f1_bar_low, 0, -1))
+    )
+    g3 = (
+        jnp.zeros((*f3_full.shape, rhs_count), dtype=f3_full.dtype)
+        .at[:3]
+        .set(jnp.moveaxis(f3_bar_low, 0, -1))
+    )
+    lambda1, lambda3 = _solve_factorized_adjoint_field_pair(
+        saved_lu, saved_piv, saved_lower, saved_upper, g1, g3
+    )
+
+    def _parameter_bars(carry, mode_index):
+        nu_bar, epsi_bar = carry
+        diagonal_nu, diagonal_epsi = parameter_derivative_blocks(
+            ctx, mode_index, prepared.d_theta, prepared.d_zeta
+        )
+        diagonal_nu = jax.lax.cond(
+            mode_index == 0, _zero_first_row, lambda value: value, diagonal_nu
+        )
+        diagonal_epsi = jax.lax.cond(
+            mode_index == 0, _zero_first_row, lambda value: value, diagonal_epsi
+        )
+        f1_mode = jax.lax.dynamic_index_in_dim(f1_full, mode_index, axis=0, keepdims=False)
+        f3_mode = jax.lax.dynamic_index_in_dim(f3_full, mode_index, axis=0, keepdims=False)
+        lambda1_mode = jax.lax.dynamic_index_in_dim(lambda1, mode_index, axis=0, keepdims=False)
+        lambda3_mode = jax.lax.dynamic_index_in_dim(lambda3, mode_index, axis=0, keepdims=False)
+        return (
+            nu_bar
+            - jnp.einsum("nr,n->r", lambda1_mode, diagonal_nu @ f1_mode)
+            - jnp.einsum("nr,n->r", lambda3_mode, diagonal_nu @ f3_mode),
+            epsi_bar
+            - jnp.einsum("nr,n->r", lambda1_mode, diagonal_epsi @ f1_mode)
+            - jnp.einsum("nr,n->r", lambda3_mode, diagonal_epsi @ f3_mode),
+        ), None
+
+    (nu_implicit, epsi_bars), _ = jax.lax.scan(
+        _parameter_bars,
+        (
+            jnp.zeros((rhs_count,), dtype=prepared.grid.jax_dtype),
+            jnp.zeros((rhs_count,), dtype=prepared.grid.jax_dtype),
+        ),
+        jnp.arange(prepared.grid.n_xi + 1, dtype=jnp.int32),
+    )
+    # Keep the fixed primal/factorisation and matrix-RHS adjoints above, but
+    # use the exact geometry-only residual VJP here.  The earlier analytic
+    # primitive contraction is fast for one case yet accumulates a measurable
+    # Jacobian error across the different epsi values of a database scan.
+    # This VJP is over ``GeometryOnGrid`` only: it does not materialise a
+    # prepared-system cotangent or re-solve NTX.
+    geometry_bars = jax.vmap(
+        lambda lambda1_value, lambda3_value, coefficient_bar_value: _geometry_gradient_from_adjoint(
+            prepared,
+            ctx,
+            f1_full,
+            f3_full,
+            lambda1_value,
+            lambda3_value,
+            coefficient_bar_value,
+        ),
+        in_axes=(2, 2, 0),
+    )(lambda1, lambda3, coefficient_bars)
+    return (
+        MonoenergeticCase(
+            nu_hat=nu_direct + nu_implicit,
+            epsi_hat=epsi_bars,
+            er_hat=None,
+        ),
+        geometry_bars,
+    )
+
+
+def _zero_first_row(block: Array) -> Array:
+    """Keep the fixed nullspace row independent of operator parameters."""
+    return block.at[0, :].set(jnp.zeros((block.shape[1],), dtype=block.dtype))
+
+
+def _case_cotangent_from_resolved_epsi_bar(
+    case: MonoenergeticCase,
+    *,
+    nu_hat_bar: Array,
+    epsi_hat_bar: Array,
+    transport_scale: float | Array | None,
+) -> MonoenergeticCase:
+    """Rebuild a case cotangent in the input's public coordinate system."""
+
+    if case.epsi_hat is not None:
+        return MonoenergeticCase(nu_hat=nu_hat_bar, epsi_hat=epsi_hat_bar, er_hat=None)
+    if case.er_hat is not None:
+        assert transport_scale is not None
+        return MonoenergeticCase(
+            nu_hat=nu_hat_bar,
+            epsi_hat=None,
+            er_hat=epsi_hat_bar / transport_scale,
+        )
+    return MonoenergeticCase(nu_hat=nu_hat_bar, epsi_hat=None, er_hat=None)
+
+
+def _add_er_coordinate_scale_bar(
+    prepared_bar: PreparedMonoenergeticSystem,
+    case: MonoenergeticCase,
+    epsi_hat_bar: Array,
+    transport_scale: float | Array | None,
+) -> PreparedMonoenergeticSystem:
+    """Apply ``epsi_hat = er_hat / transport_scale`` to a prepared bar."""
+
+    if case.er_hat is None:
+        return prepared_bar
+    assert transport_scale is not None
+    return dataclasses.replace(
+        prepared_bar,
+        geometry=dataclasses.replace(
+            prepared_bar.geometry,
+            transport_psi_scale=(
+                prepared_bar.geometry.transport_psi_scale
+                - epsi_hat_bar * jnp.asarray(case.er_hat) / jnp.asarray(transport_scale) ** 2
+            ),
+        ),
+    )
+
 
 if TYPE_CHECKING:
-    from .._neopax_scan import NeopaxScanCoefficientBlocks
+    from ._neopax_scan import NeopaxScanCoefficientBlocks
 
 
 @dataclass(frozen=True)
@@ -153,7 +539,7 @@ def _prepared_scan_coefficient_bar_rows_to_numeric_surface_leaves_kernel(
     JAX's tangent machinery, so the caller restores the original surface tree
     only after this compiled scan completes.
     """
-    from .._neopax import _surface_reference_bridge
+    from ._neopax import _surface_reference_bridge
 
     _, prepare_pullback = jax.vjp(
         lambda surface_value: prepare_monoenergetic_system(surface_value, grid),
@@ -196,7 +582,7 @@ def _prepared_scan_coefficient_bar_rows_to_vmec_surface_leaves_native_kernel(
     by the runtime-database boundary; the Lij and generic scan paths retain
     their existing prepared-system pullbacks.
     """
-    from .._neopax import _surface_reference_bridge
+    from ._neopax import _surface_reference_bridge
 
     rhs_count = coefficient_bars.shape[0]
     geometry_bars0 = jax.tree_util.tree_map(
@@ -301,8 +687,8 @@ def solve_neopax_scan_coefficient_blocks_prepared(
     """Build the same scan tables as the generic builder, retaining per-surface
     prepared systems only when ``return_primal_record`` is requested.
     """
-    from .._neopax import _surface_reference_bridge
-    from .._neopax_scan import NeopaxScanCoefficientBlocks
+    from ._neopax import _surface_reference_bridge
+    from ._neopax_scan import NeopaxScanCoefficientBlocks
 
     values: dict[str, list[Array]] = {name: [] for name in _COEFFICIENT_BLOCK_NAMES}
     prepared_records = []
@@ -361,7 +747,7 @@ def pullback_neopax_scan_coefficient_blocks_prepared(
     preparation. Reference-normalization fields use their ordinary JAX VJP.
     ``prepared_systems`` optionally reuses the systems saved by the primal.
     """
-    from .._neopax import _surface_reference_bridge
+    from ._neopax import _surface_reference_bridge
 
     surface_bars = []
     es_bars = []
@@ -528,7 +914,7 @@ def _structured_scan_coefficient_block_values_bwd(
     output_bars: tuple[Array, ...],
 ) -> tuple[tuple[Array, ...], Array]:
     """Transpose saved systems while keeping discrete scan grids nondifferentiable."""
-    from .._neopax_scan import NeopaxScanCoefficientBlocks
+    from ._neopax_scan import NeopaxScanCoefficientBlocks
 
     surfaces, Es = residuals
     blocks_bar = NeopaxScanCoefficientBlocks(
@@ -559,7 +945,7 @@ def solve_neopax_scan_coefficient_blocks_prepared_structured_vjp(
     grid: GridSpec,
 ) -> NeopaxScanCoefficientBlocks:
     """Prepared scan builder with an opt-in compact reverse rule."""
-    from .._neopax_scan import NeopaxScanCoefficientBlocks
+    from ._neopax_scan import NeopaxScanCoefficientBlocks
 
     surface_leaves, surface_tree = jax.tree_util.tree_flatten(surfaces)
     values = _structured_scan_coefficient_block_values(
