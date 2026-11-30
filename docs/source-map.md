@@ -31,6 +31,9 @@ grouped imports:
 - `ntx.workflows` for autodiff, profile, and imported database helpers.
 - `ntx.validation` for benchmark and validation registries.
 
+`src/ntx/_neopax_ad.py` owns recorded NEOPAX runtime scans and their
+bounded scalar and batched VMEC transposes.
+
 ## Refactoring Target
 
 The source tree should keep moving toward smaller ownership boundaries, but only

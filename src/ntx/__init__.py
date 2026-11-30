@@ -154,6 +154,13 @@ try:
 except PackageNotFoundError:
     __version__ = "0.3.0"
 
+from ._neopax_ad import (
+    NeopaxScanCoefficientPrimalRecord,
+    pullback_neopax_scan_coefficient_blocks_from_primal_record,
+    pullback_neopax_scan_coefficient_blocks_from_primal_record_batched_vmec_native,
+)
+from ._neopax_scan import NeopaxScanCoefficientBlocks
+
 __all__ = [
     "__version__",
     "BoozmnSurface",
@@ -285,4 +292,8 @@ __all__ = [
     "example_neopax_profile_autodiff",
     "example_neopax_profile_uncertainty",
     "example_bootstrap_current_robust_optimization",
+    "NeopaxScanCoefficientPrimalRecord",
+    "pullback_neopax_scan_coefficient_blocks_from_primal_record",
+    "pullback_neopax_scan_coefficient_blocks_from_primal_record_batched_vmec_native",
+    "NeopaxScanCoefficientBlocks",
 ]
