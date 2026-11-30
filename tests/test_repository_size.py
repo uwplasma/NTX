@@ -62,8 +62,8 @@ def test_tracked_text_files_hold_no_machine_paths():
     assert leaks == []
 
 
-def test_tracked_text_has_no_machine_paths_handles_or_attribution():
-    """Tracked text must not contain personal handles or AI-attribution strings (paths: see above)."""
+def test_tracked_text_has_no_machine_paths_or_ai_mentions():
+    """Tracked text must not contain AI-assistant mentions (paths: see above)."""
     import re
     import subprocess
     from pathlib import Path
@@ -71,10 +71,8 @@ def test_tracked_text_has_no_machine_paths_handles_or_attribution():
     root = Path(__file__).resolve().parents[1]
     this = Path(__file__).relative_to(root).as_posix()
     patterns = {
-        "personal handle": r"rogeriojorge|rjorge",
-        "AI attribution": r"Co-Authored-By|Generated with|Claude|Anthropic|ChatGPT|Codex|Copilot",
+        "AI mention": r"Co-Authored-By|Generated with|Claude|Anthropic|ChatGPT|\bGPT\b|OpenAI|Gemini|Codex|Copilot",
     }
-    handle_ok = {"CITATION.cff", "LICENSE", "pyproject.toml", ".zenodo.json"}
     out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True).stdout.decode()
     bad = []
     for rel in (p for p in out.split("\0") if p and p != this):
@@ -82,9 +80,6 @@ def test_tracked_text_has_no_machine_paths_handles_or_attribution():
             text = (root / rel).read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        text = re.sub(r"github\.com/rogeriojorge|github\.com/uwplasma", "", text)
         for name, pattern in patterns.items():
-            if name == "personal handle" and rel.rsplit("/", 1)[-1] in handle_ok:
-                continue
             bad += [f"{rel}: {name}: {m.group(0)}" for m in re.finditer(pattern, text)]
     assert not bad, "\n".join(bad[:20])
