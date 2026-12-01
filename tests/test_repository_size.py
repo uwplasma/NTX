@@ -71,9 +71,14 @@ def test_tracked_text_has_no_machine_paths_or_ai_mentions():
     root = Path(__file__).resolve().parents[1]
     this = Path(__file__).relative_to(root).as_posix()
     patterns = {
-        "AI mention": r"Co-Authored-By|Generated with|Claude|Anthropic|ChatGPT|\bGPT\b|OpenAI|Gemini|Codex|Copilot",
+        "AI mention": (
+            r"Co-Authored-By|Generated with|Claude|Anthropic|ChatGPT|\bGPT\b|"
+            r"OpenAI|Gemini|Codex|Copilot"
+        ),
     }
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True).stdout.decode()
+    out = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True
+    ).stdout.decode()
     bad = []
     for rel in (p for p in out.split("\0") if p and p != this):
         try:
