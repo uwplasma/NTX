@@ -686,11 +686,12 @@ through booz_xform_jax and returns the hinge
 root above `E_target` exists; it needs no root finder and is smooth in the
 boundary. `top_root(tables)` returns the largest stable root.
 
-Collisionalities outside the table axis follow the end slope of the table in
-`log10 nu`, so a `1/nu` branch keeps its law. The electron `D11` at
-`nu_hat < 1e-5` needs many Legendre modes: on W7-X the electron-root
-location moves with `n_xi` (see Limits below), so check it at the resolution
-you report.
+Energy nodes whose `nu_D / v` falls outside `nu_hat_range` (default
+`3e-5` to `3` per metre) read `D11` at the edge of the range. At low density and
+high electron temperature most electron nodes sit below that edge, and the
+electron `D11` there is the dominant uncertainty of the electron-root location:
+it needs many Legendre modes (`n_xi` of 100 or more) to converge. Check the
+roots at the resolution you report.
 
 ## Source-Code Map
 
