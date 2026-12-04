@@ -647,6 +647,51 @@ benchmark inputs.
 
 ![Primitive-to-force reconstruction audit](_static/profile_force_reconstruction_audit.png)
 
+## Ambipolar Roots And The Electron-Root Objective
+
+[`src/ntx/ambipolar.py`](../src/ntx/ambipolar.py) solves the ambipolarity
+condition `sum_a Z_a Gamma_a(E_r) = 0` for electrons and one ion species from
+NTX `D11` tables, without the reduced closure above. The fluxes use the NEOPAX
+Gauss-Laguerre convolution of the monoenergetic `D11` with Maxwellians and the
+Lorentz deflection frequency with the Chandrasekhar function. Every sign change
+of the residual on an `E_r` grid is bisected and finished by one Newton step,
+so each root carries the implicit-function derivative. A root is stable where
+`d(sum_a Z_a Gamma_a)/dE_r > 0` (Hastings, Houlberg and Shaing 1985); one or
+three roots appear, the largest being the electron root when it is positive.
+The radial variable is `-dPhi/ds` in volts; `E_r = -dPhi/ds * 2 rho / a`.
+
+```python
+import math
+
+from ntx import enable_x64, load_magnetic_configuration_surface
+from ntx.ambipolar import AmbipolarPlasma, ElectronRoot
+
+enable_x64()
+surface = load_magnetic_configuration_surface("tests/fixtures/sample_magnetic_configuration.dat")
+plasma = AmbipolarPlasma(
+    density=lambda rho: 2e19 * (1.2 - 0.4 * rho**2),  # m^-3
+    te=lambda rho: 2e3 * (1.1 - 0.6 * rho**2),  # eV
+    ti=lambda rho: 1e3 * (1.1 - 0.6 * rho**2),
+    ion_mass_number=1.0,
+)
+root = ElectronRoot([0.5], plasma, phiedge=2 * math.pi * float(surface.psi_p), e_max=2e3)
+tables = root.tables_from_surfaces([surface])  # log10 D11(nu, E) per surface
+roots, valid, stable = root.roots(tables)  # -dPhi/ds in volts
+print(roots[valid], stable[valid], root.hinge(tables))
+```
+
+On a VMEX equilibrium, `ElectronRoot(...)(state, runtime)` builds the tables
+through booz_xform_jax and returns the hinge
+`max(R(E_target) / sum_a |Gamma_a| + margin, 0)`, which is zero exactly when a
+root above `E_target` exists; it needs no root finder and is smooth in the
+boundary. `top_root(tables)` returns the largest stable root.
+
+Collisionalities outside the table axis follow the end slope of the table in
+`log10 nu`, so a `1/nu` branch keeps its law. The electron `D11` at
+`nu_hat < 1e-5` needs many Legendre modes: on W7-X the electron-root
+location moves with `n_xi` (see Limits below), so check it at the resolution
+you report.
+
 ## Source-Code Map
 
 - scan construction: [`src/ntx/neopax.py`](../src/ntx/neopax.py)

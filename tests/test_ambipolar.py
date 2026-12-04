@@ -127,13 +127,13 @@ def test_one_over_nu_ion_root_matches_the_thermodiffusion_integral():
     ``nu_D ~ v^-3`` it is 5, the textbook thermodiffusion factor 7/2 (Hastings,
     Houlberg and Shaing 1985; Maassberg et al. 1999); the Chandrasekhar factor
     lowers it slightly. The reference integral is an independent adaptive
-    quadrature, so this checks the speed convolution, the force and the
-    collisionality continuation below the table.
+    quadrature, so this checks the speed convolution and the force.
     """
     from scipy.integrate import quad
     from scipy.special import erf
 
-    root = amb.ElectronRoot([0.5], _hydrogen(1000.0, 1000.0), 1.0, e_max=5.0e3, n_er=11, n_energy=8)
+    # At 300 eV every ion energy node lies inside the collisionality axis.
+    root = amb.ElectronRoot([0.5], _hydrogen(300.0, 300.0), 1.0, e_max=2.0e3, n_er=11, n_energy=8)
     tables = _model_tables(root, lambda nu, e: 1.0e-4 / nu + 0.0 * e)
     p = {k: np.asarray(v) for k, v in root.local[0].items()}
     roots, valid, _ = amb.ambipolar_roots(

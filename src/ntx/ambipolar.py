@@ -110,22 +110,6 @@ class _Axes:
     v: np.ndarray  # (2, n_energy) speeds
 
 
-def _log_d11(axes, d11_log, x, y):
-    """``log10 D11`` at ``(x, y)``, continued linearly in ``log10 nu`` beyond the table.
-
-    Collisionalities outside the axis keep the end slope of the interpolant, so a
-    ``1/nu`` (slope -1) or ``sqrt(nu)`` (slope 1/2) branch extends with its own law
-    instead of freezing at the table edge.
-    """
-    xc = jnp.clip(x, axes.nu[0], axes.nu[-1])
-    value, slope = jax.jvp(
-        lambda xq: interp2d_at(axes.nu, axes.e, d11_log, xq, y, method="pchip"),
-        (xc,),
-        (jnp.ones_like(xc),),
-    )
-    return value + slope * (x - xc)
-
-
 def _species_flux(d11_log, axes, p, er_s, psi_p, k_nodes, k_weights) -> Array:
     """Particle flux per species, shape ``(*er_s.shape, 2)``; ``d11_log`` is ``log10 D11``."""
     er_s = jnp.asarray(er_s)
@@ -135,9 +119,9 @@ def _species_flux(d11_log, axes, p, er_s, psi_p, k_nodes, k_weights) -> Array:
         e_hat = jnp.abs(er_s)[..., None] / (psi_p * axes.v[a])
         y = jnp.log10(e_hat + axes.floor)
         x = jnp.broadcast_to(jnp.log10(axes.nu_hat[a]), y.shape)
-        d11 = 10.0 ** jax.vmap(partial(_log_d11, axes, d11_log))(
-            x.reshape(-1), y.reshape(-1)
-        ).reshape(y.shape)
+        d11 = 10.0 ** jax.vmap(
+            lambda xq, yq: interp2d_at(axes.nu, axes.e, d11_log, xq, yq, method="pchip")
+        )(x.reshape(-1), y.reshape(-1)).reshape(y.shape)
         force = (
             p["dlnn"][a] - p["q"][a] * er_s[..., None] / p["t"][a] + (k_nodes - 1.5) * p["dlnt"][a]
         )
@@ -217,8 +201,8 @@ class ElectronRoot:
         The axes depend on the plasma only, never on the geometry, so they stay
         constant while the equilibrium is optimized and the tables remain
         differentiable. The collisionality axis spans the per-energy-node
-        ``nu_D / v`` of both species, clipped to ``nu_hat_range``; nodes outside
-        it extrapolate along the end slope of the table in ``log10 nu``. The field
+        ``nu_D / v`` of both species, clipped to ``nu_hat_range``; energy nodes
+        outside it read ``D11`` at the nearest edge of the range. The field
         axis starts at zero and then spans three decades above a floor of
         ``1e-3 * e_max`` (in volts), where ``log10`` stays smooth.
         """
@@ -246,7 +230,7 @@ class ElectronRoot:
                     e=np.log10(e_hat + floor),
                     e_hat=e_hat,
                     floor=floor,
-                    nu_hat=nu_hat,
+                    nu_hat=np.clip(nu_hat, 10.0**lo, 10.0**hi),
                     v=np.asarray(v),
                 )
             )
