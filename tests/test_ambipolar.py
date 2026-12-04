@@ -105,6 +105,112 @@ def test_electron_root_tables_use_vmex_surfaces(monkeypatch):
     assert calls["s_values"] == (0.25,) and calls["signgs"] == -1
 
 
+def _hydrogen(te, ti):
+    return amb.AmbipolarPlasma(
+        density=lambda r: 2.0e19 * (1.2 - 0.4 * r**2),
+        te=lambda r: te * (1.1 - 0.6 * r**2),
+        ti=lambda r: ti * (1.1 - 0.6 * r**2),
+        ion_mass_number=1.0,
+    )
+
+
+def _model_tables(root, d11):
+    """``log10 D11`` of a model ``d11(nu_hat, E_hat)`` on the axes of ``root``."""
+    ax = root.axes[0]
+    return jnp.log10(d11(10.0 ** ax.nu[:, None], ax.e_hat[None, :]))[None]
+
+
+def test_one_over_nu_ion_root_matches_the_thermodiffusion_integral():
+    """In the 1/nu regime the ion flux vanishes at E = (T/e)(n'/n + (<K> - 3/2) T'/T).
+
+    ``<K>`` is the mean of ``K`` under the weight ``K^2 exp(-K) / nu_D(K)``. For
+    ``nu_D ~ v^-3`` it is 5, the textbook thermodiffusion factor 7/2 (Hastings,
+    Houlberg and Shaing 1985; Maassberg et al. 1999); the Chandrasekhar factor
+    lowers it slightly. The reference integral is an independent adaptive
+    quadrature, so this checks the speed convolution, the force and the
+    collisionality continuation below the table.
+    """
+    from scipy.integrate import quad
+    from scipy.special import erf
+
+    root = amb.ElectronRoot([0.5], _hydrogen(1000.0, 1000.0), 1.0, e_max=5.0e3, n_er=11, n_energy=8)
+    tables = _model_tables(root, lambda nu, e: 1.0e-4 / nu + 0.0 * e)
+    p = {k: np.asarray(v) for k, v in root.local[0].items()}
+    roots, valid, _ = amb.ambipolar_roots(
+        lambda e, t: root.flux(e, t, 0)[..., 1], root.er_grid, tables
+    )
+    assert int(valid.sum()) == 1
+
+    def nu_d_over_v(k):  # ions on ions and electrons
+        v = np.sqrt(2.0 * p["t"][1] / p["m"][1] * k)
+        x = v / np.sqrt(2.0 * p["t"] / p["m"])
+        chandrasekhar = (erf(x) - 2.0 * x * np.exp(-(x**2)) / np.sqrt(np.pi)) / (2.0 * x**2)
+        return np.sum(p["n"] * p["q"] ** 2 * (erf(x) - chandrasekhar)) / v**4
+
+    moment = [quad(lambda k, j=j: k**j * np.exp(-k) / nu_d_over_v(k), 0, 80)[0] for j in (2, 3)]
+    factor = moment[1] / moment[0] - 1.5
+    expected = p["t"][1] / p["q"][1] * (p["dlnn"][1] + factor * p["dlnt"][1])
+    np.testing.assert_allclose(float(roots[valid][0]), expected, rtol=1.0e-5)
+    assert 3.2 < factor < 3.5
+
+
+def test_roots_bifurcate_from_ion_to_electron_root_with_electron_temperature():
+    """1/nu plus sqrt(nu) model: one ion root, then three roots, then one electron root."""
+
+    def d11(nu, e):
+        return 1.0e-4 / (nu + e**1.5 / np.sqrt(nu))
+
+    found = {}
+    for te in (1000.0, 2000.0, 6000.0):
+        root = amb.ElectronRoot(
+            [0.5], _hydrogen(te, 1000.0), 1.0, e_max=2.0e4, n_er=101, n_energy=6
+        )
+        roots, valid, stable = root.roots(_model_tables(root, d11))
+        found[te] = (np.asarray(roots[0])[valid[0]], np.asarray(stable[0])[valid[0]])
+    (ion,), (ion_stable,) = found[1000.0]
+    assert ion < 0.0 and ion_stable
+    three, three_stable = found[2000.0]
+    assert three[0] < 0.0 < three[2] and three_stable.tolist() == [True, False, True]
+    (electron,), (electron_stable,) = found[6000.0]
+    assert electron > three[2] > 0.0 and electron_stable
+
+
+def test_root_and_hinge_derivatives_through_ntx_match_finite_differences():
+    """Forward and reverse derivatives of the top root and the hinge in a Boozer harmonic."""
+    from dataclasses import replace
+
+    from ntx import load_magnetic_configuration_surface
+
+    surface = load_magnetic_configuration_surface(
+        Path(__file__).parent / "fixtures" / "sample_magnetic_configuration.dat"
+    )
+    root = amb.ElectronRoot(
+        [0.5],
+        _hydrogen(2000.0, 1000.0),
+        2.0 * np.pi * float(surface.psi_p),
+        e_target=-500.0,
+        margin=0.5,
+        e_max=2.0e3,
+        n_er=41,
+        grid=GridSpec(5, 5, 6),
+        n_energy=4,
+        n_nu=3,
+        n_field=3,
+    )
+
+    def outputs(scale):
+        b_cos = surface.b_cos.at[1:].multiply(scale)
+        tables = root.tables_from_surfaces([replace(surface, b_cos=b_cos)])
+        return jnp.stack([root.top_root(tables)[0], root.hinge(tables)[0]])
+
+    value = outputs(1.0)
+    assert bool(jnp.all(jnp.isfinite(value))) and float(value[1]) > 0.0
+    h = 1.0e-4
+    fd = (outputs(1.0 + h) - outputs(1.0 - h)) / (2.0 * h)
+    np.testing.assert_allclose(jax.jacfwd(outputs)(1.0), fd, rtol=1.0e-5)
+    np.testing.assert_allclose(jax.jacrev(outputs)(1.0), fd, rtol=1.0e-5)
+
+
 @pytest.mark.skipif(
     os.environ.get("NTX_RUN_BOUNDARY_AUTODIFF") != "1",
     reason="needs vmex; the reverse-mode compile takes minutes (NTX_RUN_BOUNDARY_AUTODIFF=1)",
