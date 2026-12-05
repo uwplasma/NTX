@@ -111,28 +111,27 @@ def _nu_over_v(p: dict[str, Array], ln_lambda: float, v: Array) -> Array:
 class _Axes:
     """Concrete table axes and per-node kinematics for one surface."""
 
-    e_hat: np.ndarray  # |E_psi_hat| nodes of the field axis, the first is zero
-    floor: float  # the field axis is log10(e_hat + floor)
+    er: np.ndarray  # |er_s| nodes in volts, the first is zero; the axis is log10(er + floor)
+    floor: float
+    e_hat: np.ndarray  # (2, n_energy, n_field) |E_psi| / v of every table entry
     nu_hat: np.ndarray  # (2, n_energy) nu_D / v: the collisionality of each table row
     v: np.ndarray  # (2, n_energy) speeds
 
 
-def _species_flux(d11_log, axes, p, er_s, psi_p, k_nodes, k_weights) -> Array:
+def _species_flux(d11_log, axes, p, er_s, k_nodes, k_weights) -> Array:
     """Particle flux per species, shape ``(*er_s.shape, 2)``.
 
     ``d11_log`` is ``log10 D11`` over ``(species, energy node, field)``; each row
     is interpolated in the field only.
     """
     er_s = jnp.asarray(er_s)
-    field = jnp.log10(axes.e_hat + axes.floor)
-    along_field = jax.vmap(
-        lambda row, yq: interp1d(yq, field, row, method="pchip"), in_axes=(0, -1), out_axes=-1
-    )
+    field = jnp.log10(axes.er + axes.floor)
+    y = jnp.log10(jnp.abs(er_s) + axes.floor)
+    along_field = jax.vmap(lambda row: interp1d(y, field, row, method="pchip"), out_axes=-1)
     out = []
     for a in range(2):
         vth = jnp.sqrt(2.0 * p["t"][a] / p["m"][a])
-        e_hat = jnp.abs(er_s)[..., None] / (psi_p * axes.v[a])
-        d11 = 10.0 ** along_field(d11_log[a], jnp.log10(e_hat + axes.floor))
+        d11 = 10.0 ** along_field(d11_log[a])
         force = (
             p["dlnn"][a] - p["q"][a] * er_s[..., None] / p["t"][a] + (k_nodes - 1.5) * p["dlnt"][a]
         )
@@ -219,8 +218,9 @@ class ElectronRoot:
         constant while the equilibrium is optimized and the tables remain
         differentiable. Each table row sits exactly at the ``nu_D / v`` of one
         species and energy node, so only the field is interpolated. The field
-        axis starts at zero and then spans three decades above a floor of
-        ``1e-3 * e_max`` (in volts), where ``log10`` stays smooth.
+        axis is shared by every row in ``er_s``: zero, then three decades up to
+        ``e_max`` above a floor of ``1e-3 * e_max`` where ``log10`` stays
+        smooth; each row converts it to its own ``|E_psi| / v``.
         ``nu_hat_range`` clips the row collisionalities (for example to stay
         where the solve converges); clipping warns with the share of each
         species' ``1/nu``-weighted flux that moves.
@@ -250,9 +250,11 @@ class ElectronRoot:
                         stacklevel=2,
                     )
                 nu_hat = clipped
-            floor = 1.0e-3 * e_max / (self.psi_p * float(v.min()))
-            e_hat = np.concatenate([[0.0], np.geomspace(3.0 * floor, 1.0e3 * floor, n_field - 1)])
-            self.axes.append(_Axes(e_hat=e_hat, floor=floor, nu_hat=nu_hat, v=np.asarray(v)))
+            er = np.concatenate([[0.0], np.geomspace(3.0e-3, 1.0, n_field - 1) * e_max])
+            e_hat = er / (self.psi_p * np.asarray(v)[..., None])
+            self.axes.append(
+                _Axes(er=er, floor=1.0e-3 * e_max, e_hat=e_hat, nu_hat=nu_hat, v=np.asarray(v))
+            )
 
     def tables(self, state, runtime) -> Array:
         """``log10 D11`` over ``(surface, species, energy node, field)`` from a VMEX state."""
@@ -281,11 +283,10 @@ class ElectronRoot:
                     )
             except jax.errors.TracerArrayConversionError:
                 pass
-            nu, eh = jnp.meshgrid(
-                jnp.asarray(ax.nu_hat).reshape(-1), jnp.asarray(ax.e_hat), indexing="ij"
-            )
+            eh = jnp.asarray(ax.e_hat).reshape(-1, len(ax.er))
+            nu = jnp.broadcast_to(jnp.asarray(ax.nu_hat).reshape(-1, 1), eh.shape)
             d11 = solve_monoenergetic_scan(surface, self.grid, nu, epsi_hat=eh)["D11"]
-            tables.append(jnp.log10(jnp.maximum(d11, 1.0e-300)).reshape(2, -1, eh.shape[1]))
+            tables.append(jnp.log10(jnp.maximum(d11, 1.0e-300)).reshape(ax.e_hat.shape))
         return jnp.stack(tables)
 
     def flux(self, er_s: Array, tables: Array, surface: int) -> Array:
@@ -295,7 +296,6 @@ class ElectronRoot:
             self.axes[surface],
             self.local[surface],
             er_s,
-            self.psi_p,
             self.k_nodes,
             self.k_weights,
         )

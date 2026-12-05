@@ -42,10 +42,11 @@ def _small_root(**kwargs):
 
 
 def _synthetic_tables(root, tilt):
-    """Smooth ``log10 D11`` per (species, node, field) whose field dependence is set by ``tilt``."""
+    """Smooth ``log10 D11`` per (species, node, field); ``tilt`` sets the ion field dependence."""
     ax = root.axes[0]
-    field = jnp.linspace(0.0, 1.0, len(ax.e_hat))
-    return (-3.0 + 0.05 * jnp.log10(ax.nu_hat)[..., None] + tilt * field)[None]
+    field = jnp.linspace(0.0, 1.0, len(ax.er))
+    ion_only = jnp.asarray([0.0, 1.0])[:, None, None]
+    return (-3.0 + 0.05 * jnp.log10(ax.nu_hat)[..., None] + tilt * ion_only * field)[None]
 
 
 def test_ambipolar_roots_finds_every_root_with_implicit_derivative():
