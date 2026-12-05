@@ -333,7 +333,7 @@ class ElectronRoot:
             out.append(jnp.maximum(ratio + self.margin, 0.0))
         return jnp.stack(out)
 
-    def convergence_check(self, surfaces, grid: GridSpec, n_field: int = 10) -> Array:
+    def convergence_check(self, surfaces, grid: GridSpec, n_field: int = 12) -> Array:
         """Top roots at this resolution and at ``grid`` with ``n_field`` field nodes.
 
         Returns ``(len(rho), 2)``: column 0 at the object's settings, column 1 at
