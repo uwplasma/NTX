@@ -682,16 +682,36 @@ print(roots[valid], stable[valid], root.hinge(tables))
 
 On a VMEX equilibrium, `ElectronRoot(...)(state, runtime)` builds the tables
 through booz_xform_jax and returns the hinge
-`max(R(E_target) / sum_a |Gamma_a| + margin, 0)`, which is zero exactly when a
-root above `E_target` exists; it needs no root finder and is smooth in the
-boundary. `top_root(tables)` returns the largest stable root.
+`max(R(E_target) / sum_a |Gamma_a| + margin, 0)` with `R = sum_a Z_a Gamma_a`
+(`Gamma_i - Gamma_e` for `Z = 1`). It needs no root finder and is smooth in the
+boundary. A hinge of zero implies a root above `E_target`, but not the reverse:
+with `E_target` between the ion and the unstable root, `R(E_target) > 0` even
+though an electron root exists. Choose `E_target` above the expected unstable
+root. `top_root(tables)` returns the largest stable root.
 
-Energy nodes whose `nu_D / v` falls outside `nu_hat_range` (default
-`3e-5` to `3` per metre) read `D11` at the edge of the range. At low density and
-high electron temperature most electron nodes sit below that edge, and the
-electron `D11` there is the dominant uncertainty of the electron-root location:
-it needs many Legendre modes (`n_xi` of 100 or more) to converge. Check the
-roots at the resolution you report.
+Model and numerics:
+
+- Each table row is solved at the `nu_D / v` of one species and Gauss-Laguerre
+  node (`2 * n_energy` rows), so only the field `|E_psi| / v` is interpolated.
+  `nu_hat_range` optionally clips the rows and warns with the share of each
+  species' `1/nu`-weighted flux that moves.
+- Only `D11` enters: momentum conservation and the `D13` terms are omitted. The
+  model does not apply to (quasi-)symmetric fields, which are intrinsically
+  ambipolar; on an axisymmetric surface it returns a spurious root, and
+  `tables_from_surfaces` warns.
+- One `ln_lambda` serves every species pair. Fluxes are in relative units: the
+  factors common to all species do not move the roots.
+- Roots come from sign changes on `er_grid`. An unstable and an electron root
+  closer than one grid spacing give no sign change, so the top root drops to
+  the ion root slightly before the true fold.
+- The defaults (`GridSpec(9, 9, 40)`, `n_field = 6`) are for speed inside an
+  optimization. The electron `D11` at `nu_hat` below about `1e-5` needs `n_xi`
+  of 100 or more. Check the roots you report with
+  `root.convergence_check(surfaces, GridSpec(15, 37, 120))`, which returns the
+  top roots at both resolutions.
+- Boozer `.bc` files write `B = sum b_mn cos(m theta - n N zeta)`; NTX uses
+  `cos(m theta + n N zeta)`, so negate `n` when building a `BoozerSurface` from
+  them. On W7-X the wrong sign moves the rho = 0.3 electron root by about 45%.
 
 ## Source-Code Map
 
