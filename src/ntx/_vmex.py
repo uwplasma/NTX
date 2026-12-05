@@ -219,6 +219,11 @@ def _core_boozer_inputs_from_state(*, vmex, state, runtime, s_values):
     # The VMEC full mesh is uniform in s; building it from the static size keeps
     # the surface lookup concrete when the runtime is traced (inside jit or grad).
     s_full = np.linspace(0.0, 1.0, int(runtime.setup.s_full.shape[0]))
+    try:
+        if not np.allclose(np.asarray(runtime.setup.s_full), s_full):
+            raise ValueError("the VMEC full mesh must be uniform in s")
+    except jax.errors.TracerArrayConversionError:
+        pass
     s_half = 0.5 * (s_full[:-1] + s_full[1:])
     if s_values is None:
         rows = list(range(1, int(s_half.size) + 1))

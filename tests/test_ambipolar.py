@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,10 +11,10 @@ import numpy as np
 import pytest
 
 import ntx.ambipolar as amb
-from ntx import surface_from_vmex_vmec_wout_file
+from ntx import load_magnetic_configuration_surface
 from ntx.grids import GridSpec
 
-SAMPLE_WOUT = Path(__file__).parent / "fixtures" / "sample_wout.nc"
+SAMPLE = Path(__file__).parent / "fixtures" / "sample_magnetic_configuration.dat"
 
 
 def _plasma():
@@ -31,7 +32,6 @@ def _small_root(**kwargs):
         1.0,
         e_max=2.0e4,
         n_energy=4,
-        n_nu=3,
         n_field=3,
         n_er=41,
         grid=GridSpec(5, 5, 4),
@@ -42,10 +42,10 @@ def _small_root(**kwargs):
 
 
 def _synthetic_tables(root, tilt):
-    """Smooth ``log10 D11`` table whose field dependence is set by ``tilt``."""
-    nu = jnp.linspace(-1.0, 1.0, 3)[:, None]
-    e = jnp.linspace(0.0, 1.0, 3)[None, :]
-    return (-3.0 + 0.2 * nu + tilt * e)[None]
+    """Smooth ``log10 D11`` per (species, node, field) whose field dependence is set by ``tilt``."""
+    ax = root.axes[0]
+    field = jnp.linspace(0.0, 1.0, len(ax.e_hat))
+    return (-3.0 + 0.05 * jnp.log10(ax.nu_hat)[..., None] + tilt * field)[None]
 
 
 def test_ambipolar_roots_finds_every_root_with_implicit_derivative():
@@ -96,12 +96,12 @@ def test_electron_root_tables_use_vmex_surfaces(monkeypatch):
 
     def fake_surfaces(**kwargs):
         calls.update(kwargs)
-        return (surface_from_vmex_vmec_wout_file(SAMPLE_WOUT, s=0.25),)
+        return (load_magnetic_configuration_surface(SAMPLE),)
 
     monkeypatch.setattr(amb, "surfaces_from_vmex_state", fake_surfaces)
     runtime = SimpleNamespace(setup=SimpleNamespace(signgs=-1))
     tables = root.tables(object(), runtime)
-    assert tables.shape == (1, 3, 3) and bool(jnp.all(jnp.isfinite(tables)))
+    assert tables.shape == (1, 2, 4, 3) and bool(jnp.all(jnp.isfinite(tables)))
     assert calls["s_values"] == (0.25,) and calls["signgs"] == -1
 
 
@@ -117,7 +117,7 @@ def _hydrogen(te, ti):
 def _model_tables(root, d11):
     """``log10 D11`` of a model ``d11(nu_hat, E_hat)`` on the axes of ``root``."""
     ax = root.axes[0]
-    return jnp.log10(d11(10.0 ** ax.nu[:, None], ax.e_hat[None, :]))[None]
+    return jnp.log10(d11(ax.nu_hat[..., None], ax.e_hat))[None]
 
 
 def test_one_over_nu_ion_root_matches_the_thermodiffusion_integral():
@@ -132,7 +132,6 @@ def test_one_over_nu_ion_root_matches_the_thermodiffusion_integral():
     from scipy.integrate import quad
     from scipy.special import erf
 
-    # At 300 eV every ion energy node lies inside the collisionality axis.
     root = amb.ElectronRoot([0.5], _hydrogen(300.0, 300.0), 1.0, e_max=2.0e3, n_er=11, n_energy=8)
     tables = _model_tables(root, lambda nu, e: 1.0e-4 / nu + 0.0 * e)
     p = {k: np.asarray(v) for k, v in root.local[0].items()}
@@ -177,13 +176,7 @@ def test_roots_bifurcate_from_ion_to_electron_root_with_electron_temperature():
 
 def test_root_and_hinge_derivatives_through_ntx_match_finite_differences():
     """Forward and reverse derivatives of the top root and the hinge in a Boozer harmonic."""
-    from dataclasses import replace
-
-    from ntx import load_magnetic_configuration_surface
-
-    surface = load_magnetic_configuration_surface(
-        Path(__file__).parent / "fixtures" / "sample_magnetic_configuration.dat"
-    )
+    surface = load_magnetic_configuration_surface(SAMPLE)
     root = amb.ElectronRoot(
         [0.5],
         _hydrogen(2000.0, 1000.0),
@@ -194,7 +187,6 @@ def test_root_and_hinge_derivatives_through_ntx_match_finite_differences():
         n_er=41,
         grid=GridSpec(5, 5, 6),
         n_energy=4,
-        n_nu=3,
         n_field=3,
     )
 
@@ -211,14 +203,73 @@ def test_root_and_hinge_derivatives_through_ntx_match_finite_differences():
     np.testing.assert_allclose(jax.jacrev(outputs)(1.0), fd, rtol=1.0e-5)
 
 
+def test_root_on_a_grid_node_and_a_flux_free_hinge():
+    flat = amb.AmbipolarPlasma(
+        density=lambda r: 1.0e19 + 0.0 * r,
+        te=lambda r: 1.0e3 + 0.0 * r,
+        ti=lambda r: 1.0e3 + 0.0 * r,
+    )
+    root = amb.ElectronRoot([0.5], flat, 1.0, e_max=1.0e3, n_er=11, n_energy=4, n_field=3)
+    tables = _synthetic_tables(root, 0.0)
+    roots, valid, stable = root.roots(tables)
+    # Without gradients the only root is E = 0, a node of the odd grid.
+    assert int(valid[0].sum()) == 1 and bool(stable[0][valid[0]][0])
+    np.testing.assert_allclose(np.asarray(roots[0])[np.asarray(valid[0])], [0.0], atol=1.0e-9)
+    assert float(root.hinge(tables)[0]) == pytest.approx(root.margin)
+
+
+def test_field_normalization_and_ion_charge():
+    """The field enters only as ``er_s / psi_p``, and ``n_i = n_e / Z``."""
+
+    def d11(nu, e):
+        return 1.0e-4 / (nu + e**1.5 / np.sqrt(nu))
+
+    found = []
+    for phiedge, scale in ((1.0, 1.0), (2.0, 2.0)):
+        root = amb.ElectronRoot([0.5], _hydrogen(2000.0, 1000.0), phiedge, e_max=2.0e4, n_er=101)
+        roots, valid, _ = root.roots(_model_tables(root, lambda nu, e, c=scale: d11(nu, c * e)))
+        found.append(np.asarray(roots[0])[np.asarray(valid[0])])
+    np.testing.assert_allclose(found[0], found[1], rtol=1.0e-8)
+    assert len(found[0]) == 3
+
+    helium = amb.AmbipolarPlasma(
+        density=lambda r: 2.0e19 + 0.0 * r,
+        te=lambda r: 1.0e3 + 0.0 * r,
+        ti=lambda r: 1.0e3 + 0.0 * r,
+        ion_mass_number=4.0,
+        ion_charge=2.0,
+    )
+    p = amb.ElectronRoot([0.5], helium, 1.0, n_energy=4, n_field=3).local[0]
+    np.testing.assert_allclose(
+        np.asarray(p["q"] * p["n"]), [-2.0e19 * amb.E_CHARGE, 2.0e19 * amb.E_CHARGE]
+    )
+
+
+def test_float32_collisionality_is_finite():
+    p = amb._local_plasma(_hydrogen(2000.0, 1000.0), 0.5)
+    p32 = {k: jnp.asarray(v, dtype=jnp.float32) for k, v in p.items()}
+    v = jnp.sqrt(2.0 * p32["t"][:, None] / p32["m"][:, None] * jnp.asarray([0.5, 2.0], jnp.float32))
+    nu32 = amb._nu_over_v(p32, 17.0, v)
+    assert nu32.dtype == jnp.float32 and bool(jnp.all(jnp.isfinite(nu32)))
+    np.testing.assert_allclose(nu32, amb._nu_over_v(p, 17.0, v.astype(p["t"].dtype)), rtol=1.0e-4)
+
+
+def test_clipping_and_axisymmetry_warn():
+    with pytest.warns(UserWarning, match="1/nu flux weight"):
+        amb.ElectronRoot([0.5], _hydrogen(2000.0, 1000.0), 1.0, nu_hat_range=(1.0e-3, 1.0))
+    surface = load_magnetic_configuration_surface(SAMPLE)
+    tokamak = replace(surface, n=0 * surface.n)
+    root = _small_root()
+    with pytest.warns(UserWarning, match="axisymmetric"):
+        root.tables_from_surfaces([tokamak])
+
+
 @pytest.mark.skipif(
     os.environ.get("NTX_RUN_BOUNDARY_AUTODIFF") != "1",
     reason="needs vmex; the reverse-mode compile takes minutes (NTX_RUN_BOUNDARY_AUTODIFF=1)",
 )
 def test_top_root_gradient_matches_central_differences_through_vmex():
     """d(top root)/d(boundary) through VMEX, Boozer and NTX against central differences."""
-    from dataclasses import replace
-
     import vmex as vj
     from vmex import optimize as opt
 
