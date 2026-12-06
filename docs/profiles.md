@@ -704,14 +704,18 @@ Model and numerics:
 - Roots come from sign changes on `er_grid`. An unstable and an electron root
   closer than one grid spacing give no sign change, so the top root drops to
   the ion root slightly before the true fold.
-- The defaults (`GridSpec(9, 9, 40)`, `n_field = 6`) are for speed inside an
-  optimization and are not converged: on the W7-X standard configuration they
-  move the electron root by up to 45% and give a spurious three-root structure
-  at rho = 0.6. The electron `D11` at `nu_hat` below about `1e-5` needs `n_xi`
-  of 100 or more; `GridSpec(15, 37, 160)` with `n_field = 12` is within 1.2%
-  of `D11` solved without a table at every node and field. Check the roots you
-  report with `root.convergence_check(surfaces, GridSpec(15, 37, 160))`, which
-  returns the top roots at both resolutions.
+- The defaults (`GridSpec(15, 37, 160)`, `n_field = 12`) are within 1.2% of
+  `D11` solved without a table at every node and field on the W7-X standard
+  configuration. The electron `D11` at `nu_hat` below about `1e-5` needs `n_xi`
+  of 100 or more. For speed inside an optimization pass
+  `grid=GridSpec(9, 9, 40), n_field=6` (about 44 times cheaper per table): on
+  W7-X it moves the electron root by up to 45% and gives a spurious three-root
+  structure at rho = 0.6, so check the roots you report with
+  `root.convergence_check(surfaces, GridSpec(15, 37, 160))`, which returns the
+  top roots at both resolutions.
+- A surface is treated as axisymmetric, with a warning, when no `n != 0`
+  harmonic of `|B|` exceeds `1e-10` of the largest one, including `n != 0`
+  modes that are present with zero amplitude.
 - Boozer `.bc` files write `B = sum b_mn cos(m theta - n N zeta)`; NTX uses
   `cos(m theta + n N zeta)`, so negate `n` when building a `BoozerSurface` from
   them. On W7-X the wrong sign moves the rho = 0.3 electron root by about 45%.

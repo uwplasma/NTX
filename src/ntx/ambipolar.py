@@ -174,6 +174,23 @@ def ambipolar_roots(
     return jnp.where(valid, roots, jnp.nan), valid, valid & (slope > 0.0)
 
 
+def _axisymmetric(surface) -> bool:
+    """True when no ``n != 0`` harmonic of ``|B|`` exceeds 1e-10 of the largest one.
+
+    Zero-amplitude ``n != 0`` modes (a tokamak run with ``ntor > 0``, say) leave
+    the field axisymmetric, so amplitudes are checked, not mode numbers; under
+    tracing only the mode numbers are known.
+    """
+    nonaxi = np.asarray(surface.n) != 0
+    try:
+        amp = np.abs(np.asarray(surface.b_cos))
+        if surface.b_sin is not None:
+            amp = np.maximum(amp, np.abs(np.asarray(surface.b_sin)))
+    except jax.errors.TracerArrayConversionError:
+        return not nonaxi.any()
+    return not np.any(amp[nonaxi] > 1.0e-10 * amp.max())
+
+
 class ElectronRoot:
     """Electron-root objective and diagnostics for a VMEX equilibrium.
 
@@ -190,9 +207,11 @@ class ElectronRoot:
 
     ``phiedge`` is the edge toroidal flux in webers. ``e_target`` and the root
     search ``[-e_max, e_max]`` are ``-dPhi/ds`` in volts; ``e_max`` also sets
-    the field axis of the ``D11`` tables. The default resolution is for speed
-    inside an optimization; check roots you report with
-    :meth:`convergence_check`.
+    the field axis of the ``D11`` tables. The default resolution,
+    ``GridSpec(15, 37, 160)`` with ``n_field = 12``, is converged on the W7-X
+    standard configuration; inside an optimization ``GridSpec(9, 9, 40)`` with
+    ``n_field = 6`` is about 44 times cheaper but not converged, so check roots
+    you report with :meth:`convergence_check`.
     """
 
     def __init__(
@@ -208,7 +227,7 @@ class ElectronRoot:
         mboz: int = 10,
         nboz: int = 10,
         n_energy: int = 10,
-        n_field: int = 6,
+        n_field: int = 12,
         n_er: int = 161,
         nu_hat_range: tuple[float, float] | None = None,
     ):
@@ -229,7 +248,7 @@ class ElectronRoot:
         self.plasma = plasma
         self.psi_p = abs(float(phiedge)) / (2.0 * np.pi)
         self.e_target, self.margin = float(e_target), float(margin)
-        self.grid = GridSpec(9, 9, 40) if grid is None else grid
+        self.grid = GridSpec(15, 37, 160) if grid is None else grid
         self.mboz, self.nboz = int(mboz), int(nboz)
         self.er_grid = jnp.linspace(-e_max, e_max, n_er)
         nodes, weights = np.polynomial.laguerre.laggauss(n_energy)
@@ -275,10 +294,11 @@ class ElectronRoot:
         tables = []
         for surface, ax in zip(surfaces, self.axes, strict=True):
             try:
-                if not np.any(np.asarray(surface.n)):
+                if _axisymmetric(surface):
                     warnings.warn(
-                        "axisymmetric surface: the D11-only model is not intrinsically "
-                        "ambipolar there and its roots are spurious",
+                        "axisymmetric surface (no n != 0 harmonic of |B| above 1e-10 of the "
+                        "largest): the D11-only model is not intrinsically ambipolar there "
+                        "and its roots are spurious",
                         stacklevel=2,
                     )
             except jax.errors.TracerArrayConversionError:
