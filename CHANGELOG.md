@@ -4,6 +4,7 @@ Release notes for tagged versions live in `docs/release-notes-*.md`.
 
 ## Unreleased
 
+- `ElectronRoot` defaults to the resolution that converged on W7-X, `GridSpec(15, 37, 160)` with `n_field = 12` (within 1.2% of `D11` solved without a table); pass `grid=GridSpec(9, 9, 40), n_field=6` for the faster, unconverged setting. The axisymmetry warning also fires when `n != 0` harmonics of `|B|` are present with zero amplitude.
 - `examples/cross_code_conversion.py` writes out the factors between NTX, SFINCS and the DKES-scaled tables of YANCC and MONKES (collisionality, radial `dpsi/dr`, `E_r`, Beidler `D*`, SFINCS hat units) and prints a table of NTX against the committed SFINCS RHSMode 3 decks with relative errors against a 2% gate; a live solve on the sample surface checks the inline factors against the ones NTX stores. Measured against the committed ladder, every coefficient agrees within 0.72% at rho = 0.3 and 0.5.
 - `ntx.ambipolar` finds every root of the electron-ion ambipolarity condition from NTX `D11` tables (on a VMEX state or on Boozer surfaces), classifies their stability by the sign of `d(sum Z Gamma)/dE_r`, attaches implicit-function derivatives, and provides a hinge objective for an electron root. The VMEX Boozer bridge builds under `jit` and `grad`.
 - Python 3.11 is the minimum (VMEX needs it); CI runs 3.13 with the latest JAX and checks 3.11 and 3.12.

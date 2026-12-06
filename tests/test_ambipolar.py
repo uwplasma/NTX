@@ -257,12 +257,19 @@ def test_float32_collisionality_is_finite():
 
 def test_clipping_and_axisymmetry_warn():
     with pytest.warns(UserWarning, match="1/nu flux weight"):
-        amb.ElectronRoot([0.5], _hydrogen(2000.0, 1000.0), 1.0, nu_hat_range=(1.0e-3, 1.0))
+        default = amb.ElectronRoot(
+            [0.5], _hydrogen(2000.0, 1000.0), 1.0, nu_hat_range=(1.0e-3, 1.0)
+        )
+    # Converged on W7-X within 1.2% of D11 solved without a table (docs/profiles.md).
+    assert default.grid == GridSpec(15, 37, 160) and len(default.axes[0].er) == 12
     surface = load_magnetic_configuration_surface(SAMPLE)
     tokamak = replace(surface, n=0 * surface.n)
     root = _small_root()
     with pytest.warns(UserWarning, match="axisymmetric"):
         root.tables_from_surfaces([tokamak])
+    flat = jnp.where(jnp.asarray(surface.n) != 0, 0.0, jnp.asarray(surface.b_cos))
+    assert amb._axisymmetric(replace(surface, b_cos=flat))  # zero-amplitude n != 0 modes
+    assert not amb._axisymmetric(surface)
     check = root.convergence_check([surface], GridSpec(5, 5, 8))
     assert check.shape == (1, 2) and bool(jnp.all(jnp.isfinite(check)))
 
