@@ -17,8 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.13"
           cache: "pip"
@@ -42,8 +44,10 @@ jobs:
       matrix:
         include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"pr1","lanes":"heavy_examples_derivatives core_validation core_foundation core_cli_workflows core_profile_audit_workflow core_robust_bootstrap_workflow heavy_examples_boundary"},{"name":"pr2","lanes":"heavy_examples_profiles core_adjoint core_profile_basic_workflows core_io_workflows core_neopax_workflows core_parallel_workflows"},{"name":"pr3","lanes":"core_profile_optimization_workflows core_profile_transport_workflows heavy_examples_publication integration_examples core_autodiff_uncertainty_workflow"}]' || '[{"name":"core_foundation","lanes":"core_foundation"},{"name":"core_adjoint","lanes":"core_adjoint"},{"name":"core_cli_workflows","lanes":"core_cli_workflows"},{"name":"core_io_workflows","lanes":"core_io_workflows"},{"name":"core_parallel_workflows","lanes":"core_parallel_workflows"},{"name":"core_neopax_workflows","lanes":"core_neopax_workflows"},{"name":"core_profile_audit_workflow","lanes":"core_profile_audit_workflow"},{"name":"core_profile_basic_workflows","lanes":"core_profile_basic_workflows"},{"name":"core_profile_optimization_workflows","lanes":"core_profile_optimization_workflows"},{"name":"core_profile_transport_workflows","lanes":"core_profile_transport_workflows"},{"name":"core_autodiff_uncertainty_workflow","lanes":"core_autodiff_uncertainty_workflow"},{"name":"core_robust_bootstrap_workflow","lanes":"core_robust_bootstrap_workflow"},{"name":"core_validation","lanes":"core_validation"},{"name":"integration_examples","lanes":"integration_examples"},{"name":"heavy_examples_profiles","lanes":"heavy_examples_profiles"},{"name":"heavy_examples_derivatives","lanes":"heavy_examples_derivatives"},{"name":"heavy_examples_boundary","lanes":"heavy_examples_boundary"},{"name":"heavy_examples_publication","lanes":"heavy_examples_publication"}]') }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           python-version: "3.13"
           enable-cache: false
@@ -77,7 +81,7 @@ jobs:
               raise SystemExit("no shard coverage data written")
           PY
       - name: Upload shard coverage data
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: coverage-${{ matrix.name }}
           path: coverage-data
@@ -87,8 +91,10 @@ jobs:
     timeout-minutes: 15
     needs: test-shards
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.13"
           cache: "pip"
@@ -97,7 +103,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
       - name: Download shard coverage data
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: coverage-*
           path: coverage-artifacts
@@ -127,7 +133,7 @@ jobs:
             --text-output coverage-report.txt
           cat coverage-report.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload coverage artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: coverage-report
           path: |
@@ -145,8 +151,10 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: "pip"
@@ -169,8 +177,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.13"
           cache: "pip"
