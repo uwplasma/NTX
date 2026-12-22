@@ -6,9 +6,12 @@ on:
       - main
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # Weekly, so that a new JAX release is tested without a push.
+  schedule:
+    - cron: "53 6 * * 1"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -33,7 +36,7 @@ jobs:
 
   test-shards:
     if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft)
-    runs-on: [self-hosted, uwplasma-cpu]
+    runs-on: ${{ fromJSON(github.event_name == 'schedule' && '"ubuntu-latest"' || '["self-hosted", "uwplasma-cpu"]') }}
     timeout-minutes: 30
     env:
       JAX_ENABLE_X64: "1"
