@@ -263,6 +263,9 @@ def test_clipping_and_axisymmetry_warn():
     root = _small_root()
     with pytest.warns(UserWarning, match="axisymmetric"):
         root.tables_from_surfaces([tokamak])
+    flat = jnp.where(jnp.asarray(surface.n) != 0, 0.0, jnp.asarray(surface.b_cos))
+    assert amb._axisymmetric(replace(surface, b_cos=flat))  # zero-amplitude n != 0 modes
+    assert not amb._axisymmetric(surface)
     check = root.convergence_check([surface], GridSpec(5, 5, 8))
     assert check.shape == (1, 2) and bool(jnp.all(jnp.isfinite(check)))
 
