@@ -393,3 +393,393 @@ def test_solve_scan_worker_sets_gpu_environment(monkeypatch):
     assert set(result) == {"D11", "D31", "D13", "D33", "D33_spitzer"}
     assert os.environ["CUDA_VISIBLE_DEVICES"] == "7"
     assert os.environ["JAX_PLATFORM_NAME"] == "gpu"
+
+
+def test_cpu_worker_thread_budget_satisfies_bounds():
+    cases = [
+        (1, 14, 4),
+        (2, 14, 4),
+        (4, 14, 3),
+        (7, 14, 2),
+        (8, 14, 1),
+        (14, 14, 1),
+        (16, 14, 1),
+        (1, 2, 2),
+        (2, 2, 1),
+        (4, 8, 2),
+    ]
+    for workers, cpus, expected in cases:
+        threads = parallel_mod._cpu_worker_thread_budget(workers, cpu_count=cpus)
+        assert threads == expected
+        assert 1 <= threads <= 4
+        if workers <= cpus:
+            assert workers * threads <= cpus
+
+
+def test_solve_scan_worker_sets_cpu_thread_partition_env_vars(monkeypatch):
+    for key in (
+        "JAX_PLATFORM_NAME",
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "VECLIB_MAXIMUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv(
+        "XLA_FLAGS",
+        "--xla_force_host_platform_device_count=1 "
+        "--xla_cpu_multi_thread_eigen=true intra_op_parallelism_threads=14",
+    )
+
+    config_stub = SimpleNamespace(enable_x64=lambda flag: None)
+    grids_stub = SimpleNamespace(GridSpec=GridSpec)
+
+    def fake_scan(surface, grid, nu_hat, *, epsi_hat=None, er_hat=None):
+        size = len(nu_hat)
+        base = np.arange(size, dtype=float) + 1.0
+        return {key: base for key in ("D11", "D31", "D13", "D33", "D33_spitzer")}
+
+    solver_stub = SimpleNamespace(solve_monoenergetic_scan=fake_scan)
+    monkeypatch.setitem(sys.modules, "ntx.config", config_stub)
+    monkeypatch.setitem(sys.modules, "ntx.grids", grids_stub)
+    monkeypatch.setitem(sys.modules, "ntx.solver", solver_stub)
+
+    base_task = {
+        "backend": "cpu",
+        "worker_id": 0,
+        "worker_count": 4,
+        "threads_per_worker": 3,
+        "surface": _surface_to_payload(example_surface()),
+        "grid": _grid_to_payload(GridSpec(5, 5, 4)),
+        "nu": np.asarray([1e-3]),
+        "epsi": np.asarray([0.0]),
+    }
+    _solve_scan_worker(base_task)
+    assert os.environ["JAX_PLATFORM_NAME"] == "cpu"
+    for key in parallel_mod._CPU_THREAD_ENV_KEYS:
+        assert os.environ[key] == "3"
+    flags = os.environ["XLA_FLAGS"].split()
+    assert "--xla_force_host_platform_device_count=1" in flags
+    assert "--xla_cpu_multi_thread_eigen=true" in flags
+    assert "intra_op_parallelism_threads=3" in flags
+    assert "intra_op_parallelism_threads=14" not in flags
+
+    # Single-thread worker disables multi-thread Eigen cleanly.
+    _solve_scan_worker({**base_task, "threads_per_worker": 1})
+    for key in parallel_mod._CPU_THREAD_ENV_KEYS:
+        assert os.environ[key] == "1"
+    flags = os.environ["XLA_FLAGS"].split()
+    assert "--xla_cpu_multi_thread_eigen=false" in flags
+    assert "intra_op_parallelism_threads=1" in flags
+    assert "--xla_cpu_multi_thread_eigen=true" not in flags
+
+    # Explicit --xla_cpu_multi_thread_eigen=false is never overwritten with true,
+    # and intra_op_parallelism_threads is not raised above 1.
+    monkeypatch.setenv(
+        "XLA_FLAGS",
+        "--xla_force_host_platform_device_count=1 --xla_cpu_multi_thread_eigen=false",
+    )
+    _solve_scan_worker({**base_task, "threads_per_worker": 4})
+    flags = os.environ["XLA_FLAGS"].split()
+    assert "--xla_force_host_platform_device_count=1" in flags
+    assert "--xla_cpu_multi_thread_eigen=false" in flags
+    assert "intra_op_parallelism_threads=1" in flags
+    assert "--xla_cpu_multi_thread_eigen=true" not in flags
+
+
+def test_multiprocess_cpu_scan_passes_partitioned_thread_budget_to_workers(monkeypatch):
+    grid = GridSpec(5, 5, 4)
+    fake_prepared = SimpleNamespace(grid=grid)
+    monkeypatch.setattr(parallel_mod, "_available_cpu_count", lambda: 14)
+
+    captured_tasks = []
+    captured_spawn_envs = []
+
+    class RecordingPool:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def map(self, func, tasks):
+            captured_spawn_envs.append(
+                {
+                    key: os.environ.get(key)
+                    for key in (*parallel_mod._CPU_THREAD_ENV_KEYS, "XLA_FLAGS")
+                }
+            )
+            captured_tasks.extend(tasks)
+            return [
+                {
+                    key: np.ones(len(task["nu"]), dtype=float)
+                    for key in ("D11", "D31", "D13", "D33", "D33_spitzer")
+                }
+                for task in tasks
+            ]
+
+    solver_stub = SimpleNamespace(
+        _resolved_scan_inputs=lambda *args, **kwargs: (
+            np.asarray([1.0e-3, 2.0e-3, 3.0e-3, 4.0e-3]),
+            np.asarray([0.0, 0.0, 0.0, 0.0]),
+            (4,),
+        ),
+        prepare_monoenergetic_system=lambda *args, **kwargs: fake_prepared,
+    )
+    monkeypatch.setitem(sys.modules, "ntx.solver", solver_stub)
+    monkeypatch.setattr(parallel_mod.mp, "get_context", lambda _: "ctx")
+    monkeypatch.setattr(parallel_mod, "ProcessPoolExecutor", RecordingPool)
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "14")
+    monkeypatch.delenv("XLA_FLAGS", raising=False)
+
+    solve_monoenergetic_multiprocess_scan(
+        example_surface(),
+        grid,
+        jnp.asarray([1.0e-3, 2.0e-3, 3.0e-3, 4.0e-3]),
+        backend="cpu",
+        workers=4,
+    )
+    assert len(captured_tasks) == 4
+    assert all(task["worker_count"] == 4 for task in captured_tasks)
+    assert all(task["threads_per_worker"] == 3 for task in captured_tasks)
+    assert captured_spawn_envs[0]["OPENBLAS_NUM_THREADS"] == "3"
+    assert "intra_op_parallelism_threads=3" in (captured_spawn_envs[0]["XLA_FLAGS"] or "")
+    # Parent environment is restored cleanly after pool exit.
+    assert os.environ["OPENBLAS_NUM_THREADS"] == "14"
+    assert "XLA_FLAGS" not in os.environ
+
+    # Explicit threads_per_worker override is distinguished from automatic budget.
+    captured_tasks.clear()
+    captured_spawn_envs.clear()
+    solve_monoenergetic_multiprocess_scan(
+        example_surface(),
+        grid,
+        jnp.asarray([1.0e-3, 2.0e-3, 3.0e-3, 4.0e-3]),
+        backend="cpu",
+        workers=4,
+        threads_per_worker=1,
+    )
+    assert all(task["threads_per_worker"] == 1 for task in captured_tasks)
+    assert captured_spawn_envs[0]["OPENBLAS_NUM_THREADS"] == "1"
+    assert "--xla_cpu_multi_thread_eigen=false" in (captured_spawn_envs[0]["XLA_FLAGS"] or "")
+
+    # CPU worker count never oversubscribes available CPUs (both workers=None and explicit W > C).
+    monkeypatch.setattr(parallel_mod, "_available_cpu_count", lambda: 2)
+    captured_tasks.clear()
+    solve_monoenergetic_multiprocess_scan(
+        example_surface(),
+        grid,
+        jnp.asarray([1.0e-3, 2.0e-3, 3.0e-3, 4.0e-3]),
+        backend="cpu",
+        workers=8,
+    )
+    assert len(captured_tasks) == 2
+    assert all(task["worker_count"] == 2 for task in captured_tasks)
+    assert all(task["threads_per_worker"] == 1 for task in captured_tasks)
+
+    monkeypatch.setattr(parallel_mod, "_worker_ids", lambda *args, **kwargs: (0, 1, 2, 3))
+    captured_tasks.clear()
+    solve_monoenergetic_multiprocess_scan(
+        example_surface(),
+        grid,
+        jnp.asarray([1.0e-3, 2.0e-3, 3.0e-3, 4.0e-3]),
+        backend="cpu",
+        workers=None,
+    )
+    assert len(captured_tasks) == 2
+    assert all(task["worker_count"] == 2 for task in captured_tasks)
+    assert all(task["threads_per_worker"] == 1 for task in captured_tasks)
+
+    for bad_threads in (0, -2, 1.5, True, False):
+        with pytest.raises(ValueError, match="threads_per_worker"):
+            solve_monoenergetic_multiprocess_scan(
+                example_surface(),
+                grid,
+                jnp.asarray([1.0e-3, 2.0e-3]),
+                backend="cpu",
+                workers=2,
+                threads_per_worker=bad_threads,  # type: ignore[arg-type]
+            )
+
+
+def test_overlapping_multiprocess_calls_isolate_and_restore_env_on_fault(monkeypatch):
+    """Concurrent calls serialize spawn env, restore before waiting, and clean up on error."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    grid = GridSpec(5, 5, 4)
+    fake_prepared = SimpleNamespace(grid=grid)
+    solver_stub = SimpleNamespace(
+        _resolved_scan_inputs=lambda *args, **kwargs: (
+            np.asarray([1.0e-3]),
+            np.asarray([0.0]),
+            (1,),
+        ),
+        prepare_monoenergetic_system=lambda *args, **kwargs: fake_prepared,
+    )
+    monkeypatch.setitem(sys.modules, "ntx.solver", solver_stub)
+    monkeypatch.setattr(parallel_mod.mp, "get_context", lambda _: "ctx")
+    monkeypatch.setattr(parallel_mod, "_available_cpu_count", lambda: 14)
+    monkeypatch.setattr(parallel_mod, "_worker_ids", lambda *args, **kwargs: (0,))
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "14")
+    monkeypatch.delenv("JAX_PLATFORM_NAME", raising=False)
+    monkeypatch.delenv("XLA_FLAGS", raising=False)
+
+    entered_wait = threading.Event()
+    second_submitted = threading.Event()
+    release_first = threading.Event()
+    submit_snapshots: dict[str, tuple[str | None, str | None, str | None]] = {}
+    wait_snapshots: dict[str, tuple[str | None, str | None, str | None]] = {}
+    exited_pools: list[str] = []
+
+    def env_snap() -> tuple[str | None, str | None, str | None]:
+        return (
+            os.environ.get("OPENBLAS_NUM_THREADS"),
+            os.environ.get("JAX_PLATFORM_NAME"),
+            os.environ.get("XLA_FLAGS"),
+        )
+
+    class SubmitFuture:
+        def __init__(self, label: str, fail: bool):
+            self.label = label
+            self.fail = fail
+
+        def result(self):
+            wait_snapshots[self.label] = env_snap()
+            if self.label == "cpu1":
+                entered_wait.set()
+                assert second_submitted.wait(10.0)
+                assert release_first.wait(10.0)
+            if self.fail:
+                raise RuntimeError(f"forced fault {self.label}")
+            return {
+                key: np.ones(1, dtype=float)
+                for key in ("D11", "D31", "D13", "D33", "D33_spitzer")
+            }
+
+    class SubmitPool:
+        def __init__(self, *args, **kwargs):
+            self.label = ""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            exited_pools.append(self.label)
+            return False
+
+        def submit(self, func, task):
+            self.label = (
+                f"cpu{task['threads_per_worker']}" if task["backend"] == "cpu" else "gpu"
+            )
+            submit_snapshots[self.label] = env_snap()
+            if self.label == "cpu3":
+                second_submitted.set()
+            return SubmitFuture(self.label, fail=(self.label == "cpu1"))
+
+    monkeypatch.setattr(parallel_mod, "ProcessPoolExecutor", SubmitPool)
+
+    def run_cpu(threads: int):
+        return solve_monoenergetic_multiprocess_scan(
+            example_surface(),
+            grid,
+            jnp.asarray([1.0e-3]),
+            backend="cpu",
+            workers=1,
+            threads_per_worker=threads,
+        )
+
+    def run_gpu():
+        return solve_monoenergetic_multiprocess_scan(
+            example_surface(),
+            grid,
+            jnp.asarray([1.0e-3]),
+            backend="gpu",
+            workers=1,
+            gpu_ids=(0,),
+        )
+
+    with ThreadPoolExecutor(3) as ex:
+        f1 = ex.submit(run_cpu, 1)
+        assert entered_wait.wait(10.0)
+        f2 = ex.submit(run_cpu, 3)
+        f3 = ex.submit(run_gpu)
+        assert second_submitted.wait(10.0)
+        f2.result()
+        f3.result()
+        release_first.set()
+        with pytest.raises(RuntimeError, match="forced fault cpu1"):
+            f1.result()
+
+    # Each call saw only its own spawn environment (never another call's temporary flags).
+    assert submit_snapshots["cpu1"][0] == "1"
+    assert submit_snapshots["cpu1"][1] == "cpu"
+    assert "--xla_cpu_multi_thread_eigen=false" in (submit_snapshots["cpu1"][2] or "")
+    assert submit_snapshots["cpu3"][0] == "3"
+    assert submit_snapshots["cpu3"][1] == "cpu"
+    assert "--xla_cpu_multi_thread_eigen=true" in (submit_snapshots["cpu3"][2] or "")
+    assert "intra_op_parallelism_threads=3" in (submit_snapshots["cpu3"][2] or "")
+    assert submit_snapshots["gpu"] == ("14", None, None)
+
+    # Environment was already restored before waiting on future.result() and after fault exit.
+    assert wait_snapshots["cpu1"] == ("14", None, None)
+    assert env_snap() == ("14", None, None)
+    assert set(exited_pools) == {"cpu1", "cpu3", "gpu"}
+
+
+def test_real_spawned_pool_inherits_thread_env_before_numpy_and_jax(monkeypatch):
+    """Spawned workers receive BLAS/OpenMP and XLA thread flags before imports run."""
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor
+
+    keys = [
+        "OPENBLAS_NUM_THREADS",
+        "OMP_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "VECLIB_MAXIMUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "XLA_FLAGS",
+    ]
+    ctx = mp.get_context("spawn")
+
+    # 1. Default parent XLA_FLAGS unset: spawned worker receives partitioned threads.
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "14")
+    monkeypatch.delenv("XLA_FLAGS", raising=False)
+    env_default = parallel_mod._cpu_thread_env_vars(3, existing_xla_flags="")
+    with parallel_mod._temporary_env(env_default):
+        with ProcessPoolExecutor(max_workers=1, mp_context=ctx) as pool:
+            observed_default = dict(zip(keys, pool.map(os.getenv, keys), strict=True))
+    for key in parallel_mod._CPU_THREAD_ENV_KEYS:
+        assert observed_default[key] == "3"
+    assert observed_default["XLA_FLAGS"] is not None
+    default_tokens = observed_default["XLA_FLAGS"].split()
+    assert "--xla_cpu_multi_thread_eigen=true" in default_tokens
+    assert "intra_op_parallelism_threads=3" in default_tokens
+    assert os.environ["OPENBLAS_NUM_THREADS"] == "14"
+    assert "XLA_FLAGS" not in os.environ
+
+    # 2. Explicit --xla_cpu_multi_thread_eigen=false in parent is preserved in worker.
+    monkeypatch.setenv("XLA_FLAGS", "--xla_cpu_multi_thread_eigen=false")
+    env_disabled = parallel_mod._cpu_thread_env_vars(
+        3, existing_xla_flags=os.environ.get("XLA_FLAGS", "")
+    )
+    # Calling stdlib os.getenv in a spawned worker inspects the child's initial
+    # process environment without importing numpy or jax in the child.
+    with parallel_mod._temporary_env(env_disabled):
+        with ProcessPoolExecutor(max_workers=1, mp_context=ctx) as pool:
+            observed = dict(zip(keys, pool.map(os.getenv, keys), strict=True))
+
+    for key in parallel_mod._CPU_THREAD_ENV_KEYS:
+        assert observed[key] == "3"
+    assert observed["XLA_FLAGS"] is not None
+    xla_tokens = observed["XLA_FLAGS"].split()
+    assert "--xla_cpu_multi_thread_eigen=false" in xla_tokens
+    assert "intra_op_parallelism_threads=1" in xla_tokens
+    assert "--xla_cpu_multi_thread_eigen=true" not in xla_tokens
+    # Parent environment restored after exiting _temporary_env.
+    assert os.environ["OPENBLAS_NUM_THREADS"] == "14"
+    assert os.environ["XLA_FLAGS"] == "--xla_cpu_multi_thread_eigen=false"

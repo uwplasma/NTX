@@ -42,7 +42,6 @@ vmex = ["vmex>=0.11.10"]
 dev = [
   "build",
   "coverage[toml]",
-  "scipy",
   "matplotlib",
   "pytest<9.2",  # 9.2 approx() reads .flat, which JAX arrays lack
   "pytest-cov",
