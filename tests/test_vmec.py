@@ -296,7 +296,12 @@ def _nyquist_wout(tmp_path, monkeypatch, drop=None):
 
 
 @pytest.mark.parametrize(
-    "options", ({}, {"vmec_mode_convention": "filtered_nyquist"}, {"vmec_nyquist_option": 2})
+    "options",
+    (
+        {},
+        {"vmec_nyquist_option": 1},
+        {"vmec_nyquist_option": 1, "vmec_mode_convention": "filtered_nyquist"},
+    ),
 )
 def test_vmec_coefficients_keep_the_mode_numbers_of_the_file(tmp_path, monkeypatch, options):
     path, wout = _nyquist_wout(tmp_path, monkeypatch)
@@ -319,14 +324,20 @@ def test_default_vmec_surface_reproduces_the_field_of_the_file(tmp_path, monkeyp
     np.testing.assert_allclose(geom.b, np.cos(phase) @ wout.bmnc[1], rtol=1e-12)
 
     every_mode = load_vmec_surface(path, psi_n=0.5, vmec_nyquist_option=2)
+    np.testing.assert_array_equal(default.m, every_mode.m)
+    np.testing.assert_array_equal(default.n, every_mode.n)
+    np.testing.assert_array_equal(default.b_cos, every_mode.b_cos)
+    reduced = load_vmec_surface(path, psi_n=0.5, vmec_nyquist_option=1)
+    assert reduced.m.size < default.m.size
     case = MonoenergeticCase(nu_hat=1.0e-2, epsi_hat=0.0)
-    got = solve_monoenergetic(default, grid, case)
     want = solve_monoenergetic(every_mode, grid, case)
-    for name in ("D11", "D31"):
-        assert float(getattr(got, name)) == pytest.approx(float(getattr(want, name)), rel=1e-9)
+    for surface in (default, reduced):
+        got = solve_monoenergetic(surface, grid, case)
+        for name in ("D11", "D31"):
+            assert float(getattr(got, name)) == pytest.approx(float(getattr(want, name)), rel=1e-9)
 
 
 def test_vmec_loader_rejects_a_nyquist_table_without_a_needed_mode(tmp_path, monkeypatch):
     path, _ = _nyquist_wout(tmp_path, monkeypatch, drop=(2, -3))
     with pytest.raises(ValueError, match=r"no coefficients for \(xm, xn\) = \[\(2, -3\)\]"):
-        load_vmec_surface(path, psi_n=0.5)
+        load_vmec_surface(path, psi_n=0.5, vmec_nyquist_option=1)

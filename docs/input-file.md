@@ -92,8 +92,8 @@ Additional keys:
 | --- | --- | --- | --- |
 | `psi_n` | yes | none | requested normalized toroidal flux |
 | `vmec_radial_option` | no | `0` | radial interpolation / snapping mode |
-| `vmec_nyquist_option` | no | `1` | reduced or Nyquist mode set |
-| `vmec_mode_convention` | no | `"reduced"` | reduced versus filtered-Nyquist mode convention |
+| `vmec_nyquist_option` | no | `2` | every harmonic (`2`) or a truncated set (`1`) |
+| `vmec_mode_convention` | no | `"reduced"` | which harmonics option `1` keeps |
 | `min_bmn_to_load` | no | `0.0` | drop small `B_mn` harmonics below this threshold |
 
 #### `vmec_radial_option`
@@ -104,8 +104,9 @@ Additional keys:
 
 #### `vmec_nyquist_option`
 
-- `1`: reduced mode set
-- `2`: keep Nyquist modes
+- `2`: keep every harmonic of the file
+- `1`: keep the harmonics selected by `vmec_mode_convention`; this truncates `|B|`,
+  see [geometry](geometry.md)
 
 #### `vmec_mode_convention`
 
@@ -324,8 +325,7 @@ type = "vmec"
 path = "wout_example.nc"
 psi_n = 0.25
 vmec_radial_option = 0
-vmec_nyquist_option = 1
-vmec_mode_convention = "reduced"
+vmec_nyquist_option = 2
 min_bmn_to_load = 0.0
 
 [grid]

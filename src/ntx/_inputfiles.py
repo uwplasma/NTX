@@ -57,7 +57,7 @@ class SurfaceSpec:
     path: Path | None = None
     psi_n: float | None = None
     vmec_radial_option: int = 0
-    vmec_nyquist_option: int = 1
+    vmec_nyquist_option: int = 2
     vmec_mode_convention: str = "reduced"
     min_bmn_to_load: float = 0.0
 
@@ -169,7 +169,7 @@ def load_run_config(path: str | Path) -> RunConfig:
             path=surface_path,
             psi_n=psi_n,
             vmec_radial_option=int(surface_data.get("vmec_radial_option", 0)),
-            vmec_nyquist_option=int(surface_data.get("vmec_nyquist_option", 1)),
+            vmec_nyquist_option=int(surface_data.get("vmec_nyquist_option", 2)),
             vmec_mode_convention=str(surface_data.get("vmec_mode_convention", "reduced")),
             min_bmn_to_load=float(surface_data.get("min_bmn_to_load", 0.0)),
         ),
