@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from dataclasses import replace
 from pathlib import Path
 
@@ -401,30 +400,21 @@ def test_implicit_derivative_matches_central_differences_in_both_modes():
     assert jnp.allclose(reverse, forward, rtol=1e-10)
 
 
-def test_repeated_solves_share_one_compilation(caplog):
+def test_repeated_solves_share_one_compilation():
     from ntx._solver import _compiled_solve
 
     surface = replace(example_surface(), source_path=None)
     grid = GridSpec(7, 9, 11)
-    target = "_solve_prepared_arrays_from_values"
-
-    def compiled(surface, nu_hat):
-        """Compilation log records for the target solve function, and its D11."""
-        caplog.clear()
-        with jax.log_compiles(), caplog.at_level(logging.WARNING):
-            value = solve_monoenergetic(surface, grid, MonoenergeticCase(nu_hat, er_hat=1e-3)).D11
-        return [
-            r.getMessage()
-            for r in caplog.records
-            if "ompiling" in r.getMessage() and target in r.getMessage()
-        ], value
 
     _compiled_solve.clear_cache()
-    first, _ = compiled(surface, 1e-2)
-    assert first
+    assert _compiled_solve._cache_size() == 0
+
+    solve_monoenergetic(surface, grid, MonoenergeticCase(1e-2, er_hat=1e-3))
+    assert _compiled_solve._cache_size() == 1
+
     changed = replace(surface, b_cos=1.01 * jnp.asarray(surface.b_cos))
-    again, value = compiled(changed, 2e-2)
-    assert again == []
+    value = solve_monoenergetic(changed, grid, MonoenergeticCase(2e-2, er_hat=1e-3)).D11
+    assert _compiled_solve._cache_size() == 1
 
     # another file and one more (zero) harmonic: the solve itself is not compiled again
     padded = replace(
@@ -434,6 +424,6 @@ def test_repeated_solves_share_one_compilation(caplog):
         b_cos=jnp.append(changed.b_cos, 0.0),
         source_path=Path("other.nc"),
     )
-    messages, padded_value = compiled(padded, 2e-2)
-    assert messages == []
+    padded_value = solve_monoenergetic(padded, grid, MonoenergeticCase(2e-2, er_hat=1e-3)).D11
+    assert _compiled_solve._cache_size() == 1
     assert jnp.allclose(padded_value, value, rtol=1e-12)
