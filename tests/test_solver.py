@@ -402,18 +402,26 @@ def test_implicit_derivative_matches_central_differences_in_both_modes():
 
 
 def test_repeated_solves_share_one_compilation(caplog):
+    from ntx._solver import _compiled_solve
+
     surface = replace(example_surface(), source_path=None)
     grid = GridSpec(7, 9, 11)
+    target = "_solve_prepared_arrays_from_values"
 
     def compiled(surface, nu_hat):
-        """Names of everything compiled during one solve, and its D11."""
+        """Compilation log records for the target solve function, and its D11."""
         caplog.clear()
         with jax.log_compiles(), caplog.at_level(logging.WARNING):
             value = solve_monoenergetic(surface, grid, MonoenergeticCase(nu_hat, er_hat=1e-3)).D11
-        return [r.getMessage() for r in caplog.records if "ompiling" in r.getMessage()], value
+        return [
+            r.getMessage()
+            for r in caplog.records
+            if "ompiling" in r.getMessage() and target in r.getMessage()
+        ], value
 
+    _compiled_solve.clear_cache()
     first, _ = compiled(surface, 1e-2)
-    assert any("_solve_prepared_arrays_from_values" in message for message in first)
+    assert first
     changed = replace(surface, b_cos=1.01 * jnp.asarray(surface.b_cos))
     again, value = compiled(changed, 2e-2)
     assert again == []
@@ -427,5 +435,5 @@ def test_repeated_solves_share_one_compilation(caplog):
         source_path=Path("other.nc"),
     )
     messages, padded_value = compiled(padded, 2e-2)
-    assert not any("_solve_prepared_arrays_from_values" in message for message in messages)
+    assert messages == []
     assert jnp.allclose(padded_value, value, rtol=1e-12)
