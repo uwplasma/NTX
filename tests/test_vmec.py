@@ -345,6 +345,21 @@ def test_vmec_loader_rejects_a_nyquist_table_without_a_needed_mode(tmp_path, mon
         load_vmec_surface(path, psi_n=0.5, vmec_nyquist_option=1)
 
 
+def test_vmec_loader_rejects_a_repeated_mode(tmp_path, monkeypatch):
+    path, wout = _nyquist_wout(tmp_path, monkeypatch)
+    wout.xm_nyq[-1], wout.xn_nyq[-1] = wout.xm_nyq[1], wout.xn_nyq[1]
+    with pytest.raises(ValueError, match="twice"):
+        load_vmec_surface(path, psi_n=0.5, vmec_nyquist_option=1)
+
+
+@pytest.mark.parametrize("convention", ("", False))
+def test_only_none_means_the_default_mode_convention(convention):
+    with pytest.raises(ValueError, match="must be 'reduced' or 'filtered_nyquist'"):
+        load_vmec_surface(
+            SAMPLE_WOUT, psi_n=0.25, vmec_nyquist_option=1, vmec_mode_convention=convention
+        )
+
+
 def test_mode_convention_without_option_1_raises(tmp_path):
     message = "needs vmec_nyquist_option=1"
     with pytest.raises(ValueError, match=message):

@@ -735,7 +735,7 @@ def build_run_payload(
         ),
         "surface_vmec_radial_option": np.asarray(config.surface.vmec_radial_option),
         "surface_vmec_nyquist_option": np.asarray(config.surface.vmec_nyquist_option),
-        "surface_vmec_mode_convention": np.asarray(config.surface.vmec_mode_convention or ""),
+        "surface_vmec_mode_convention": np.asarray(str(config.surface.vmec_mode_convention)),
         "surface_min_bmn_to_load": np.asarray(config.surface.min_bmn_to_load),
         "n_theta": np.asarray(config.grid.n_theta),
         "n_zeta": np.asarray(config.grid.n_zeta),

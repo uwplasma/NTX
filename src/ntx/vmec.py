@@ -98,7 +98,7 @@ def load_vmec_surface(
         mpol=mpol,
         ntor=ntor,
         option=int(vmec_nyquist_option),
-        mode_convention=vmec_mode_convention or "reduced",
+        mode_convention="reduced" if vmec_mode_convention is None else vmec_mode_convention,
     )
     b_interp = _interp_mode_columns(half_grid, bmnc[selected_indices, 1:], target_psi_n)
     g_interp = _interp_mode_columns(half_grid, gmnc[selected_indices, 1:], target_psi_n)
@@ -296,6 +296,8 @@ def _select_mode_set(
             # The two tables are ordered differently, so match (m, n), not positions.
             coeff_modes = zip(coeff_mode_m.tolist(), coeff_mode_n.tolist(), strict=True)
             rows = {mode: row for row, mode in enumerate(coeff_modes)}
+            if len(rows) != coeff_mode_m.size:
+                raise ValueError("VMEC Nyquist table lists a mode (xm, xn) twice")
             modes = list(zip(base_mode_m.tolist(), base_mode_n.tolist(), strict=True))
             missing = [mode for mode in modes if mode not in rows]
             if missing:

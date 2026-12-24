@@ -49,6 +49,9 @@ at the recommendation is `6.889e-3` relative to the `2.5`-times reference.
 This is a numerical stress gate, not an analytical de-aliasing theorem or an
 independent-code parity result.
 
+These numbers predate the correction of the VMEC mode labels (see the changelog) and
+have not been recomputed. Treat `2.25` as provisional.
+
 ![Angular oversampling audit](_static/angular_oversampling_audit.png)
 
 ## Owned Dataset Discipline
