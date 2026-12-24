@@ -15,6 +15,7 @@ from ntx import (
     surface_from_vmex_vmec_wout_file,
 )
 from ntx.geometry import VmecSurface, geometry_on_grid
+from ntx.grids import fourier_derivative_matrix
 
 from .fixture_data import SAMPLE_WOUT
 
@@ -264,12 +265,25 @@ def test_solve_compiles_and_differentiates_with_the_surface_as_argument():
         return jnp.stack([result.D11, result.D31, result.D33])
 
     want = coefficients(surface)
-    np.testing.assert_allclose(jax.jit(coefficients)(surface), want, rtol=1e-11)
+    assert np.all(np.isfinite(want))
+    np.testing.assert_allclose(jax.jit(coefficients)(surface), want, rtol=1e-11, equal_nan=False)
     pair = jax.tree.map(lambda x: jnp.stack([jnp.asarray(x)] * 2), surface)
-    np.testing.assert_allclose(jax.vmap(coefficients)(pair), [want, want], rtol=1e-11)
+    np.testing.assert_allclose(
+        jax.vmap(coefficients)(pair), [want, want], rtol=1e-11, equal_nan=False
+    )
 
     slope = jax.jit(jax.jacrev(coefficients, argnums=1))(surface, 0.0)
     difference = (coefficients(surface, 1e-4) - coefficients(surface, -1e-4)) / 2e-4
-    np.testing.assert_allclose(slope, difference, rtol=1e-5)
+    np.testing.assert_allclose(slope, difference, rtol=1e-5, equal_nan=False)
     by_harmonic = jax.jit(jax.grad(lambda b, s: coefficients(replace(s, b_cos=b))[0]))
     assert np.all(np.isfinite(by_harmonic(surface.b_cos, surface)))
+
+
+def test_derivative_matrix_maps_over_the_number_of_field_periods():
+    nfp = jnp.array([2, 5])
+    matrices = jax.jit(jax.vmap(lambda n: fourier_derivative_matrix(9, 2.0 * jnp.pi / n)))(nfp)
+    for n, matrix in zip((2, 5), matrices, strict=True):
+        zeta = 2.0 * np.pi / n * np.arange(9) / 9
+        np.testing.assert_allclose(
+            matrix @ np.sin(n * zeta), n * np.cos(n * zeta), atol=1e-12, equal_nan=False
+        )
