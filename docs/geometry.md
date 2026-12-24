@@ -96,7 +96,8 @@ surface from the VMEC radial grid.
 
 #### `vmec_mode_convention`
 
-- `"reduced"`: use the reduced VMEC `(xm, xn)` table
+- `"reduced"`: keep the modes of the VMEC `(xm, xn)` table, looked up by
+  `(m, n)` in the Nyquist table that holds the coefficients
 - `"filtered_nyquist"`: retain the Nyquist subset satisfying the mode filters
 
 #### `min_bmn_to_load`

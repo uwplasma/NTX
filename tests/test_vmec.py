@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import sys
+import types
+
 import jax.numpy as jnp
 import numpy as np
 import pytest
@@ -134,9 +137,6 @@ def test_manufactured_linear_wout_returns_exact_coefficients_everywhere(
     """Half-mesh coefficients and full/half-mesh iota linear in s must reproduce
     analytically at interior points and beyond both half-mesh ends without any
     external equilibrium or solver."""
-    import sys
-    import types
-
     s_full = np.linspace(0.0, 1.0, ns, dtype=np.float64)
     s_half = 0.5 * (s_full[:-1] + s_full[1:])
     phi = 2.0 * np.pi * 0.4 * s_full
@@ -245,3 +245,88 @@ def test_load_vmec_surface_nyquist_matches_vmex_wout_loader():
     ).as_dict()
     for key in ("D11", "D31", "D13", "D33"):
         assert r_loaded[key] == pytest.approx(r_direct[key], rel=1e-11, abs=1e-11)
+
+
+NYQUIST_FIELDS = {
+    "bmnc": "b_cos",
+    "gmnc": "jacobian_cos",
+    "bsubumnc": "b_sub_theta_cos",
+    "bsubvmnc": "b_sub_zeta_cos",
+    "bsupumnc": "b_sup_theta_cos",
+    "bsupvmnc": "b_sup_zeta_cos",
+}
+
+
+def _nyquist_wout(tmp_path, monkeypatch, drop=None):
+    """An nfp 3 wout whose Nyquist table is a reordered superset of (xm, xn).
+
+    Each coefficient encodes its own (m, n). Modes outside the (xm, xn) table are
+    zero, so every mode selection must describe the same field.
+    """
+    nfp, ns, mpol, ntor = 3, 5, 3, 1
+    base = [(m, n * nfp) for m in range(mpol) for n in range(-ntor if m else 0, ntor + 1)]
+    extra = [(m, n * nfp) for m in range(5) for n in range(-3 if m else 0, 4)]
+    nyquist = [(0, 0), *(mode for mode in reversed(extra) if mode not in ((0, 0), drop))]
+    assert set(base) - {drop} < set(nyquist) and nyquist[: len(base)] != base
+    code = np.array([0.01 * (1 + m + 0.1 * n) if (m, n) in base else 0.0 for m, n in nyquist])
+    code[0] = 0.0
+    mean = np.eye(1, len(nyquist))[0]
+    rows = {
+        "bmnc": 2.0 * mean + code,
+        "gmnc": mean - 2.0 * code,
+        "bsubumnc": 0.1 * mean + 0.3 * code,
+        "bsubvmnc": 3.0 * mean + 0.5 * code,
+        "bsupumnc": 0.6 * mean + 0.7 * code,
+        "bsupvmnc": 1.3 * mean + 0.9 * code,
+    }
+    xm, xn = np.array(base).T
+    xm_nyq, xn_nyq = np.array(nyquist).T
+    wout = types.SimpleNamespace(
+        lasym=False, nfp=nfp, ns=ns, mpol=mpol, ntor=ntor, Aminor_p=0.3,
+        phi=np.linspace(0.0, 2.0, ns), iotaf=np.full(ns, 0.45),
+        xm=xm, xn=xn, xm_nyq=xm_nyq, xn_nyq=xn_nyq,
+        **{name: np.tile(row, (ns, 1)) for name, row in rows.items()},
+    )  # fmt: skip
+    module = types.ModuleType("vmex")
+    module.read_wout = lambda path: wout
+    monkeypatch.setitem(sys.modules, "vmex", module)
+    path = tmp_path / "wout_nyquist.nc"
+    path.touch()
+    return path, wout
+
+
+@pytest.mark.parametrize(
+    "options", ({}, {"vmec_mode_convention": "filtered_nyquist"}, {"vmec_nyquist_option": 2})
+)
+def test_vmec_coefficients_keep_the_mode_numbers_of_the_file(tmp_path, monkeypatch, options):
+    path, wout = _nyquist_wout(tmp_path, monkeypatch)
+    surface = load_vmec_surface(path, psi_n=0.5, **options)
+    modes = list(zip(wout.xm_nyq.tolist(), wout.xn_nyq.tolist(), strict=True))
+    rows = [modes.index((int(m), -3 * int(n))) for m, n in zip(surface.m, surface.n, strict=True)]
+    for name, attribute in NYQUIST_FIELDS.items():
+        expected = getattr(wout, name)[1, rows]
+        np.testing.assert_allclose(getattr(surface, attribute), expected, atol=1e-13, err_msg=name)
+
+
+def test_default_vmec_surface_reproduces_the_field_of_the_file(tmp_path, monkeypatch):
+    path, wout = _nyquist_wout(tmp_path, monkeypatch)
+    grid = GridSpec(11, 13, 12)
+    default = load_vmec_surface(path, psi_n=0.5)
+    geom = geometry_on_grid(default, grid)
+    # VMEC defines |B| = sum bmnc cos(xm theta - xn zeta).
+    phase = np.multiply.outer(geom.theta_2d, wout.xm_nyq)
+    phase = phase - np.multiply.outer(geom.zeta_2d, wout.xn_nyq)
+    np.testing.assert_allclose(geom.b, np.cos(phase) @ wout.bmnc[1], rtol=1e-12)
+
+    every_mode = load_vmec_surface(path, psi_n=0.5, vmec_nyquist_option=2)
+    case = MonoenergeticCase(nu_hat=1.0e-2, epsi_hat=0.0)
+    got = solve_monoenergetic(default, grid, case)
+    want = solve_monoenergetic(every_mode, grid, case)
+    for name in ("D11", "D31"):
+        assert float(getattr(got, name)) == pytest.approx(float(getattr(want, name)), rel=1e-9)
+
+
+def test_vmec_loader_rejects_a_nyquist_table_without_a_needed_mode(tmp_path, monkeypatch):
+    path, _ = _nyquist_wout(tmp_path, monkeypatch, drop=(2, -3))
+    with pytest.raises(ValueError, match=r"no coefficients for \(xm, xn\) = \[\(2, -3\)\]"):
+        load_vmec_surface(path, psi_n=0.5)
