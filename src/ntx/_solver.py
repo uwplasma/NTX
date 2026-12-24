@@ -129,7 +129,6 @@ def _solve_modes_with_tail_residual(
     keep_lowest = 3
     n_blocks = n_xi + 1
     rhs_low = jnp.stack((s1[:keep_lowest], s3[:keep_lowest]), axis=-1)
-    block_fn = _parameterized_block_fn(d_theta, d_zeta)
     if adjoint_window is None:
         grid = ctx.geometry.grid
         modes, residual = _implicit_modes(
@@ -141,11 +140,11 @@ def _solve_modes_with_tail_residual(
         )
     else:
         modes, residual = block_thomas_truncated_fn_with_residual(
-            block_fn,
+            _windowed_block_fn,
             n_blocks=n_blocks,
             rhs_low=rhs_low,
             keep_lowest=keep_lowest,
-            params=block_parameters(ctx),
+            params=(block_parameters(ctx), jax.lax.stop_gradient((d_theta, d_zeta))),
             adjoint_window=int(adjoint_window),
             residual_rhs_index=0,
         )
@@ -313,6 +312,16 @@ def _parameterized_block_fn(d_theta: Array, d_zeta: Array):
         return _apply_nullspace_at_first_row(k, lower, diagonal, upper)
 
     return block_fn
+
+
+def _windowed_block_fn(params_and_lifted, k):
+    """Row generator with lifted derivative matrices passed as arguments, not closures.
+
+    A ``custom_vjp`` cannot close over tracers from an enclosing ``jax.jit``.
+    """
+    params, (d_theta, d_zeta) = params_and_lifted
+    lower, diagonal, upper = operator_blocks_from_parameters(params, k, d_theta, d_zeta)
+    return _apply_nullspace_at_first_row(k, lower, diagonal, upper)
 
 
 def _apply_nullspace_at_first_row(k, lower, diagonal, upper):
