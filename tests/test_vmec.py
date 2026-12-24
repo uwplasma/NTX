@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
+import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
@@ -245,3 +248,28 @@ def test_load_vmec_surface_nyquist_matches_vmex_wout_loader():
     ).as_dict()
     for key in ("D11", "D31", "D13", "D33"):
         assert r_loaded[key] == pytest.approx(r_direct[key], rel=1e-11, abs=1e-11)
+
+
+def test_solve_compiles_and_differentiates_with_the_surface_as_argument():
+    surface = load_vmec_surface(SAMPLE_WOUT, psi_n=0.25, vmec_nyquist_option=2)
+    grid = GridSpec(7, 9, 6)
+
+    def coefficients(surface, change=0.0):
+        """D11, D31 and D33 after scaling every |B| and Jacobian harmonic but (0,0)."""
+        factor = 1.0 + change * (jnp.arange(surface.b_cos.size) > 0)
+        surface = replace(
+            surface, b_cos=surface.b_cos * factor, jacobian_cos=surface.jacobian_cos * factor
+        )
+        result = solve_monoenergetic(surface, grid, MonoenergeticCase(nu_hat=1e-2, epsi_hat=1e-3))
+        return jnp.stack([result.D11, result.D31, result.D33])
+
+    want = coefficients(surface)
+    np.testing.assert_allclose(jax.jit(coefficients)(surface), want, rtol=1e-11)
+    pair = jax.tree.map(lambda x: jnp.stack([jnp.asarray(x)] * 2), surface)
+    np.testing.assert_allclose(jax.vmap(coefficients)(pair), [want, want], rtol=1e-11)
+
+    slope = jax.jit(jax.jacrev(coefficients, argnums=1))(surface, 0.0)
+    difference = (coefficients(surface, 1e-4) - coefficients(surface, -1e-4)) / 2e-4
+    np.testing.assert_allclose(slope, difference, rtol=1e-5)
+    by_harmonic = jax.jit(jax.grad(lambda b, s: coefficients(replace(s, b_cos=b))[0]))
+    assert np.all(np.isfinite(by_harmonic(surface.b_cos, surface)))
