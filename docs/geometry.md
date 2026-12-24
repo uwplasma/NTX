@@ -83,8 +83,8 @@ The requested normalized toroidal-flux label.
 #### `vmec_radial_option`
 
 - `0`: interpolate to the requested `psi_n`
-- `1`: snap to the nearest interior VMEC surface
-- `2`: snap to the nearest VMEC surface including endpoints
+- `1`: snap to the nearest interior half-mesh VMEC surface
+- `2`: snap to the nearest full-mesh VMEC surface including endpoints
 
 This affects whether NTX uses the exact requested radial location or a discrete
 surface from the VMEC radial grid.
