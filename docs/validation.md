@@ -474,6 +474,9 @@ It writes:
 - `docs/_static/geometry_family_transport_convergence.pdf`
 - `docs/_static/geometry_family_transport_convergence.json`
 
+The committed files predate the correction of the VMEC mode labels (see the
+changelog) and have not been recomputed.
+
 ### Precise-QS Redl Benchmark
 
 The archived Landreman--Paul precise-QS fixed-field benchmark can be reproduced
