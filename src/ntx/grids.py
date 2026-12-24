@@ -74,7 +74,7 @@ tree_util.register_dataclass(
         "dzeta",
         "dtheta_matrix",
         "dzeta_matrix",
-        # nfp of a VMEC surface is traced when the surface is an argument of jit.
+        # VMEC nfp is traced when a recorded surface is transposed under JIT.
         "nfp",
     ),
     meta_fields=(),
