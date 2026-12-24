@@ -8,8 +8,9 @@ scan driver that repeats this over a parameter sweep lives in _solver_scan.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
+from typing import Any, cast
 
 import jax
 import jax.numpy as jnp
@@ -898,11 +899,22 @@ def _solve_prepared_arrays(
     *,
     adjoint_window: int | None = None,
 ) -> tuple[Array, ...]:
-    """Solve a prepared system for one case, returning the raw array tuple."""
-    return _solve_prepared_arrays_from_values(
+    """Solve a prepared system for one case, returning the raw array tuple.
+
+    The solve reads only the fields on the grid. Without the surface and its path,
+    surfaces with other files or other numbers of harmonics share one compilation.
+    """
+    dtype = prepared.grid.jax_dtype
+    fields = replace(
         prepared,
-        case.nu_hat,
-        case.resolved_epsi_hat(prepared.geometry.transport_psi_scale),
+        surface=cast(Any, None),
+        geometry=replace(prepared.geometry, surface_path=None),
+    )
+    adjoint_window = None if adjoint_window is None else int(adjoint_window)
+    return _compiled_solve(
+        fields,
+        jnp.asarray(case.nu_hat, dtype=dtype),
+        jnp.asarray(case.resolved_epsi_hat(prepared.geometry.transport_psi_scale), dtype=dtype),
         adjoint_window=adjoint_window,
     )
 
@@ -946,6 +958,9 @@ def _solve_prepared_arrays_from_values(
         _stack_internal_systems(f1_modes, f3_modes),
         _stack_internal_systems(s1[:3], s3[:3]),
     )
+
+
+_compiled_solve = jax.jit(_solve_prepared_arrays_from_values, static_argnames="adjoint_window")
 
 
 def _stack_internal_systems(primary: Array, parallel: Array) -> Array:

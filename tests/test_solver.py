@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import logging
+from dataclasses import replace
+from pathlib import Path
+
 import jax
 import jax.numpy as jnp
 import pytest
@@ -395,3 +399,33 @@ def test_implicit_derivative_matches_central_differences_in_both_modes():
     reverse = jnp.vdot(jax.grad(d11)(b0, nu), d_b)
     assert jnp.allclose(forward, fd, rtol=1e-6)
     assert jnp.allclose(reverse, forward, rtol=1e-10)
+
+
+def test_repeated_solves_share_one_compilation(caplog):
+    surface = replace(example_surface(), source_path=None)
+    grid = GridSpec(7, 9, 11)
+
+    def compiled(surface, nu_hat):
+        """Names of everything compiled during one solve, and its D11."""
+        caplog.clear()
+        with jax.log_compiles(), caplog.at_level(logging.WARNING):
+            value = solve_monoenergetic(surface, grid, MonoenergeticCase(nu_hat, er_hat=1e-3)).D11
+        return [r.getMessage() for r in caplog.records if "ompiling" in r.getMessage()], value
+
+    first, _ = compiled(surface, 1e-2)
+    assert any("_solve_prepared_arrays_from_values" in message for message in first)
+    changed = replace(surface, b_cos=1.01 * jnp.asarray(surface.b_cos))
+    again, value = compiled(changed, 2e-2)
+    assert again == []
+
+    # another file and one more (zero) harmonic: the solve itself is not compiled again
+    padded = replace(
+        changed,
+        m=jnp.append(jnp.asarray(changed.m), 1),
+        n=jnp.append(jnp.asarray(changed.n), 0),
+        b_cos=jnp.append(changed.b_cos, 0.0),
+        source_path=Path("other.nc"),
+    )
+    messages, padded_value = compiled(padded, 2e-2)
+    assert not any("_solve_prepared_arrays_from_values" in message for message in messages)
+    assert jnp.allclose(padded_value, value, rtol=1e-12)
