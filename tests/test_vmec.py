@@ -10,7 +10,9 @@ import pytest
 from ntx import (
     GridSpec,
     MonoenergeticCase,
+    cli,
     load_vmec_surface,
+    run_from_input_file,
     solve_monoenergetic,
     surface_from_vmex_vmec_wout_file,
 )
@@ -341,3 +343,21 @@ def test_vmec_loader_rejects_a_nyquist_table_without_a_needed_mode(tmp_path, mon
     path, _ = _nyquist_wout(tmp_path, monkeypatch, drop=(2, -3))
     with pytest.raises(ValueError, match=r"no coefficients for \(xm, xn\) = \[\(2, -3\)\]"):
         load_vmec_surface(path, psi_n=0.5, vmec_nyquist_option=1)
+
+
+def test_mode_convention_without_option_1_raises(tmp_path):
+    message = "needs vmec_nyquist_option=1"
+    with pytest.raises(ValueError, match=message):
+        load_vmec_surface(SAMPLE_WOUT, psi_n=0.25, vmec_mode_convention="reduced")
+    command = ["inspect-surface", "--vmec", str(SAMPLE_WOUT), "--psi-n", "0.25"]
+    with pytest.raises(ValueError, match=message):
+        cli.main([*command, "--vmec-mode-convention", "reduced"])
+    case = tmp_path / "case.toml"
+    case.write_text(
+        f'[surface]\ntype = "vmec"\npath = "{SAMPLE_WOUT}"\npsi_n = 0.25\n'
+        'vmec_mode_convention = "reduced"\n'
+        "[grid]\nn_theta = 5\nn_zeta = 5\nn_xi = 4\n[case]\nnu_hat = 1e-2\n"
+        "[logging]\nverbose = false\n"
+    )
+    with pytest.raises(ValueError, match=message):
+        run_from_input_file(case)

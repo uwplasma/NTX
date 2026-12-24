@@ -100,7 +100,7 @@ equilibrium. On a quasi-isodynamic field with `mpol = ntor = 6` this put `D31`
 
 #### `vmec_mode_convention`
 
-Used only with `vmec_nyquist_option = 1`.
+Allowed only with `vmec_nyquist_option = 1`, where the default is `"reduced"`.
 
 - `"reduced"`: keep the modes of the VMEC `(xm, xn)` table, looked up by
   `(m, n)` in the Nyquist table that holds the coefficients

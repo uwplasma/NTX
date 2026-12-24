@@ -58,7 +58,7 @@ class SurfaceSpec:
     psi_n: float | None = None
     vmec_radial_option: int = 0
     vmec_nyquist_option: int = 2
-    vmec_mode_convention: str = "reduced"
+    vmec_mode_convention: str | None = None
     min_bmn_to_load: float = 0.0
 
 
@@ -170,7 +170,7 @@ def load_run_config(path: str | Path) -> RunConfig:
             psi_n=psi_n,
             vmec_radial_option=int(surface_data.get("vmec_radial_option", 0)),
             vmec_nyquist_option=int(surface_data.get("vmec_nyquist_option", 2)),
-            vmec_mode_convention=str(surface_data.get("vmec_mode_convention", "reduced")),
+            vmec_mode_convention=surface_data.get("vmec_mode_convention"),
             min_bmn_to_load=float(surface_data.get("min_bmn_to_load", 0.0)),
         ),
         grid=grid,
@@ -285,7 +285,7 @@ def _surface_table(surface: BoozerSurface | VmecSurface, config: RunConfig) -> T
         table.add_row("loaded_modes", str(surface.loaded_mode_count))
         table.add_row("vmec_radial_option", str(config.surface.vmec_radial_option))
         table.add_row("vmec_nyquist_option", str(config.surface.vmec_nyquist_option))
-        table.add_row("vmec_mode_convention", config.surface.vmec_mode_convention)
+        table.add_row("vmec_mode_convention", str(config.surface.vmec_mode_convention))
         table.add_row("min_bmn_to_load", f"{config.surface.min_bmn_to_load:.10g}")
     return table
 
@@ -735,7 +735,7 @@ def build_run_payload(
         ),
         "surface_vmec_radial_option": np.asarray(config.surface.vmec_radial_option),
         "surface_vmec_nyquist_option": np.asarray(config.surface.vmec_nyquist_option),
-        "surface_vmec_mode_convention": np.asarray(config.surface.vmec_mode_convention),
+        "surface_vmec_mode_convention": np.asarray(config.surface.vmec_mode_convention or ""),
         "surface_min_bmn_to_load": np.asarray(config.surface.min_bmn_to_load),
         "n_theta": np.asarray(config.grid.n_theta),
         "n_zeta": np.asarray(config.grid.n_zeta),

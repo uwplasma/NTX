@@ -93,7 +93,7 @@ Additional keys:
 | `psi_n` | yes | none | requested normalized toroidal flux |
 | `vmec_radial_option` | no | `0` | radial interpolation / snapping mode |
 | `vmec_nyquist_option` | no | `2` | every harmonic (`2`) or a truncated set (`1`) |
-| `vmec_mode_convention` | no | `"reduced"` | which harmonics option `1` keeps |
+| `vmec_mode_convention` | no | none | which harmonics option `1` keeps |
 | `min_bmn_to_load` | no | `0.0` | drop small `B_mn` harmonics below this threshold |
 
 #### `vmec_radial_option`
@@ -110,7 +110,9 @@ Additional keys:
 
 #### `vmec_mode_convention`
 
-- `"reduced"`
+Allowed only with option `1`.
+
+- `"reduced"` (default with option `1`)
 - `"filtered_nyquist"`
 
 ## `[grid]`

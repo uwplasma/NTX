@@ -16,15 +16,18 @@ def load_vmec_surface(
     psi_n: float,
     vmec_radial_option: int = 0,
     vmec_nyquist_option: int = 2,
-    vmec_mode_convention: str = "reduced",
+    vmec_mode_convention: str | None = None,
     min_bmn_to_load: float = 0.0,
 ) -> VmecSurface:
     """Load one VMEC flux surface from a `wout_*.nc` file.
 
     The file is read with `vmex`. The default `vmec_nyquist_option=2` keeps every
     harmonic of the file. Option 1 keeps only those selected by
-    `vmec_mode_convention`, which truncates |B|.
+    `vmec_mode_convention` ("reduced" unless given), which truncates |B|.
     """
+
+    if vmec_mode_convention is not None and int(vmec_nyquist_option) != 1:
+        raise ValueError("vmec_mode_convention needs vmec_nyquist_option=1")
 
     wout_path = Path(path).expanduser().resolve()
     if not wout_path.exists():
@@ -95,7 +98,7 @@ def load_vmec_surface(
         mpol=mpol,
         ntor=ntor,
         option=int(vmec_nyquist_option),
-        mode_convention=vmec_mode_convention,
+        mode_convention=vmec_mode_convention or "reduced",
     )
     b_interp = _interp_mode_columns(half_grid, bmnc[selected_indices, 1:], target_psi_n)
     g_interp = _interp_mode_columns(half_grid, gmnc[selected_indices, 1:], target_psi_n)

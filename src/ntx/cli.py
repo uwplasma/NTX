@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     solve.add_argument("--psi-n", type=float, default=None)
     solve.add_argument("--vmec-radial-option", type=int, default=0)
     solve.add_argument("--vmec-nyquist-option", type=int, default=2)
-    solve.add_argument("--vmec-mode-convention", default="reduced")
+    solve.add_argument("--vmec-mode-convention", default=None)
     solve.add_argument("--min-bmn-to-load", type=float, default=0.0)
 
     inspect = sub.add_parser("inspect-surface", help="print a surface definition")
@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     inspect.add_argument("--psi-n", type=float, default=None)
     inspect.add_argument("--vmec-radial-option", type=int, default=0)
     inspect.add_argument("--vmec-nyquist-option", type=int, default=2)
-    inspect.add_argument("--vmec-mode-convention", default="reduced")
+    inspect.add_argument("--vmec-mode-convention", default=None)
     inspect.add_argument("--min-bmn-to-load", type=float, default=0.0)
 
     args = parser.parse_args(args_list)
