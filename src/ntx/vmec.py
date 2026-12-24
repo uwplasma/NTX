@@ -53,7 +53,7 @@ def load_vmec_surface(
     if float(phi[-1]) == 0.0:
         raise ValueError("VMEC transport normalization produced dpsi_hat/dr_hat = 0")
     psi_n_grid = phi / float(phi[-1])
-    iota_full = _iota_grid_from_wout(wout)
+    iota_values, iota_is_half_mesh = _iota_grid_from_wout(wout)
     # reshape(()) rather than float() directly: VMEC writes some scalars as
     # zero-dimensional arrays and others as one-element ones.
     aminor_p = float(np.asarray(wout.Aminor_p).reshape(()))
@@ -84,7 +84,7 @@ def load_vmec_surface(
     if target_psi_n <= 0.0:
         raise ValueError("VMEC transport normalization requires surface.psi_n > 0")
 
-    radial_grid = psi_n_grid[1:]
+    half_grid = 0.5 * (psi_n_grid[:-1] + psi_n_grid[1:])
     selected_mode_m, selected_mode_n, selected_indices = _select_mode_set(
         base_mode_m,
         base_mode_n,
@@ -96,21 +96,24 @@ def load_vmec_surface(
         option=int(vmec_nyquist_option),
         mode_convention=vmec_mode_convention,
     )
-    b_interp = _interp_mode_columns(radial_grid, bmnc[selected_indices, 1:], target_psi_n)
-    g_interp = _interp_mode_columns(radial_grid, gmnc[selected_indices, 1:], target_psi_n)
+    b_interp = _interp_mode_columns(half_grid, bmnc[selected_indices, 1:], target_psi_n)
+    g_interp = _interp_mode_columns(half_grid, gmnc[selected_indices, 1:], target_psi_n)
     b_sub_theta_interp = _interp_mode_columns(
-        radial_grid, bsubumnc[selected_indices, 1:], target_psi_n
+        half_grid, bsubumnc[selected_indices, 1:], target_psi_n
     )
     b_sub_zeta_interp = _interp_mode_columns(
-        radial_grid, bsubvmnc[selected_indices, 1:], target_psi_n
+        half_grid, bsubvmnc[selected_indices, 1:], target_psi_n
     )
     b_sup_theta_interp = _interp_mode_columns(
-        radial_grid, bsupumnc[selected_indices, 1:], target_psi_n
+        half_grid, bsupumnc[selected_indices, 1:], target_psi_n
     )
     b_sup_zeta_interp = _interp_mode_columns(
-        radial_grid, bsupvmnc[selected_indices, 1:], target_psi_n
+        half_grid, bsupvmnc[selected_indices, 1:], target_psi_n
     )
-    iota = -_interp_1d(radial_grid, iota_full[1:], target_psi_n)
+    if iota_is_half_mesh:
+        iota = -_interp_1d(half_grid, iota_values[1:], target_psi_n)
+    else:
+        iota = -_interp_1d(psi_n_grid, iota_values, target_psi_n)
 
     if selected_mode_m.shape[0] != b_interp.shape[0]:
         raise ValueError("VMEC mode-number arrays do not match Fourier coefficient arrays")
@@ -179,34 +182,34 @@ def _mode_major(values) -> np.ndarray:
     return array.T
 
 
-def _iota_grid_from_wout(wout) -> np.ndarray:
-    """Read the rotational transform under whichever name the file uses.
+def _iota_grid_from_wout(wout) -> tuple[np.ndarray, bool]:
+    """Read the rotational transform and whether it lives on the half mesh.
 
-    VMEC outputs differ in whether iota is stored full-mesh or half-mesh and
-    under which spelling.
+    VMEC outputs store ``iota_f`` / ``iotaf`` on the full radial mesh
+    ``s_j = j / (ns - 1)`` and ``iotas`` on the half radial mesh
+    ``s_{j-1/2} = (j - 1/2) / (ns - 1)`` (with index 0 unused).
     """
-    for name in ("iota_f", "iotaf", "iotas"):
+    for name, is_half_mesh in (("iota_f", False), ("iotaf", False), ("iotas", True)):
         if hasattr(wout, name):
             values = np.asarray(getattr(wout, name), dtype=np.float64)
             if values.size > 0:
-                return values
+                return values, is_half_mesh
     raise ValueError("vmex wout data does not provide an iota profile")
 
 
 def _resolve_psi_n(psi_n_grid: np.ndarray, psi_n: float, option: int) -> float:
     """Map a requested normalized flux onto a radial index or interpolation.
 
-    `option` selects the convention: nearest stored surface, or interpolation
-    between them. The bounds check is first because a psi_n outside [0, 1] is a
-    configuration error, not something to clamp.
+    `option` selects the convention: exact interpolation (`0`), nearest
+    half-mesh surface (`1`), or nearest full-mesh surface (`2`).
     """
     if not 0.0 <= psi_n <= 1.0:
         raise ValueError("surface.psi_n must be between 0 and 1")
     if option == 0:
         return psi_n
     if option == 1:
-        interior = psi_n_grid[1:]
-        return float(interior[int(np.argmin(np.abs(interior - psi_n)))])
+        half_grid = 0.5 * (psi_n_grid[:-1] + psi_n_grid[1:])
+        return float(half_grid[int(np.argmin(np.abs(half_grid - psi_n)))])
     if option == 2:
         return float(psi_n_grid[int(np.argmin(np.abs(psi_n_grid - psi_n)))])
     raise ValueError("vmec_radial_option must be 0, 1, or 2")
@@ -245,19 +248,20 @@ def _interpolated_value(
         raise ValueError("interpolation nodes and values must have the same length")
     if x_nodes.shape[0] == 0:
         raise ValueError("interpolation requires at least one node")
-    if x_nodes.shape[0] <= order:
-        return float(np.interp(xq, x_nodes, y_nodes))
+    if x_nodes.shape[0] == 1:
+        return float(y_nodes[0])
 
+    eff_order = min(order, x_nodes.shape[0] - 1)
     js = int(np.argmin(np.abs(x_nodes - xq)))
-    start = js - (order - (order % 2)) // 2
-    start = max(0, min(start, x_nodes.shape[0] - (order + 1)))
-    indices = np.arange(start, start + order + 1, dtype=np.int32)
+    start = js - (eff_order - (eff_order % 2)) // 2
+    start = max(0, min(start, x_nodes.shape[0] - (eff_order + 1)))
+    indices = np.arange(start, start + eff_order + 1, dtype=np.int32)
     x_sel = x_nodes[indices]
     y_sel = y_nodes[indices]
 
-    weights = np.ones((order + 1,), dtype=np.float64)
-    for i in range(order + 1):
-        for j in range(order + 1):
+    weights = np.ones((eff_order + 1,), dtype=np.float64)
+    for i in range(eff_order + 1):
+        for j in range(eff_order + 1):
             if i == j:
                 continue
             weights[i] *= (xq - x_sel[j]) / (x_sel[i] - x_sel[j])
