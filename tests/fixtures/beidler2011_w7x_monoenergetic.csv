@@ -1,0 +1,28 @@
+# W7-X standard configuration, rho = 0.5: monoenergetic transport coefficients digitized from the figures
+# of C.D. Beidler et al., Nucl. Fusion 51, 076001 (2011) (ICNTS benchmark).
+# Figures: 17 = D11*, 26 = D31*, 21 = D33*, each versus nu* = R0 nu/(iota v). v_E = E_r/(v B0).
+# Method: pages rendered at 400 dpi; axes calibrated on the major tick marks (log axes for nu* and D11*,
+# linear for D31* and D33*, 184 / 163 / 219 px per decade or 0.1); NEO-2 filled circles found by
+# morphological erosion and centroiding; nu* snapped to the benchmark grid (1.09, 1.82, 3.64, 6.2) x 10^k.
+# source=NEO-2: v_E = 0 only (D33* does not depend on v_E). abs_err is the 1-sigma digitization error
+# (D11*: 3%; D31*: 0.003, 0.005 where the circle is partly covered; D33*: 0.002).
+# source=DKES/MC cluster: D11* at v_E = 3e-3 and 1e-3 (black, red), the centre of the DKES and Monte Carlo
+# symbols of Fig 17 at one nu*; abs_err is the half extent of that cluster, i.e. the scatter between the
+# independent codes, not a digitization error. The GSRAKE curves are not used (they sit up to a factor 2
+# below the markers at low nu*).
+# The 13 of 70 points that NTX tests, unchanged from validation/beidler2011_w7x_monoenergetic.csv of
+# https://github.com/uwplasma/DKX at commit 3c50a2622c80c96987b0b36336412e247a13f774 (MIT licence).
+fig,coef,v_E,nu_star,value,abs_err,source
+17,D11,0.0,0.00109,0.4246,0.013,NEO-2
+17,D11,0.0,0.0109,0.1662,0.005,NEO-2
+17,D11,0.0,0.109,0.279,0.0084,NEO-2
+17,D11,0.0,1.09,0.8047,0.024,NEO-2
+17,D11,0.003,0.000182,0.06725,0.017,DKES/MC cluster
+26,D31,0.0,0.00109,0.0764,0.005,NEO-2
+26,D31,0.0,0.0109,-0.01376,0.003,NEO-2
+26,D31,0.0,0.109,-0.0151,0.003,NEO-2
+26,D31,0.0,1.09,-0.001615,0.003,NEO-2
+21,D33,0.0,0.00109,0.6095,0.002,NEO-2
+21,D33,0.0,0.0109,0.7167,0.002,NEO-2
+21,D33,0.0,0.109,0.9092,0.002,NEO-2
+21,D33,0.0,1.09,0.9923,0.002,NEO-2
