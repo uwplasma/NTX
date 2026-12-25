@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import replace
+from pathlib import Path
+
 import jax
 import jax.numpy as jnp
 import pytest
@@ -395,3 +398,32 @@ def test_implicit_derivative_matches_central_differences_in_both_modes():
     reverse = jnp.vdot(jax.grad(d11)(b0, nu), d_b)
     assert jnp.allclose(forward, fd, rtol=1e-6)
     assert jnp.allclose(reverse, forward, rtol=1e-10)
+
+
+def test_repeated_solves_share_one_compilation():
+    from ntx._solver import _compiled_solve
+
+    surface = replace(example_surface(), source_path=None)
+    grid = GridSpec(7, 9, 11)
+
+    _compiled_solve.clear_cache()
+    assert _compiled_solve._cache_size() == 0
+
+    solve_monoenergetic(surface, grid, MonoenergeticCase(1e-2, er_hat=1e-3))
+    assert _compiled_solve._cache_size() == 1
+
+    changed = replace(surface, b_cos=1.01 * jnp.asarray(surface.b_cos))
+    value = solve_monoenergetic(changed, grid, MonoenergeticCase(2e-2, er_hat=1e-3)).D11
+    assert _compiled_solve._cache_size() == 1
+
+    # another file and one more (zero) harmonic: the solve itself is not compiled again
+    padded = replace(
+        changed,
+        m=jnp.append(jnp.asarray(changed.m), 1),
+        n=jnp.append(jnp.asarray(changed.n), 0),
+        b_cos=jnp.append(changed.b_cos, 0.0),
+        source_path=Path("other.nc"),
+    )
+    padded_value = solve_monoenergetic(padded, grid, MonoenergeticCase(2e-2, er_hat=1e-3)).D11
+    assert _compiled_solve._cache_size() == 1
+    assert jnp.allclose(padded_value, value, rtol=1e-12)
