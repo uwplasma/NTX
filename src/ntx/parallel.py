@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import math
-import multiprocessing as mp
 import os
-from concurrent.futures import ProcessPoolExecutor
+import warnings
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
+from solvax.parallel import available_cpus
 
 
 def solve_monoenergetic_multiprocess_scan(
@@ -27,10 +27,12 @@ def solve_monoenergetic_multiprocess_scan(
     """Run a scan in separate worker processes.
 
     This path is intended for the throughput lane. It is not designed to remain
-    differentiable through the process boundary.
+    differentiable through the process boundary. On ``backend="cpu"`` at most
+    one worker runs per available core; a larger ``workers`` warns.
     """
 
     import jax.numpy as jnp
+    from solvax import map_independent
 
     from .solver import _resolved_scan_inputs, prepare_monoenergetic_system
 
@@ -81,11 +83,9 @@ def solve_monoenergetic_multiprocess_scan(
         }
         for index in range(shard_count)
     ]
-    # spawn, not fork: a forked child inherits the parent's initialized JAX
-    # and CUDA state, which then races with the child's own device setup.
-    ctx = mp.get_context("spawn")
-    with ProcessPoolExecutor(max_workers=shard_count, mp_context=ctx) as pool:
-        shard_results = list(pool.map(_solve_scan_worker, tasks))
+    shard_results = map_independent(
+        _solve_scan_worker, tasks, workers=shard_count, executor="process"
+    )
 
     output: dict[str, Any] = {}
     for key in ("D11", "D31", "D13", "D33", "D33_spitzer"):
@@ -110,7 +110,14 @@ def _worker_ids(
         return gpu_ids if workers is None else gpu_ids[:workers]
     if backend == "cpu":
         cpu_workers = 1 if workers is None else max(1, workers)
-        return tuple(range(cpu_workers))
+        cores = available_cpus()
+        if cpu_workers > cores:
+            warnings.warn(
+                f"workers={workers} is more than the {cores} available CPU cores; "
+                f"running at most {cores}",
+                stacklevel=3,
+            )
+        return tuple(range(min(cpu_workers, cores)))
     msg = f"unsupported backend {backend!r}"
     raise ValueError(msg)
 

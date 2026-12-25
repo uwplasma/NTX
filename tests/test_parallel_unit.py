@@ -41,8 +41,6 @@ def test_worker_ids_cover_cpu_gpu_and_error(monkeypatch):
     assert _worker_ids("gpu", workers=None, gpu_ids=None) == (0, 1, 2)
     assert _worker_ids("gpu", workers=2, gpu_ids=None) == (0, 1)
     assert _worker_ids("gpu", workers=1, gpu_ids=(4, 7)) == (4,)
-    assert _worker_ids("cpu", workers=None, gpu_ids=None) == (0,)
-    assert _worker_ids("cpu", workers=3, gpu_ids=None) == (0, 1, 2)
     with pytest.raises(ValueError, match="unsupported backend"):
         _worker_ids("tpu", workers=1, gpu_ids=None)
 
@@ -107,6 +105,15 @@ def test_grid_payload_roundtrip_and_worker_cpu_path():
     assert result["D11"].shape == (2,)
 
 
+def test_cpu_workers_are_capped_at_the_available_cores(monkeypatch, recwarn):
+    monkeypatch.setattr(parallel_mod, "available_cpus", lambda: 4)
+    assert parallel_mod._worker_ids("cpu", workers=None, gpu_ids=None) == (0,)
+    assert parallel_mod._worker_ids("cpu", workers=4, gpu_ids=None) == (0, 1, 2, 3)
+    assert not recwarn.list
+    with pytest.warns(UserWarning, match="workers=8 is more than the 4 available CPU cores"):
+        assert parallel_mod._worker_ids("cpu", workers=8, gpu_ids=None) == (0, 1, 2, 3)
+
+
 def test_multiprocess_scan_nonempty_branch_uses_executor(monkeypatch):
     grid = GridSpec(5, 5, 4)
     fake_prepared = SimpleNamespace(grid=grid)
@@ -122,41 +129,31 @@ def test_multiprocess_scan_nonempty_branch_uses_executor(monkeypatch):
             (3,),
         )
 
-    class DummyPool:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, exc_type, exc, tb):
-            return False
-
-        def map(self, func, tasks):
-            return [
-                {
-                    "D11": np.asarray([1.0, 2.0]),
-                    "D31": np.asarray([3.0, 4.0]),
-                    "D13": np.asarray([5.0, 6.0]),
-                    "D33": np.asarray([7.0, 8.0]),
-                    "D33_spitzer": np.asarray([9.0, 10.0]),
-                },
-                {
-                    "D11": np.asarray([11.0, 12.0]),
-                    "D31": np.asarray([13.0, 14.0]),
-                    "D13": np.asarray([15.0, 16.0]),
-                    "D33": np.asarray([17.0, 18.0]),
-                    "D33_spitzer": np.asarray([19.0, 20.0]),
-                },
-            ]
+    def fake_map(func, tasks, *, workers, executor):
+        assert (func, len(tasks), workers, executor) == (_solve_scan_worker, 2, 2, "process")
+        return [
+            {
+                "D11": np.asarray([1.0, 2.0]),
+                "D31": np.asarray([3.0, 4.0]),
+                "D13": np.asarray([5.0, 6.0]),
+                "D33": np.asarray([7.0, 8.0]),
+                "D33_spitzer": np.asarray([9.0, 10.0]),
+            },
+            {
+                "D11": np.asarray([11.0, 12.0]),
+                "D31": np.asarray([13.0, 14.0]),
+                "D13": np.asarray([15.0, 16.0]),
+                "D33": np.asarray([17.0, 18.0]),
+                "D33_spitzer": np.asarray([19.0, 20.0]),
+            },
+        ]
 
     solver_stub = SimpleNamespace(
         _resolved_scan_inputs=fake_resolved,
         prepare_monoenergetic_system=fake_prepare,
     )
     monkeypatch.setitem(__import__("sys").modules, "ntx.solver", solver_stub)
-    monkeypatch.setattr(parallel_mod.mp, "get_context", lambda _: "ctx")
-    monkeypatch.setattr(parallel_mod, "ProcessPoolExecutor", DummyPool)
+    monkeypatch.setattr("solvax.map_independent", fake_map)
 
     result = solve_monoenergetic_multiprocess_scan(
         example_surface(),
