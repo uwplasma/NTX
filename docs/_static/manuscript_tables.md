@@ -161,13 +161,13 @@
 | Stress-radius residual/species-correction L1 | `2.460e-03` |
 | Stress-radius current condition number | `8.912e+01` |
 | Required coefficient error for `1e-1` current gate | `1.122e-03` |
-| Coefficient precision gap to current gate | `29.804x` |
+| Coefficient precision gap to current gate | `72.668x` |
 | Production-grid coefficient precision gap | `44.740x` |
 | Tight-harmonic coefficient precision gap | `44.648x` |
 | Production radial/collisionality ladder count | `6` |
 | Production ladder max coefficient difference | `5.020e-02` |
 | Production ladder precision gap | `72.817x` |
-| Coefficient-conditioned current-error bound | `2.980e+00` |
+| Coefficient-conditioned current-error bound | `7.267e+00` |
 | Under-integrated closure current-gate passes | `0` |
 | Quadrature-stable closure current-gate passes | `0` |
 | Quadrature-stable current gate | `False` |
@@ -257,12 +257,12 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `a3234b17549e6f4e5fbf3e67036656a8f9bb8108` |
-| Branch | `regen/finite-beta-sfincs-artifacts` |
-| Python | `3.12.9` |
-| JAX | `0.12.1` |
+| Commit | `fbfa17d0642afdb052b8b57bf6b2f88dfd283f70` |
+| Branch | `u52` |
+| Python | `3.13.16` |
+| JAX | `0.12.2` |
 | NumPy | `2.5.5` |
-| Platform | `macOS-27.2-arm64-arm-64bit` |
+| Platform | `macOS-27.2-arm64-arm-64bit-Mach-O` |
 | Figure bundle | `python examples/make_publication_figures.py --figures main_text,supplement` |
 | Main-text figures | `python examples/make_publication_figures.py --figures main_text` |
 | Supplement figures | `python examples/make_publication_figures.py --figures supplement` |

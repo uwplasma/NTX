@@ -321,7 +321,7 @@ The owned finite-beta closure lane is tracked by additional artifact
 gates:
 
 - same-grid finite-beta coefficient normalization: passing, with current
-  maximum relative difference about `2.1e-2`;
+  maximum relative difference about `5.0e-2`, set by the `rho=1/7` row;
 - finite-beta profile-current observable: monitored, with current stress-radius
   total-current relative difference about `2.2e-1`;
 - finite-beta Boozer-field normalization: file-backed `B00` profiles are
@@ -333,7 +333,7 @@ gates:
   production stress probe still much looser than the
   cancellation-conditioned coefficient target.
 - finite-beta production radial/collisionality ladder: monitored, with all
-  production coefficient differences below `2.07e-2` but the maximum
+  production coefficient differences below `5.1e-2` but the maximum
   current-conditioned precision gap still well above unity.
 - finite-beta RHSMode=1 profile current: the direct-profile amplitudes remain
   monitored, while the companion high-`Nxi` even/odd pitch stress gap is

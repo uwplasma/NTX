@@ -1,12 +1,12 @@
 {
   "git": {
-    "commit": "a3234b17549e6f4e5fbf3e67036656a8f9bb8108",
-    "branch": "regen/finite-beta-sfincs-artifacts"
+    "commit": "fbfa17d0642afdb052b8b57bf6b2f88dfd283f70",
+    "branch": "u52"
   },
   "environment": {
-    "python": "3.12.9",
-    "platform": "macOS-27.2-arm64-arm-64bit",
-    "jax": "0.12.1",
+    "python": "3.13.16",
+    "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+    "jax": "0.12.2",
     "numpy": "2.5.5"
   },
   "tables": {
@@ -4854,9 +4854,9 @@
         "stress_observed_current_error_over_coefficient_bound": null,
         "max_current_condition_number": 145.04644051392577,
         "max_condition_rho": 0.14285714285714285,
-        "max_coefficient_precision_gap_to_current_gate": 29.803910428145258,
+        "max_coefficient_precision_gap_to_current_gate": 72.66817949653037,
         "max_coefficient_precision_gap_rho": 0.14285714285714285,
-        "max_coefficient_limited_current_relative_error_bound": 2.9803910428145257,
+        "max_coefficient_limited_current_relative_error_bound": 7.266817949653037,
         "max_coefficient_limited_bound_rho": 0.14285714285714285
       },
       "claim_scope": "Combines the completed same-grid finite-beta coefficient ladder with the profile-current observable sidecar.  The diagnostic quantifies how species-flow cancellation amplifies coefficient uncertainty in the net bootstrap-current observable.  It is a conditioning audit, not a fitted closure correction and not a bootstrap-current parity claim.",
@@ -9137,8 +9137,8 @@
     "owned_finite_beta_observable_correction_sign_agreement": 1.0,
     "owned_finite_beta_conditioning_stress_condition_number": 89.11980165417101,
     "owned_finite_beta_conditioning_required_coefficient_error": 0.001122085082595331,
-    "owned_finite_beta_conditioning_coefficient_precision_gap": 29.803910428145258,
-    "owned_finite_beta_conditioning_coefficient_bound": 2.9803910428145257,
+    "owned_finite_beta_conditioning_coefficient_precision_gap": 72.66817949653037,
+    "owned_finite_beta_conditioning_coefficient_bound": 7.266817949653037,
     "owned_finite_beta_quadrature_underintegrated_gate_pass_count": 0,
     "owned_finite_beta_quadrature_stable_gate_pass_count": 0,
     "owned_finite_beta_quadrature_stable_current_gate_pass": false,

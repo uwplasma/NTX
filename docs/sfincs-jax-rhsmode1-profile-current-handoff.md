@@ -237,7 +237,7 @@ full-collision production path.
 
 1. The remaining finite-beta profile-current gap is not explained by the
    RHSMode=3 monoenergetic coefficient bridge.  The optimized production
-   coefficient ladder remains below `2.1e-2`.
+   coefficient ladder remains below `5.1e-2`.
 2. The `17 x 21 x 12, Nx=5` RHSMode=1 profile-current point changes the current
    amplitude substantially relative to the `13 x 15 x 8` smoke grid, so the
    profile-current observable is resolution sensitive.
