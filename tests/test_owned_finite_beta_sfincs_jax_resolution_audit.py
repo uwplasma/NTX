@@ -87,8 +87,16 @@ def test_owned_finite_beta_sfincs_jax_resolution_audit_builds_payload_and_figure
         json.dumps(
             {
                 "stress_radius": {
-                    "required_coefficient_relative_difference_for_current_gate": 1.0e-3
-                }
+                    "rho": 0.9,
+                    "required_coefficient_relative_difference_for_current_gate": 5.0e-3,
+                },
+                "rows": [
+                    {
+                        "rho": rho,
+                        "required_coefficient_relative_difference_for_current_gate": need,
+                    }
+                    for rho, need in ((audit.DEFAULT_RHO, 1.0e-3), (0.9, 5.0e-3))
+                ],
             }
         )
         + "\n"
@@ -137,3 +145,38 @@ def test_owned_finite_beta_sfincs_jax_resolution_audit_requires_matching_deck(
 
     with pytest.raises(ValueError, match="no completed same-grid deck"):
         audit._extract_row("bad", probe, rho=0.5, nu_prime=1.0e-2, e_star=0.0)
+
+
+def test_required_precision_needs_a_row_at_the_same_radius():
+    row = {"rho": 0.9, "required_coefficient_relative_difference_for_current_gate": 5.0e-3}
+    assert audit.required_precision_at({"rows": [row]}, 0.9) == 5.0e-3
+    with pytest.raises(ValueError, match="no row at rho"):
+        audit.required_precision_at({"rows": [row], "stress_radius": row}, audit.DEFAULT_RHO)
+
+
+def _stored(name: str) -> dict:
+    static = Path(__file__).resolve().parents[1] / "docs" / "_static"
+    return json.loads((static / f"owned_finite_beta_{name}.json").read_text())
+
+
+def test_stored_audits_agree_at_the_same_radius_and_collisionality():
+    probe = _stored("sfincs_jax_resolution_audit")
+    metrics, inputs = probe["summary_metrics"], probe["inputs"]
+    required = metrics["required_coefficient_relative_difference_for_current_gate"]
+    conditioning = _stored("current_conditioning_audit")["max_gap_row"]
+    assert conditioning["rho"] == pytest.approx(inputs["rho"])
+    assert required == pytest.approx(
+        conditioning["required_coefficient_relative_difference_for_current_gate"]
+    )
+    assert conditioning["coefficient_precision_gap_to_current_gate"] == pytest.approx(
+        metrics["smoke_max_transport_relative_difference"] / required
+    )
+    (ladder,) = [
+        row
+        for row in _stored("sfincs_jax_production_ladder_audit")["rows"]
+        if row["rho"] == pytest.approx(inputs["rho"])
+        and row["nu_prime"] == pytest.approx(inputs["nuPrime"])
+    ]
+    assert ladder["production_precision_gap_to_current_gate"] == pytest.approx(
+        metrics["production_precision_gap_to_current_gate"]
+    )

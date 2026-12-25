@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LADDER = ROOT / "docs" / "_static" / "owned_finite_beta_sfincs_jax_production_ladder.json"
 SURFACE = ROOT / "tests" / "fixtures" / "sample_surface.ddkes2.data"
 GATE = 0.02  # relative-error gate per coefficient
-RHO_MIN = 0.2  # skips rho = 1/7, the stress radius: 2.07% at nu' = 0.01 (resolution audit JSON)
+RHO_MIN = 0.2  # skips rho = 1/7, the stress radius: 5.0% in this ladder
 GRID = GridSpec(n_theta=9, n_zeta=9, n_xi=8)  # live check only
 SQRT_PI = math.sqrt(math.pi)
 
