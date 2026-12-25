@@ -481,7 +481,8 @@ def solve_monoenergetic_scan(
     CPUs and memory-constrained accelerators.
 
     Reverse-mode differentiation of this scan works and is checked against a
-    finite difference. It uses the taped path; the bounded reverse pass of
+    finite difference. It uses the implicit derivative, which holds one
+    factored chain per scan point; the bounded reverse pass of
     :func:`ntx.solve_monoenergetic` is not available here yet, because a
     ``custom_vjp`` under the scan's batching raises. Differentiate
     :func:`ntx.solve_prepared` per point if you need the window.
