@@ -1,7 +1,7 @@
 {
   "benchmark": "owned_finite_beta_sfincs_jax_resolution_audit",
   "classification": "finite-beta same-grid coefficient resolution stress audit",
-  "claim_scope": "Compares the finite-beta QA stress-radius same-grid transport coefficients after increasing angular/pitch resolution and after tightening the VMEC harmonic cutoff. This is a diagnostic for coefficient normalization and numerical convergence; it is not a bootstrap-current parity claim.",
+  "claim_scope": "Compares the finite-beta QA same-grid transport coefficients at one radius after increasing angular/pitch resolution and after tightening the VMEC harmonic cutoff. This is a diagnostic for coefficient normalization and numerical convergence; it is not a bootstrap-current parity claim.",
   "inputs": {
     "rho": 0.14285714285714285,
     "nuPrime": 0.01,
@@ -27,15 +27,15 @@
       },
       "solverTolerance": 1e-06,
       "min_Bmn_to_load": 1e-05,
-      "seconds": null,
-      "status": "output_found",
+      "seconds": 5.6762350420467556,
+      "status": "complete",
       "relative_difference": {
-        "L13_bridge_vs_sfincs": 0.020293376803271736,
-        "L31_bridge_vs_sfincs": 0.02054783993495091,
-        "L33_bridge_vs_sfincs": 0.00021465149967085333,
-        "L33_spitzer_bridge_vs_sfincs": 0.008785572368100542
+        "L13_bridge_vs_sfincs": 0.04985079106184819,
+        "L31_bridge_vs_sfincs": 0.050099939880671226,
+        "L33_bridge_vs_sfincs": 0.0004806051557469338,
+        "L33_spitzer_bridge_vs_sfincs": 0.008774443164549981
       },
-      "max_transport_relative_difference": 0.02054783993495091
+      "max_transport_relative_difference": 0.050099939880671226
     },
     {
       "label": "production grid",
@@ -51,15 +51,15 @@
       },
       "solverTolerance": 1e-07,
       "min_Bmn_to_load": 1e-05,
-      "seconds": 2.70819420798216,
+      "seconds": 7.532600957900286,
       "status": "complete",
       "relative_difference": {
-        "L13_bridge_vs_sfincs": 0.020391309255673024,
-        "L31_bridge_vs_sfincs": 0.02064719610273697,
-        "L33_bridge_vs_sfincs": 0.0002154423829470855,
-        "L33_spitzer_bridge_vs_sfincs": 0.008784774351781008
+        "L13_bridge_vs_sfincs": 0.04995110764886888,
+        "L31_bridge_vs_sfincs": 0.05020233144599197,
+        "L33_bridge_vs_sfincs": 0.00048143142587957064,
+        "L33_spitzer_bridge_vs_sfincs": 0.008773609229757697
       },
-      "max_transport_relative_difference": 0.02064719610273697
+      "max_transport_relative_difference": 0.05020233144599197
     },
     {
       "label": "production grid, tight harmonics",
@@ -75,33 +75,38 @@
       },
       "solverTolerance": 1e-07,
       "min_Bmn_to_load": 1e-08,
-      "seconds": 2.7280696670059115,
+      "seconds": 7.8091989159584045,
       "status": "complete",
       "relative_difference": {
-        "L13_bridge_vs_sfincs": 0.020494277507319067,
-        "L31_bridge_vs_sfincs": 0.020546717035894013,
-        "L33_bridge_vs_sfincs": 0.00021546619838937626,
-        "L33_spitzer_bridge_vs_sfincs": 0.008784176793191897
+        "L13_bridge_vs_sfincs": 0.05005781383943769,
+        "L31_bridge_vs_sfincs": 0.050098942543734946,
+        "L33_bridge_vs_sfincs": 0.0004814421390111878,
+        "L33_spitzer_bridge_vs_sfincs": 0.008773012788502248
       },
-      "max_transport_relative_difference": 0.020546717035894013
+      "max_transport_relative_difference": 0.050098942543734946
     }
   ],
   "summary_metrics": {
-    "smoke_max_transport_relative_difference": 0.02054783993495091,
-    "production_max_transport_relative_difference": 0.02064719610273697,
-    "production_tight_harmonics_max_transport_relative_difference": 0.020546717035894013,
-    "production_change_vs_smoke": 0.004835358271263395,
-    "tight_harmonics_change_vs_production": -0.004866475154446728,
-    "required_coefficient_relative_difference_for_current_gate": 0.001122085082595331,
-    "production_precision_gap_to_current_gate": 18.400740213906914,
-    "tight_harmonics_precision_gap_to_current_gate": 18.31119346883251
+    "smoke_max_transport_relative_difference": 0.050099939880671226,
+    "production_max_transport_relative_difference": 0.05020233144599197,
+    "production_tight_harmonics_max_transport_relative_difference": 0.050098942543734946,
+    "production_change_vs_smoke": 0.002043746271245427,
+    "tight_harmonics_change_vs_production": -0.0020594442385260233,
+    "required_coefficient_relative_difference_for_current_gate": 0.0006894343607859794,
+    "production_precision_gap_to_current_gate": 72.8166948174146,
+    "tight_harmonics_precision_gap_to_current_gate": 72.66673289480437
   },
-  "conclusion": "The stress-radius coefficient floor is insensitive to the tested angular/pitch-resolution increase and to the tighter VMEC harmonic cutoff. The remaining finite-beta current gap should therefore stay classified as a monitored profile-current/reduced-closure stress until a profile-current closure diagnostic, not a scalar fit, closes it.",
+  "conclusion": "The coefficient floor at this radius is insensitive to the tested angular/pitch-resolution increase and to the tighter VMEC harmonic cutoff. The remaining finite-beta current gap should therefore stay classified as a monitored profile-current/reduced-closure stress until a profile-current closure diagnostic, not a scalar fit, closes it.",
   "open_work": [
     "run the same production-grid stress probe at the neighboring finite-beta radii used by the profile-current observable audit",
     "isolate the profile-current closure by applying the same profile drivers directly to the completed same-grid transport coefficients",
     "promote finite-beta current parity only after the coefficient floor and profile-current observable both clear the current conditioning threshold"
   ],
   "figure_png": "docs/_static/owned_finite_beta_sfincs_jax_resolution_audit.png",
-  "figure_pdf": "docs/_static/owned_finite_beta_sfincs_jax_resolution_audit.pdf"
+  "figure_pdf": "docs/_static/owned_finite_beta_sfincs_jax_resolution_audit.pdf",
+  "provenance": {
+    "ntx_commit": "f051fcda953eda1790760975555c2eaf97b1b518",
+    "jax_version": "0.12.2",
+    "cli_args": []
+  }
 }

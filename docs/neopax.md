@@ -56,7 +56,7 @@ For end-to-end examples, see:
   coefficient-level NTX comparison before any finite-beta `SFINCS`/Redl/
   `NTX+NEOPAX` parity promotion
 - [`examples/owned_finite_beta_sfincs_jax_resolution_audit.py`](../examples/owned_finite_beta_sfincs_jax_resolution_audit.py)
-  for the production stress-radius coefficient-resolution and harmonic-cutoff
+  for the production `rho=1/7` coefficient-resolution and harmonic-cutoff
   audit that keeps the finite-beta current gap out of hidden numerical knobs
 - [`examples/owned_finite_beta_sfincs_jax_production_ladder_audit.py`](../examples/owned_finite_beta_sfincs_jax_production_ladder_audit.py)
   for the production radius/collisionality coefficient ladder that localizes

@@ -152,22 +152,21 @@
 | Max total-current relative difference vs Redl | `2.193e-01` |
 | RMS total-current relative difference vs Redl | `1.443e-01` |
 | Sign-agreement fraction | `1.000` |
-| Stress-gap same-grid coefficient relative difference | `1.048e-03` |
-| Stress-gap profile-current relative difference | `2.193e-01` |
-| Stress-gap current/coefficient error ratio | `2.091e+02` |
+| Stress-gap profile-current relative difference (`rho=0.929`) | `2.193e-01` |
+| Nearest radius with a same-grid coefficient | `rho=0.500` |
 | Stress-radius applied/needed correction | `2.100` |
 | Stress-radius residual/needed correction | `-1.100` |
 | Stress-radius species-correction cancellation amplification | `212.898` |
 | Stress-radius residual/species-correction L1 | `2.460e-03` |
-| Stress-radius current condition number | `8.912e+01` |
-| Required coefficient error for `1e-1` current gate | `1.122e-03` |
-| Coefficient precision gap to current gate | `29.804x` |
-| Production-grid coefficient precision gap | `18.401x` |
-| Tight-harmonic coefficient precision gap | `18.311x` |
+| Current condition number at `rho=0.143` | `1.450e+02` |
+| Required coefficient error for `1e-1` current gate at `rho=0.143` | `6.894e-04` |
+| Smoke-ladder coefficient precision gap at `rho=0.143` | `72.668x` |
+| Production-grid coefficient precision gap | `72.817x` |
+| Tight-harmonic coefficient precision gap | `72.667x` |
 | Production radial/collisionality ladder count | `6` |
-| Production ladder max coefficient difference | `2.065e-02` |
-| Production ladder precision gap | `29.948x` |
-| Coefficient-conditioned current-error bound | `2.980e+00` |
+| Production ladder max coefficient difference | `5.020e-02` |
+| Production ladder precision gap | `72.817x` |
+| Coefficient-conditioned current-error bound at `rho=0.143` | `7.267e+00` |
 | Under-integrated closure current-gate passes | `0` |
 | Quadrature-stable closure current-gate passes | `0` |
 | Quadrature-stable current gate | `False` |
@@ -202,7 +201,7 @@
 | Closure-target runtime correction applied | `False` |
 | Closure-target matched-radius stress consistency | `same rho=True`, `source gate=True`, `stable gate=False` |
 | Closure-target matched-radius pass status | `best-pass rejected=False`, `stable multiplier=1.356e+00` |
-| Stress-radius Pmax error reduction | `0.233x` |
+| Stress-radius error, lowest over highest Pmax | `0.233x` |
 | Sonine-order max/RMS relative differences | `P=2: 1.04e+00/6.19e-01, P=4: 4.31e-01/2.09e-01, P=6: 3.25e-01/1.40e-01, P=8: 2.95e-01/1.34e-01, P=10: 2.59e-01/1.35e-01, P=12: 2.19e-01/1.44e-01` |
 
 ## Profile Uncertainty
@@ -257,12 +256,12 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `d38663ce17d5c8073f0bbac9accc4eb8d8d765e6` |
-| Branch | `main` |
-| Python | `3.13.7` |
-| JAX | `0.11.0` |
-| NumPy | `2.5.1` |
-| Platform | `macOS-26.5.1-arm64-arm-64bit-Mach-O` |
+| Commit | `f051fcda953eda1790760975555c2eaf97b1b518` |
+| Branch | `regen/finite-beta-sfincs-artifacts` |
+| Python | `3.13.16` |
+| JAX | `0.12.2` |
+| NumPy | `2.5.5` |
+| Platform | `macOS-27.2-arm64-arm-64bit-Mach-O` |
 | Figure bundle | `python examples/make_publication_figures.py --figures main_text,supplement` |
 | Main-text figures | `python examples/make_publication_figures.py --figures main_text` |
 | Supplement figures | `python examples/make_publication_figures.py --figures supplement` |

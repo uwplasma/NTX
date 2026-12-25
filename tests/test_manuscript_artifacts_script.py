@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT_SCRIPT = ROOT / "scripts" / "build_manuscript_artifacts.py"
 FIGURE_SCRIPT = ROOT / "examples" / "make_publication_figures.py"
@@ -70,9 +72,13 @@ def test_build_manuscript_artifacts_script_writes_outputs(tmp_path):
     assert finite_beta_bootstrap["comparison"]["momentum_order_scan"]
     assert payload["claims"]["owned_finite_beta_bootstrap_nu_v_count"] >= 1
     assert payload["claims"]["owned_finite_beta_bootstrap_psi_p"] > 0.0
-    assert (
-        payload["claims"]["owned_finite_beta_closure_stress_gap_current_error"]
-        > payload["claims"]["owned_finite_beta_closure_stress_gap_coefficient_error"]
+    row = payload["tables"]["owned_finite_beta_current_conditioning"]["max_gap_row"]
+    assert payload["claims"]["owned_finite_beta_conditioning_rho"] == row["rho"]
+    assert payload["claims"][
+        "owned_finite_beta_conditioning_coefficient_bound"
+    ] == pytest.approx(
+        payload["claims"]["owned_finite_beta_conditioning_condition_number"]
+        * row["same_grid_coefficient_relative_difference"]
     )
     assert 0.0 < payload["claims"]["owned_finite_beta_observable_applied_over_needed"]
     assert payload["claims"]["owned_finite_beta_observable_pmax_error_reduction"] > 0.0
@@ -184,7 +190,8 @@ def test_build_manuscript_artifacts_script_writes_outputs(tmp_path):
     assert "Owned Finite-Beta Bootstrap-Current Stress" in markdown
     assert "Sonine-order max/RMS relative differences" in markdown
     assert "Boozer psi_p" in markdown
-    assert "Stress-gap current/coefficient error ratio" in markdown
+    assert "Stress-gap current/coefficient error ratio" not in markdown  # the radii differ
+    assert "Nearest radius with a same-grid coefficient" in markdown
     assert "Stress-radius applied/needed correction" in markdown
     assert "Required coefficient error for `1e-1` current gate" in markdown
     assert "Production-grid coefficient precision gap" in markdown
