@@ -53,10 +53,13 @@ def load_boozmn_surface(
     # half-grid surfaces with 1-based full-grid labels `jlist`.
     iota, buco, bvco = (booz[key][1:] for key in ("iota_b", "buco_b", "bvco_b"))
     s_profile = (np.arange(iota.size) + 0.5) / iota.size
-    if np.any((booz["jlist"] < 2) | (booz["jlist"] > iota.size + 1)):
-        raise ValueError(f"jlist of {booz_path} is outside 2..{iota.size + 1}")
-    s_bmn = s_profile[booz["jlist"] - 2]
     ns_b, mode_count = bmnc.shape
+    jlist = np.asarray(booz["jlist"])
+    if jlist.shape != (ns_b,) or np.unique(jlist).size != ns_b:
+        raise ValueError(f"jlist of {booz_path} needs one distinct label per packed surface")
+    if np.any((jlist < 2) | (jlist > iota.size + 1)):
+        raise ValueError(f"jlist of {booz_path} is outside 2..{iota.size + 1}")
+    s_bmn = s_profile[jlist - 2]
     rho_grid = np.sqrt(s_bmn)
 
     idx: int
@@ -77,9 +80,10 @@ def load_boozmn_surface(
     if surface_index is not None:
         bmn = bmnc[idx]
     else:
-        bmn = np.vstack(
-            [np.interp(s_value, s_bmn, bmnc[:, mode]) for mode in range(mode_count)]
-        ).reshape(-1)
+        order = np.argsort(s_bmn)  # np.interp needs increasing radii
+        bmn = np.array(
+            [np.interp(s_value, s_bmn[order], bmnc[order, mode]) for mode in range(mode_count)]
+        )
     iota_value = float(np.interp(s_value, s_profile, iota))
     buco_value = float(np.interp(s_value, s_profile, buco))
     bvco_value = float(np.interp(s_value, s_profile, bvco))

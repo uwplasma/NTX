@@ -167,9 +167,22 @@ def test_booz_loader_surface_index(monkeypatch, tmp_path):
     with pytest.raises(IndexError):
         load_boozmn_surface(fixture, surface_index=5)
     data = fake.read_boozmn(fixture)
-    fake.read_boozmn = lambda _path: data | {"jlist": np.array([1, 2])}
-    with pytest.raises(ValueError, match="jlist"):
-        load_boozmn_surface(fixture, surface_index=1)
+    for labels in ([1, 2], [3, 4], [2, 2], [2], [2, 3, 4]):
+        fake.read_boozmn = lambda _path, labels=labels: data | {"jlist": np.array(labels)}
+        with pytest.raises(ValueError, match="jlist"):
+            load_boozmn_surface(fixture, surface_index=0)
+
+
+def test_booz_loader_interpolates_surfaces_stored_in_any_order(monkeypatch, tmp_path):
+    fixture = tmp_path / "surface.nc"
+    fixture.write_text("", encoding="utf-8")
+    fake = _fake_booz_module([[2.0, 0.2], [1.0, 0.1]])
+    data = fake.read_boozmn(fixture) | {"jlist": np.array([3, 2])}
+    fake.read_boozmn = lambda _path: data
+    monkeypatch.setitem(sys.modules, "booz_xform_jax", fake)
+    assert load_boozmn_surface(fixture, s=0.5).surface.b_cos.tolist() == pytest.approx([1.5, 0.15])
+    packed = load_boozmn_surface(fixture, surface_index=0)
+    assert (packed.s, packed.surface.b0) == pytest.approx((0.75, 2.0))
 
 
 def test_vmec_helper_error_branches():
