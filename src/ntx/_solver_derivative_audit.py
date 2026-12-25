@@ -108,9 +108,11 @@ def audit_prepared_coefficient_derivative(
     The audit compares direct reverse mode, forward mode, the factor-reusing
     prepared adjoint, and a centered finite difference. It independently
     evaluates the full primal and algebraic-transpose block equations.
-    For nu_hat the default step is relative to the collisionality. Both
+    For nu_hat the default step is 1e-4 times the collisionality. Both
     endpoints must be distinct from the center and strictly positive.
     An invalid stencil raises eagerly or marks a traced audit invalid.
+    In the latter case finite_difference_step reports the replacement
+    step used for the calculation.
     """
 
     if coefficient not in COEFFICIENT_NAMES:
@@ -307,6 +309,11 @@ def _finite_difference_step(
     if parameter != "nu_hat":
         scale = jnp.maximum(scale, 1.0)
     default = jnp.finfo(value.dtype).eps ** (1.0 / 3.0) * scale
+    if parameter == "nu_hat":
+        positive = jnp.isfinite(value) & (value > 0)
+        if not isinstance(positive, jax.core.Tracer) and not bool(positive):
+            raise ValueError("nu_hat must be finite and strictly positive")
+        default = 1e-4 * scale
     step = default if requested is None else jnp.asarray(requested, dtype=value.dtype)
     lo, hi = value - step, value + step
     ok = jnp.isfinite(lo) & jnp.isfinite(hi) & (lo < value) & (value < hi)
@@ -314,8 +321,8 @@ def _finite_difference_step(
         ok = ok & (lo > 0)
     if not isinstance(ok, jax.core.Tracer) and not bool(ok):
         raise ValueError(
-            "finite_difference_step must be positive with distinct finite endpoints "
-            "and keep nu_hat strictly positive"
+            "finite_difference_step must be positive with distinct finite endpoints"
+            + (" and keep nu_hat strictly positive" if parameter == "nu_hat" else "")
         )
     # Avoid evaluating an invalid requested offset under JAX transformations.
     # The replacement step cannot turn an invalid audit into a pass.

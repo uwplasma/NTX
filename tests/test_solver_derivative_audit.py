@@ -75,6 +75,7 @@ def test_low_nu_audit_steps_stay_inside_domain(prepared_system):
         prepared_system, MonoenergeticCase(nu, epsi_hat=0.0), parameter="nu_hat"
     )
     step = float(result.finite_difference_step)
+    assert step == pytest.approx(1e-4 * nu, abs=0.0)
     assert 0 < nu - step < nu < nu + step
 
 
@@ -103,3 +104,10 @@ def test_traced_nu_audit_rejects_crossing_zero(prepared_system):
     invalid = audit(2e-2)
     assert not bool(invalid.valid)
     assert 0 < float(invalid.finite_difference_step) < 1e-2
+
+
+def test_zero_collisionality_audit_rejected(prepared_system):
+    with pytest.raises(ValueError, match="nu_hat must be finite and strictly positive"):
+        audit_prepared_coefficient_derivative(
+            prepared_system, MonoenergeticCase(0.0, epsi_hat=0.0), parameter="nu_hat"
+        )
