@@ -412,16 +412,20 @@ def test_solve_compiles_and_differentiates_with_the_surface_as_argument():
 def test_derivative_along_the_number_of_field_periods_includes_the_grid():
     surface = load_vmec_surface(SAMPLE_WOUT, psi_n=0.25, vmec_nyquist_option=2)
 
-    def coefficients(nfp):
+    def coefficients(nfp, window=None):
         case = MonoenergeticCase(nu_hat=1e-2, epsi_hat=1e-3)
-        result = solve_monoenergetic(replace(surface, nfp=nfp), GridSpec(7, 9, 6), case)
+        result = solve_monoenergetic(
+            replace(surface, nfp=nfp), GridSpec(7, 9, 6), case, adjoint_window=window
+        )
         return jnp.stack([result.D11, result.D31, result.D33])
 
     nfp, step = float(surface.nfp), 1e-4
     difference = (coefficients(nfp + step) - coefficients(nfp - step)) / (2 * step)
     forward = jax.jvp(coefficients, (nfp,), (1.0,))[1]
     np.testing.assert_allclose(forward, difference, rtol=1e-6, equal_nan=False)
-    np.testing.assert_allclose(jax.jacrev(coefficients)(nfp), forward, rtol=1e-10, equal_nan=False)
+    for window in (None, 7):  # 7 = n_xi + 1 keeps every row
+        reverse = jax.jacrev(coefficients)(nfp, window)
+        np.testing.assert_allclose(reverse, forward, rtol=1e-10, equal_nan=False)
 
 
 def test_derivative_matrix_maps_over_the_number_of_field_periods():
