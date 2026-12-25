@@ -62,29 +62,18 @@ def test_tracked_text_files_hold_no_machine_paths():
     assert leaks == []
 
 
-def test_tracked_text_has_no_machine_paths_or_ai_mentions():
-    """Tracked text must not contain AI-assistant mentions (paths: see above)."""
-    import re
-    import subprocess
-    from pathlib import Path
+ASSISTANT = re.compile(
+    rb"Co-Authored-By|Generated with|Claude|Anthropic|ChatGPT|\bGPT\b|OpenAI|Gemini|Codex|Copilot"
+)
 
-    root = Path(__file__).resolve().parents[1]
-    this = Path(__file__).relative_to(root).as_posix()
-    patterns = {
-        "AI mention": (
-            r"Co-Authored-By|Generated with|Claude|Anthropic|ChatGPT|\bGPT\b|"
-            r"OpenAI|Gemini|Codex|Copilot"
-        ),
-    }
-    out = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True
-    ).stdout.decode()
-    bad = []
-    for rel in (p for p in out.split("\0") if p and p != this):
-        try:
-            text = (root / rel).read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+
+def test_tracked_text_files_hold_no_assistant_mentions():
+    mentions = []
+    for path in _tracked_files():
+        data = path.read_bytes()
+        if path == Path(__file__).resolve() or b"\0" in data[:8192]:
             continue
-        for name, pattern in patterns.items():
-            bad += [f"{rel}: {name}: {m.group(0)}" for m in re.finditer(pattern, text)]
-    assert not bad, "\n".join(bad[:20])
+        if match := ASSISTANT.search(data):
+            line = data.count(b"\n", 0, match.start()) + 1
+            mentions.append(f"{path.relative_to(ROOT)}:{line}")
+    assert mentions == []
