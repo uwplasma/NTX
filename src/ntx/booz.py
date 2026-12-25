@@ -41,7 +41,7 @@ def load_boozmn_surface(
 
     try:
         from booz_xform_jax import read_boozmn
-    except ModuleNotFoundError as exc:
+    except ImportError as exc:
         raise ModuleNotFoundError(
             "load_boozmn_surface requires booz_xform_jax>=0.5.0. Install it with "
             "`pip install 'ntx[booz]'`."
@@ -53,6 +53,8 @@ def load_boozmn_surface(
     # half-grid surfaces with 1-based full-grid labels `jlist`.
     iota, buco, bvco = (booz[key][1:] for key in ("iota_b", "buco_b", "bvco_b"))
     s_profile = (np.arange(iota.size) + 0.5) / iota.size
+    if np.any((booz["jlist"] < 2) | (booz["jlist"] > iota.size + 1)):
+        raise ValueError(f"jlist of {booz_path} is outside 2..{iota.size + 1}")
     s_bmn = s_profile[booz["jlist"] - 2]
     ns_b, mode_count = bmnc.shape
     rho_grid = np.sqrt(s_bmn)

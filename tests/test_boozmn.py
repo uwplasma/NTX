@@ -53,8 +53,7 @@ def test_boozmn_surface_geometry_is_self_consistent():
     assert jnp.isfinite(geom.iota)
 
 
-def test_load_boozmn_surface_matches_pre_booz_xform_jax_reader():
-    """Values recorded from the previous `Booz_xform` + netCDF reader (bitwise equal)."""
+def test_load_boozmn_surface_returns_the_profiles_of_the_sample_file():
     # (iota, b_theta, b_zeta, b0, s) per packed surface of the sample file.
     reference = [(0.515, 0.175, 1.365, 2.3, 0.125), (0.53, 0.19, 1.38, 2.31, 0.375),
                  (0.545, 0.205, 1.395, 2.32, 0.625), (0.56, 0.22, 1.41, 2.33, 0.875)]

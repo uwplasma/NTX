@@ -166,6 +166,10 @@ def test_booz_loader_surface_index(monkeypatch, tmp_path):
     assert payload.surface.n.tolist() == [0]
     with pytest.raises(IndexError):
         load_boozmn_surface(fixture, surface_index=5)
+    data = fake.read_boozmn(fixture)
+    fake.read_boozmn = lambda _path: data | {"jlist": np.array([1, 2])}
+    with pytest.raises(ValueError, match="jlist"):
+        load_boozmn_surface(fixture, surface_index=1)
 
 
 def test_vmec_helper_error_branches():
