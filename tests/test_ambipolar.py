@@ -301,7 +301,8 @@ def test_top_root_gradient_matches_central_differences_through_vmex():
     problem = opt.VmecProblem.from_tuples(inp, [(top_root_kv, 0.0, 1.0)], max_mode=1, use_ess=False)
     x0 = problem.x0
     jac = np.asarray(problem.residual_jac(x0))[0]
-    for h, tol in ((1.0e-3, 5.0e-2), (1.0e-4, 2.0e-3)):
+    # Largest error over the parameters: 3.3e-3 at 1e-4, 2.9e-4 at 3e-5, 3.5e-5 at 1e-5.
+    for h, tol in ((1.0e-4, 1.0e-2), (1.0e-5, 2.0e-4)):
         for k in range(len(x0)):
             step = np.zeros_like(x0)
             step[k] = h * problem.scales[k]
