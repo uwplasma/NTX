@@ -7,7 +7,7 @@ always imported together.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import jax.numpy as jnp
@@ -286,12 +286,28 @@ def geometry_on_grid(surface: BoozerSurface | VmecSurface, spec) -> GeometryOnGr
     return _boozer_geometry_on_grid(surface, spec)
 
 
+def truncate_to_grid(surface: BoozerSurface, spec) -> BoozerSurface:
+    """Zero the harmonics that the angular grid cannot represent.
+
+    On the collocation grid a harmonic with ``2 |m| >= n_theta`` or
+    ``2 |n| >= n_zeta`` (``n`` per field period) takes the values of a lower
+    one, so keeping it adds its amplitude to the wrong mode; at equality, on an
+    even grid, its sine part vanishes. Shapes are unchanged, so this is traceable.
+    """
+    keep = (2 * jnp.abs(jnp.asarray(surface.m)) < spec.n_theta) & (
+        2 * jnp.abs(jnp.asarray(surface.n)) < spec.n_zeta
+    )
+    b_sin = None if surface.b_sin is None else jnp.where(keep, surface.b_sin, 0.0)
+    return replace(surface, b_cos=jnp.where(keep, surface.b_cos, 0.0), b_sin=b_sin)
+
+
 def _boozer_geometry_on_grid(surface: BoozerSurface, spec) -> GeometryOnGrid:
     """Evaluate a Boozer surface on the grid.
 
     Boozer coordinates make the field a single Fourier sum, so B and its
     derivatives come directly from the harmonics.
     """
+    surface = truncate_to_grid(surface, spec)
     grid = periodic_grid(spec, surface.nfp)
     theta_2d, zeta_2d = jnp.meshgrid(grid.theta, grid.zeta, indexing="ij")
     b, d_b_dtheta, d_b_dzeta = evaluate_boozer_modes(surface, theta_2d, zeta_2d)

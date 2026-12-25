@@ -174,6 +174,23 @@ def ambipolar_roots(
     return jnp.where(valid, roots, jnp.nan), valid, valid & (slope > 0.0)
 
 
+def _axisymmetric(surface) -> bool:
+    """True when no ``n != 0`` harmonic of ``|B|`` exceeds 1e-10 of the largest one.
+
+    Zero-amplitude ``n != 0`` modes (a tokamak run with ``ntor > 0``, say) leave
+    the field axisymmetric, so amplitudes are checked, not mode numbers; under
+    tracing only the mode numbers are known.
+    """
+    nonaxi = np.asarray(surface.n) != 0
+    try:
+        amp = np.abs(np.asarray(surface.b_cos))
+        if surface.b_sin is not None:
+            amp = np.maximum(amp, np.abs(np.asarray(surface.b_sin)))
+    except jax.errors.TracerArrayConversionError:
+        return not nonaxi.any()
+    return not np.any(amp[nonaxi] > 1.0e-10 * amp.max())
+
+
 class ElectronRoot:
     """Electron-root objective and diagnostics for a VMEX equilibrium.
 
@@ -275,10 +292,11 @@ class ElectronRoot:
         tables = []
         for surface, ax in zip(surfaces, self.axes, strict=True):
             try:
-                if not np.any(np.asarray(surface.n)):
+                if _axisymmetric(surface):
                     warnings.warn(
-                        "axisymmetric surface: the D11-only model is not intrinsically "
-                        "ambipolar there and its roots are spurious",
+                        "axisymmetric surface (no n != 0 harmonic of |B| above 1e-10 of the "
+                        "largest): the D11-only model is not intrinsically ambipolar there "
+                        "and its roots are spurious",
                         stacklevel=2,
                     )
             except jax.errors.TracerArrayConversionError:
