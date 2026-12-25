@@ -127,6 +127,15 @@ def test_reader_rejects_bad_input(tmp_path: Path) -> None:
             ntx.load_geiger_boozer_surface(bad, rho=0.3)
     with pytest.raises(ValueError, match="finite"):
         ntx.load_geiger_boozer_surface(path, rho=math.nan)
+    header = f"{NPER} -1.0E+00"
+    assert header in text
+    for new in (f"{NPER} nan", f"{NPER} inf", f"{NPER} bad", f"{NPER} 0.0", "0 -1.0E+00", "-4 1.0"):
+        bad.write_text(text.replace(header, new))
+        with pytest.raises(ValueError, match="nper > 0 and a finite nonzero flux"):
+            ntx.load_geiger_boozer_surface(bad, rho=0.3)
+    bad.write_text(text.replace(header, f"{NPER} 1.0E+00"))  # the sign of the flux is not used
+    psi_p = [ntx.load_geiger_boozer_surface(p, rho=0.3).psi_p for p in (path, bad)]
+    assert psi_p[0] == psi_p[1] > 0
 
 
 def test_surface_solves_in_the_collisional_limit(tmp_path: Path) -> None:

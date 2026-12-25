@@ -153,7 +153,7 @@ def load_geiger_boozer_surface(
         .splitlines()
     )
 
-    header: list[float] | None = None
+    header: list[str] | None = None
     for i, line in enumerate(lines):
         if line.startswith("CC"):
             continue
@@ -164,13 +164,15 @@ def load_geiger_boozer_surface(
             and not line.lstrip().startswith("s ")
         ):
             # The ten-number header may carry trailing text ("original: a=... m").
-            header = [float(t) for t in tokens[4:] if _is_float(t)]
-            n_periods = int(tokens[3])
-            first = i
+            header, first = tokens, i
             break
-    if header is None or len(header) < 2:
+    if header is None:
         raise ValueError(f"no Boozer-file header (m0b n0b nsurf nper flux a ...) in {resolved}")
-    psi_edge = abs(header[0]) / (2.0 * np.pi)
+    n_periods = int(header[3])
+    flux = float(header[4]) if _is_float(header[4]) else 0.0
+    if n_periods < 1 or not np.isfinite(flux) or flux == 0.0:
+        raise ValueError(f"the header needs nper > 0 and a finite nonzero flux in {resolved}")
+    psi_edge = abs(flux) / (2.0 * np.pi)
 
     titles = [
         i
