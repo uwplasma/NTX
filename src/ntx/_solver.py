@@ -8,8 +8,9 @@ scan driver that repeats this over a parameter sweep lives in _solver_scan.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
+from typing import Any, cast
 
 import jax
 import jax.numpy as jnp
@@ -29,6 +30,7 @@ from .operators import (
     OperatorContext,
     apply_nullspace_condition,
     block_parameters,
+    coefficients_from_parameters,
     derivative_blocks,
     operator_blocks,
     operator_blocks_from_parameters,
@@ -109,9 +111,10 @@ def _solve_modes_with_tail_residual(
     only the three retained modes. What ``adjoint_window`` changes is how a
     derivative of it is taken.
 
-    ``None`` (the default) differentiates the elimination directly. Reverse mode
-    records the whole sweep, so its memory grows with ``n_xi``, but *both* AD
-    modes work, which matters --- the derivative audits use forward mode.
+    ``None`` (the default) differentiates implicitly, see
+    :func:`_implicit_modes`: one factorization and one extra solve per
+    derivative direction, in forward or reverse mode, with memory of one
+    factored chain (``n_xi * n_fs**2``).
 
     An integer selects the exact-window rule: the rows are regenerated on demand
     and only ``3 + adjoint_window`` of them are retained, so the reverse pass
@@ -126,28 +129,117 @@ def _solve_modes_with_tail_residual(
     keep_lowest = 3
     n_blocks = n_xi + 1
     rhs_low = jnp.stack((s1[:keep_lowest], s3[:keep_lowest]), axis=-1)
-    block_fn = _parameterized_block_fn(d_theta, d_zeta)
     if adjoint_window is None:
-        modes, residual = block_thomas_truncated_fn_with_residual(
-            _operator_block_fn(ctx, d_theta, d_zeta),
-            n_blocks=n_blocks,
-            rhs_low=rhs_low,
-            keep_lowest=keep_lowest,
-            residual_rhs_index=0,
+        grid = ctx.geometry.grid
+        modes, residual = _implicit_modes(
+            block_parameters(ctx),
+            (d_theta, d_zeta),
+            rhs_low,
+            n_blocks,
+            (grid.dtheta_matrix, grid.dzeta_matrix),
         )
     else:
         modes, residual = block_thomas_truncated_fn_with_residual(
-            block_fn,
+            _windowed_block_fn,
             n_blocks=n_blocks,
             rhs_low=rhs_low,
             keep_lowest=keep_lowest,
-            params=block_parameters(ctx),
+            params=(block_parameters(ctx), (d_theta, d_zeta)),
             adjoint_window=int(adjoint_window),
             residual_rhs_index=0,
         )
     f1_modes = modes[..., 0]
     f3_modes = modes[..., 1]
     return f1_modes, f3_modes, residual
+
+
+def _stencil_row(params, mats, k, z, which):
+    """Row ``k`` of block ``which`` (0 lower, 1 diagonal, 2 upper) applied to ``z``.
+
+    Every block is ``c_theta (I x D_theta) + c_zeta (D_zeta x I) + diag(c_value)``,
+    so its action on ``(n_fs, r)`` costs ``n_fs * r * (n_theta + n_zeta)``, not
+    ``n_fs**2 * r``. ``mats`` carries the one-dimensional derivative matrices.
+    """
+    dtheta, dzeta = mats
+    c = coefficients_from_parameters(params, k)[which]
+    z3 = z.reshape(dzeta.shape[0], dtheta.shape[0], -1)
+    out = c[0][:, None] * jnp.einsum("ij,zjr->zir", dtheta, z3).reshape(z.shape)
+    out += c[1][:, None] * jnp.einsum("zw,wjr->zjr", dzeta, z3).reshape(z.shape)
+    out += c[2][:, None] * z
+    if which == 0:
+        return out
+    # the nullspace condition replaces row 0 of D_0 and zeroes it in U_0
+    return jnp.where(k == 0, out.at[0].set(z[0] if which == 1 else 0.0), out)
+
+
+def _chain_apply(params, mats, x):
+    """``A @ x`` for the whole chain, ``x`` of shape ``(n_blocks, n_fs, r)``."""
+    zero = jnp.zeros_like(x[:1])
+    return jax.vmap(
+        lambda k, xm, x0, xp: (
+            _stencil_row(params, mats, k, xm, 0)
+            + _stencil_row(params, mats, k, x0, 1)
+            + _stencil_row(params, mats, k, xp, 2)
+        )
+    )(
+        jnp.arange(x.shape[0], dtype=jnp.int32),
+        jnp.concatenate([zero, x[:-1]]),
+        x,
+        jnp.concatenate([x[1:], zero]),
+    )
+
+
+@partial(jax.custom_jvp, nondiff_argnums=(3,))
+def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
+    """Retained modes and Schur residual of the Legendre chain, differentiated implicitly.
+
+    A value-only call runs the constant-memory truncated elimination. A
+    derivative, forward or reverse, runs the ``custom_jvp`` rule instead:
+    factor the chain once, solve ``A x = b``, then ``dx = A^-1 (db - dA x)``
+    with ``dA x`` the JVP of the matrix-free :func:`_chain_apply`. Reverse mode
+    transposes that linear map, so a gradient costs about one factorization.
+    The residual is a diagnostic and carries a zero derivative. ``lifted`` and
+    ``mats`` hold the same derivative matrices, lifted and one-dimensional; the
+    rule differentiates ``mats`` only. They are arguments rather than closures
+    because a closed-over tracer cannot cross a ``lax.map`` under ``jax.grad``.
+    """
+    block_fn = _parameterized_block_fn(*lifted)
+    return block_thomas_truncated_fn_with_residual(
+        lambda k: block_fn(params, k),
+        n_blocks=n_blocks,
+        rhs_low=rhs_low,
+        keep_lowest=rhs_low.shape[0],
+        residual_rhs_index=0,
+    )
+
+
+@_implicit_modes.defjvp
+def _implicit_modes_jvp(n_blocks, primals, tangents):
+    """Implicit derivative of :func:`_implicit_modes` in ``params``, ``rhs_low`` and ``mats``."""
+    params, lifted, rhs_low, mats = primals
+    d_params, _, d_rhs_low, d_mats = tangents  # d_mats carries what the lifted matrices would
+    block_fn = _parameterized_block_fn(*lifted)
+
+    def couple(params, k, z, *, which, transpose):
+        assert not transpose  # only the primal solve is used; JAX transposes it
+        return _stencil_row(params, mats, k, z, 0 if which == "lower" else 2)
+
+    def pad(rhs):
+        tail = jnp.zeros((n_blocks - rhs.shape[0], *rhs.shape[1:]), rhs.dtype)
+        return jnp.concatenate([rhs, tail])
+
+    factors = solvax.block_thomas_factor_ops(
+        lambda k: block_fn(params, k)[1], couple, params, n_blocks=n_blocks
+    )
+    rhs = pad(rhs_low)
+    x = solvax.block_thomas_solve_ops(factors, rhs)
+    _, d_ax = jax.jvp(lambda q, m: _chain_apply(q, m, x), (params, mats), (d_params, d_mats))
+    dx = solvax.block_thomas_solve_ops(factors, pad(d_rhs_low) - d_ax)
+    residual = jnp.linalg.norm(_chain_apply(params, mats, x)[..., 0] - rhs[..., 0]) / jnp.sqrt(
+        rhs[..., 0].size
+    )
+    keep = rhs_low.shape[0]
+    return (x[:keep], residual), (dx[:keep], jnp.zeros_like(residual))
 
 
 def _factorize_prepared_modes(
@@ -220,6 +312,16 @@ def _parameterized_block_fn(d_theta: Array, d_zeta: Array):
         return _apply_nullspace_at_first_row(k, lower, diagonal, upper)
 
     return block_fn
+
+
+def _windowed_block_fn(params_and_lifted, k):
+    """Row generator with lifted derivative matrices passed as arguments, not closures.
+
+    A ``custom_vjp`` cannot close over tracers from an enclosing ``jax.jit``.
+    """
+    params, (d_theta, d_zeta) = params_and_lifted
+    lower, diagonal, upper = operator_blocks_from_parameters(params, k, d_theta, d_zeta)
+    return _apply_nullspace_at_first_row(k, lower, diagonal, upper)
 
 
 def _apply_nullspace_at_first_row(k, lower, diagonal, upper):
@@ -538,29 +640,23 @@ def _parameter_gradient_from_adjoint(
     in the primal: that row is a constraint rather than a physical equation, so
     it carries no sensitivity.
     """
-    def zero_first_row(block: Array) -> Array:
-        return block.at[0, :].set(jnp.zeros((block.shape[1],), dtype=block.dtype))
 
-    nu_bar = jnp.asarray(0.0, dtype=prepared.grid.jax_dtype)
-    epsi_bar = jnp.asarray(0.0, dtype=prepared.grid.jax_dtype)
-    for k in range(prepared.grid.n_xi + 1):
+    def row(carry, inputs):
+        k, l1, l3, x1, x3 = inputs
         diagonal_nu, diagonal_epsi = parameter_derivative_blocks(
-            ctx,
-            k,
-            prepared.d_theta,
-            prepared.d_zeta,
+            ctx, k, prepared.d_theta, prepared.d_zeta
         )
-        if k == 0:
-            diagonal_nu = zero_first_row(diagonal_nu)
-            diagonal_epsi = zero_first_row(diagonal_epsi)
-        nu_bar = nu_bar - (
-            jnp.vdot(lambda1[k], diagonal_nu @ f1_full[k])
-            + jnp.vdot(lambda3[k], diagonal_nu @ f3_full[k])
-        )
-        epsi_bar = epsi_bar - (
-            jnp.vdot(lambda1[k], diagonal_epsi @ f1_full[k])
-            + jnp.vdot(lambda3[k], diagonal_epsi @ f3_full[k])
-        )
+        keep = jnp.where(k == 0, 0.0, 1.0).astype(l1.dtype)  # row zero is the constraint
+        l1, l3 = l1.at[0].multiply(keep), l3.at[0].multiply(keep)
+        nu_k = jnp.vdot(l1, diagonal_nu @ x1) + jnp.vdot(l3, diagonal_nu @ x3)
+        epsi_k = jnp.vdot(l1, diagonal_epsi @ x1) + jnp.vdot(l3, diagonal_epsi @ x3)
+        return (carry[0] - nu_k, carry[1] - epsi_k), None
+
+    zero = jnp.asarray(0.0, dtype=prepared.grid.jax_dtype)
+    rows = jnp.arange(prepared.grid.n_xi + 1, dtype=jnp.int32)
+    (nu_bar, epsi_bar), _ = jax.lax.scan(
+        row, (zero, zero), (rows, lambda1, lambda3, f1_full, f3_full)
+    )
     return nu_bar, epsi_bar
 
 
@@ -812,11 +908,22 @@ def _solve_prepared_arrays(
     *,
     adjoint_window: int | None = None,
 ) -> tuple[Array, ...]:
-    """Solve a prepared system for one case, returning the raw array tuple."""
-    return _solve_prepared_arrays_from_values(
+    """Solve a prepared system for one case, returning the raw array tuple.
+
+    The solve reads only the fields on the grid. Without the surface and its path,
+    surfaces with other files or other numbers of harmonics share one compilation.
+    """
+    dtype = prepared.grid.jax_dtype
+    fields = replace(
         prepared,
-        case.nu_hat,
-        case.resolved_epsi_hat(prepared.geometry.transport_psi_scale),
+        surface=cast(Any, None),
+        geometry=replace(prepared.geometry, surface_path=None),
+    )
+    adjoint_window = None if adjoint_window is None else int(adjoint_window)
+    return _compiled_solve(
+        fields,
+        jnp.asarray(case.nu_hat, dtype=dtype),
+        jnp.asarray(case.resolved_epsi_hat(prepared.geometry.transport_psi_scale), dtype=dtype),
         adjoint_window=adjoint_window,
     )
 
@@ -860,6 +967,9 @@ def _solve_prepared_arrays_from_values(
         _stack_internal_systems(f1_modes, f3_modes),
         _stack_internal_systems(s1[:3], s3[:3]),
     )
+
+
+_compiled_solve = jax.jit(_solve_prepared_arrays_from_values, static_argnames="adjoint_window")
 
 
 def _stack_internal_systems(primary: Array, parallel: Array) -> Array:
@@ -931,7 +1041,9 @@ def solve_monoenergetic(
     solve. ``None`` retains every Legendre row, which is exact. A finite window
     retains ``3 + adjoint_window`` rows instead, so the reverse pass stops
     growing with ``grid.n_xi``; :func:`ntx.advise_adjoint_window` estimates a
-    starting value. A forward solve is unaffected either way.
+    starting value. When ``3 + adjoint_window < n_xi + 1``, the reverse derivative
+    omits rows and can be far off. Compare with a larger window. A forward solve is
+    unaffected either way.
     """
 
     prepared = prepare_monoenergetic_system(
