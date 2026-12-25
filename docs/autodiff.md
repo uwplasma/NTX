@@ -5,16 +5,14 @@ be embedded in inverse problems, sensitivity analysis, and profile workflows.
 
 ## Bounding the reverse pass
 
-Reverse-mode differentiation of the monoenergetic solve used to record the whole
-Legendre elimination, so the memory of a gradient grew with `n_xi` even though
-the forward solve's did not. It no longer does. The rows are handed to the solver
-as an explicit parameter set (`ntx.operators.block_parameters`) and regenerated on
-demand in both directions, so the reverse pass retains a window of rows rather
-than a tape of the sweep.
-
-The default is unchanged: it differentiates the elimination directly, and
-**both** AD modes work there. That matters, because the derivative audits use
-`jax.jacfwd`.
+The default differentiates the solve implicitly: it factors the block-tridiagonal
+Legendre chain once and solves for the derivative with the same factors. **Both**
+AD modes work there, which the derivative audits need for `jax.jacfwd`. The
+factors take `(n_xi + 1) * n_fs**2` numbers, with `n_fs = n_theta * n_zeta`:
+397 MB per solve on `GridSpec(15, 37, 160)` in float64. A reverse pass through a
+scan holds them for every point of the scan. `residual_l2` is the residual of the
+retained rows in a value-only call and of all `n_xi + 1` rows under a derivative,
+and has a zero derivative.
 
 Passing a window opts into the bounded reverse pass. It retains
 `3 + adjoint_window` rows, so the reverse pass stops growing with the Legendre
@@ -79,7 +77,8 @@ exact, matching the taped gradient to rounding while still costing less than the
 tape.
 
 Treat the advised value as an initializer and widen it until the gradient stops
-moving. On the example surface at `nu_hat = 1e-2`, `m = 81`:
+moving. On the example surface at `nu_hat = 1e-2`, `m = 81`, against reverse mode
+recorded through the elimination ("taped", a reference the solver does not use):
 
 | `n_xi` | taped | full window (exact) | advised window (33) |
 |---|---|---|---|
@@ -658,7 +657,7 @@ the optional `jacobian_chunk_size` setting.
 
 ![Autodiff profile uncertainty](_static/autodiff_profile_uncertainty.png)
 
-## Robust Bootstrap-Current Optimization
+## Risk-Adjusted Bootstrap-Current Optimization
 
 The script:
 
@@ -669,8 +668,8 @@ python examples/bootstrap_current_robust_optimization.py
 adds a prescribed Gaussian uncertainty on the scalar geometry control used by
 the bootstrap-current response optimization and compares:
 
-- the deterministic objective landscape,
-- the robust mean-minus-risk objective,
+- the deterministic objective,
+- the mean-minus-risk objective,
 - the optimized nominal current profile,
 - and the uncertainty band of that profile under the prescribed control
   perturbation.
@@ -683,7 +682,7 @@ docs/_static/bootstrap_current_robust_optimization.pdf
 docs/_static/bootstrap_current_robust_optimization.json
 ```
 
-This is a synthetic robust-design benchmark anchored to the same differentiable
+This is a synthetic benchmark of design under uncertainty, anchored to the same differentiable
 current-response workflow as the main optimization example. It is currently a
 tracked stress diagnostic, not a literature-grade validation claim. The JSON artifact
 separates `robust_objective_relative_change`, which gates the optimization
@@ -703,7 +702,7 @@ from ntx import solve_monoenergetic_multiprocess_scan
 `solve_monoenergetic_parallel_scan(...)` keeps execution inside one Python
 process and is the lightest-weight option when all visible devices are healthy.
 `solve_monoenergetic_multiprocess_scan(...)` runs one worker process per device
-and is the robust option when the platform shows process-local solver behavior.
+and isolates each device when the platform shows process-local solver behavior.
 
 For local profiling:
 
