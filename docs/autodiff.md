@@ -558,6 +558,9 @@ public geometry families. It distinguishes cases that are below the tracked
 stress tolerance from cases that need profile-ladder or independent-reference
 promotion work.
 
+This figure predates the correction of the VMEC mode labels (see the changelog) and
+has not been recomputed.
+
 ![Geometry-family transport convergence](_static/geometry_family_transport_convergence.png)
 
 ## NEOPAX-Style Profile Example
