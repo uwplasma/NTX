@@ -144,7 +144,7 @@ def _solve_modes_with_tail_residual(
             n_blocks=n_blocks,
             rhs_low=rhs_low,
             keep_lowest=keep_lowest,
-            params=(block_parameters(ctx), jax.lax.stop_gradient((d_theta, d_zeta))),
+            params=(block_parameters(ctx), (d_theta, d_zeta)),
             adjoint_window=int(adjoint_window),
             residual_rhs_index=0,
         )
@@ -215,7 +215,7 @@ def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
 
 @_implicit_modes.defjvp
 def _implicit_modes_jvp(n_blocks, primals, tangents):
-    """Implicit derivative of :func:`_implicit_modes` with respect to ``params`` and ``rhs_low``."""
+    """Implicit derivative of :func:`_implicit_modes` in ``params``, ``rhs_low`` and ``mats``."""
     params, lifted, rhs_low, mats = primals
     d_params, _, d_rhs_low, d_mats = tangents  # d_mats carries what the lifted matrices would
     block_fn = _parameterized_block_fn(*lifted)
