@@ -150,6 +150,35 @@ def build_block(coefficients: Array, d_theta: Array, d_zeta: Array) -> Array:
     return c_theta[:, None] * d_theta + c_zeta[:, None] * d_zeta + jnp.diag(c_value)
 
 
+def nyquist_patterns(n_theta: int, n_zeta: int, dtype=jnp.float64) -> Array:
+    """Unit null vectors, besides the constant, of both derivatives on an even grid.
+
+    The derivative matrix of an even number of points maps ``+1, -1, +1, ...`` to
+    zero. Returns shape ``(r, n_fs)``: ``r`` is 0 on odd grids, 1 with one even
+    direction and 3 with two.
+    """
+
+    theta, zeta = (
+        jnp.stack([jnp.ones(n), (-1.0) ** jnp.arange(n)][: 2 - n % 2]) for n in (n_theta, n_zeta)
+    )
+    return jnp.kron(zeta, theta)[1:].astype(dtype) / jnp.sqrt(n_theta * n_zeta)
+
+
+def _close_nyquist_modes(params: dict[str, Array], k: int | Array, diagonal: Array) -> Array:
+    """Add the projector on :func:`nyquist_patterns` to the ``k = 0`` diagonal block.
+
+    These patterns are null vectors of the operator when placed in mode 0. Without
+    the projector the system is singular on even grids. It leaves every other
+    component of the solution unchanged and is absent on odd grids.
+    """
+
+    n_theta, n_zeta = params["b"].shape
+    patterns = nyquist_patterns(n_theta, n_zeta, diagonal.dtype)
+    if patterns.shape[0] == 0:
+        return diagonal
+    return diagonal + jnp.where(jnp.asarray(k) == 0, patterns.T @ patterns, 0.0)
+
+
 def operator_blocks_from_parameters(
     params: dict[str, Array],
     k: int | Array,
@@ -161,7 +190,7 @@ def operator_blocks_from_parameters(
     lower, diagonal, upper = coefficients_from_parameters(params, k)
     return (
         build_block(lower, d_theta, d_zeta),
-        build_block(diagonal, d_theta, d_zeta),
+        _close_nyquist_modes(params, k, build_block(diagonal, d_theta, d_zeta)),
         build_block(upper, d_theta, d_zeta),
     )
 
@@ -174,12 +203,7 @@ def operator_blocks(
 ) -> tuple[Array, Array, Array]:
     """Construct `(L_k, D_k, U_k)` dense blocks."""
 
-    lower, diagonal, upper = coefficients_for_k(ctx, k)
-    return (
-        build_block(lower, d_theta, d_zeta),
-        build_block(diagonal, d_theta, d_zeta),
-        build_block(upper, d_theta, d_zeta),
-    )
+    return operator_blocks_from_parameters(block_parameters(ctx), k, d_theta, d_zeta)
 
 
 def parameter_derivative_blocks(

@@ -32,6 +32,7 @@ from .operators import (
     block_parameters,
     coefficients_from_parameters,
     derivative_blocks,
+    nyquist_patterns,
     operator_blocks,
     operator_blocks_from_parameters,
     parameter_derivative_blocks,
@@ -168,6 +169,9 @@ def _stencil_row(params, mats, k, z, which):
     out += c[2][:, None] * z
     if which == 0:
         return out
+    if which == 1:
+        patterns = nyquist_patterns(dtheta.shape[0], dzeta.shape[0], z.dtype)
+        out += jnp.where(k == 0, patterns.T @ (patterns @ z), 0.0)
     # the nullspace condition replaces row 0 of D_0 and zeroes it in U_0
     return jnp.where(k == 0, out.at[0].set(z[0] if which == 1 else 0.0), out)
 
