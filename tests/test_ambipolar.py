@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import warnings
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -268,6 +269,15 @@ def test_clipping_and_axisymmetry_warn():
     assert not amb._axisymmetric(surface)
     check = root.convergence_check([surface], GridSpec(5, 5, 8))
     assert check.shape == (1, 2) and bool(jnp.all(jnp.isfinite(check)))
+
+
+def test_default_grid_warns_about_the_gradient():
+    with pytest.warns(UserWarning, match="reverse sign"):
+        default = amb.ElectronRoot([0.5], _plasma(), 1.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        chosen = amb.ElectronRoot([0.5], _plasma(), 1.0, grid=default.grid)
+    assert chosen.grid == default.grid == GridSpec(9, 9, 40)
 
 
 @pytest.mark.skipif(
