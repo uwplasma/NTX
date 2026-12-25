@@ -34,6 +34,14 @@ In code this is `fourier_derivative_matrix(...)` in
 [`src/ntx/grids.py`](../src/ntx/grids.py). It works for even and odd grid sizes
 and is easy to differentiate because it is built from JAX FFT primitives.
 
+On an even number of points the pattern `+1, -1, +1, ...` has zero derivative.
+Placed in Legendre mode 0 it would be a null vector of the operator in addition
+to the constant: one pattern for one even direction, three for two. The solver
+adds the projector on these patterns to the `k = 0` diagonal block, which removes
+the singularity and leaves the other components of the solution unchanged. Odd
+grids have no such pattern and resolve one more harmonic pair than the next
+smaller even grid.
+
 ### Variable-Coefficient Sampling
 
 The streaming and drift blocks multiply spectral derivatives by
