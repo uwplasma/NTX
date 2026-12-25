@@ -1041,7 +1041,9 @@ def solve_monoenergetic(
     solve. ``None`` retains every Legendre row, which is exact. A finite window
     retains ``3 + adjoint_window`` rows instead, so the reverse pass stops
     growing with ``grid.n_xi``; :func:`ntx.advise_adjoint_window` estimates a
-    starting value. A forward solve is unaffected either way.
+    starting value. Below ``n_xi + 1`` the derivative is truncated and can be far
+    off, so compare it with that of a larger window. A forward solve is unaffected
+    either way.
     """
 
     prepared = prepare_monoenergetic_system(
