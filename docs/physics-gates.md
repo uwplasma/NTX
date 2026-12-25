@@ -272,7 +272,8 @@ The active acceptance target is:
   collocation audit must keep its maximum `D11/D31/D33` error at `2.25` times
   the retained-mode Nyquist floor below `1e-2` relative to its finer reference.
   This is a warning-level stress gate; two successive refinements remain the
-  research acceptance rule.
+  research acceptance rule. The committed audit predates the correction of the
+  VMEC mode labels (see the changelog) and has not been recomputed.
 - **W7-X rebuilt raw branch:** best observed maximum relative error
   `<= 2e-2` against the frozen reference profile.
 
