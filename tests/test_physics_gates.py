@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import jax.numpy as jnp
@@ -680,3 +681,32 @@ def test_scalar_gate_helpers_cover_fail_greater_equal_and_lookup_error():
     assert _evaluate_scalar_gate(test_gate, 0.0).status == "monitor"
     with pytest.raises(KeyError):
         _gate_by_name("missing_gate")
+
+
+@pytest.mark.parametrize("shape", [(10, 11), (11, 10), (10, 10)])
+def test_even_angular_grids_keep_the_coefficients_even_in_the_field(shape):
+    """The null patterns of an even grid must not make the system singular."""
+
+    surface = replace(
+        example_surface(),
+        m=jnp.array([0, 0, 1, 1]),
+        n=jnp.array([0, 1, 0, 1]),
+        b_cos=jnp.array([1.0, 0.12, 0.02, 0.05]),
+    )
+
+    def coefficients(epsi_hat):
+        case = MonoenergeticCase(nu_hat=1.0e-3, epsi_hat=epsi_hat)
+        r = solve_monoenergetic(surface, GridSpec(*shape, 12), case)
+        assert r.residual_l2 < 1.0e-11
+        return jnp.array([r.D11, r.D31, r.D13, r.D33])
+
+    assert jnp.allclose(coefficients(1.0e-3), coefficients(-1.0e-3), rtol=1.0e-9, atol=0.0)
+
+
+def test_even_grid_without_stellarator_symmetry_agrees_with_the_next_odd_grid():
+    surface = replace(
+        example_surface(), b_sin=jnp.array([0.0, 0.02, 0.01, 0.01]), stellarator_symmetric=False
+    )
+    case = MonoenergeticCase(nu_hat=1.0e-3, epsi_hat=0.0)
+    even, odd = (solve_monoenergetic(surface, GridSpec(n, 11, 12), case) for n in (10, 11))
+    assert even.D11 == pytest.approx(float(odd.D11), rel=0.03)
