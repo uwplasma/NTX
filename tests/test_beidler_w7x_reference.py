@@ -69,7 +69,9 @@ def _solve(grid: tuple[int, int, int], nu_star: float, v_e: float) -> dict:
 @pytest.mark.parametrize("nu_star", [1.09e-3, 1.09e-2, 1.09e-1, 1.09])
 def test_w7x_standard_matches_neo2_at_zero_electric_field(nu_star: float) -> None:
     got = _solve((21, 45, 64), nu_star, 0.0)
-    for coef, (ref, _err) in _rows(0.0, nu_star).items():
+    rows = _rows(0.0, nu_star)
+    assert rows.keys() == TOL.keys()
+    for coef, (ref, _err) in rows.items():
         kind, tol = TOL[coef]
         dev = abs(got[coef] - ref) / (abs(ref) if kind == "rel" else 1.0)
         assert dev < tol, (nu_star, coef, got[coef], ref)
