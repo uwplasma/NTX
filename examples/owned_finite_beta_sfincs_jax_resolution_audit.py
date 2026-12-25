@@ -161,6 +161,15 @@ def _extract_row(
     )
 
 
+def required_precision_at(conditioning: dict[str, Any], rho: float) -> float:
+    """Coefficient precision the current gate needs at ``rho``, from the row of that radius."""
+
+    for row in conditioning.get("rows", []):
+        if _isclose(float(row["rho"]), rho):
+            return float(row["required_coefficient_relative_difference_for_current_gate"])
+    raise ValueError(f"the conditioning audit has no row at rho={rho:.8g}")
+
+
 def build_payload(
     *,
     smoke_json: Path = SMOKE_JSON,
@@ -190,9 +199,7 @@ def build_payload(
             e_star=e_star,
         ),
     ]
-    conditioning = _load_json(conditioning_json)
-    stress = conditioning["stress_radius"]
-    required = float(stress["required_coefficient_relative_difference_for_current_gate"])
+    required = required_precision_at(_load_json(conditioning_json), rho)
     smoke = rows[0].max_transport_relative_difference
     production = rows[1].max_transport_relative_difference
     tight = rows[2].max_transport_relative_difference
@@ -200,8 +207,8 @@ def build_payload(
         "benchmark": "owned_finite_beta_sfincs_jax_resolution_audit",
         "classification": "finite-beta same-grid coefficient resolution stress audit",
         "claim_scope": (
-            "Compares the finite-beta QA stress-radius same-grid transport "
-            "coefficients after increasing angular/pitch resolution and after "
+            "Compares the finite-beta QA same-grid transport "
+            "coefficients at one radius after increasing angular/pitch resolution and after "
             "tightening the VMEC harmonic cutoff. This is a diagnostic for "
             "coefficient normalization and numerical convergence; it is not a "
             "bootstrap-current parity claim."
@@ -230,7 +237,7 @@ def build_payload(
             "tight_harmonics_precision_gap_to_current_gate": tight / max(required, EPS),
         },
         "conclusion": (
-            "The stress-radius coefficient floor is insensitive to the tested "
+            "The coefficient floor at this radius is insensitive to the tested "
             "angular/pitch-resolution increase and to the tighter VMEC harmonic "
             "cutoff. The remaining finite-beta current gap should therefore stay "
             "classified as a monitored profile-current/reduced-closure stress "

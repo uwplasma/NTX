@@ -202,6 +202,7 @@ def build_payload(
         },
         "rows": rows,
         "stress_radius": stress_row,
+        "max_gap_row": max_gap_row,
         "summary_metrics": {
             "stress_rho": stress_row["rho"] if stress_row is not None else None,
             "stress_current_condition_number": (

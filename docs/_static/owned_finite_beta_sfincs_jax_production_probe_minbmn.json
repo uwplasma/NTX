@@ -169,7 +169,7 @@
   ],
   "provenance": {
     "ntx_commit": "a3234b17549e6f4e5fbf3e67036656a8f9bb8108",
-    "dkx_version": "2.16.0",
+    "dkx_version_parent": "2.16.0",
     "jax_version": "0.12.1",
     "cli_args": [
       "--run-sfincs-jax",

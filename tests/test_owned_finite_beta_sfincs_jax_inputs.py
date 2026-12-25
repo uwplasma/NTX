@@ -275,3 +275,11 @@ def test_owned_finite_beta_sfincs_jax_inputs_compares_ntx_same_grid(
     assert comparison["relative_difference"]["L31_bridge_vs_sfincs"] == 0.0
     assert comparison["relative_difference"]["L33_bridge_vs_sfincs"] == 0.0
     assert comparison["relative_difference"]["L33_spitzer_bridge_vs_sfincs"] > 0.0
+
+
+def test_provenance_records_the_dkx_version_of_the_child(monkeypatch, tmp_path):
+    (tmp_path / "dkx").mkdir()
+    (tmp_path / "dkx" / "__init__.py").write_text('__version__ = "child-version"\n')
+    monkeypatch.setattr(sfincs_inputs, "SFINCS_JAX_ROOT", tmp_path)
+    assert sfincs_inputs.run_provenance([], runs_dkx=True)["dkx_version"] == "child-version"
+    assert "dkx_version" not in sfincs_inputs.run_provenance([])

@@ -70,9 +70,13 @@ def test_build_manuscript_artifacts_script_writes_outputs(tmp_path):
     assert finite_beta_bootstrap["comparison"]["momentum_order_scan"]
     assert payload["claims"]["owned_finite_beta_bootstrap_nu_v_count"] >= 1
     assert payload["claims"]["owned_finite_beta_bootstrap_psi_p"] > 0.0
-    assert (
-        payload["claims"]["owned_finite_beta_closure_stress_gap_current_error"]
-        > payload["claims"]["owned_finite_beta_closure_stress_gap_coefficient_error"]
+    row = payload["tables"]["owned_finite_beta_current_conditioning"]["max_gap_row"]
+    assert payload["claims"]["owned_finite_beta_conditioning_rho"] == row["rho"]
+    assert payload["claims"][
+        "owned_finite_beta_conditioning_coefficient_bound"
+    ] == pytest.approx(
+        payload["claims"]["owned_finite_beta_conditioning_condition_number"]
+        * row["same_grid_coefficient_relative_difference"]
     )
     assert 0.0 < payload["claims"]["owned_finite_beta_observable_applied_over_needed"]
     assert payload["claims"]["owned_finite_beta_observable_pmax_error_reduction"] > 0.0

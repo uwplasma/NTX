@@ -41,6 +41,7 @@ RAW_CHANNELS = (
 )
 SIDECAR_CHANNELS = ("L33_spitzer_bridge_vs_sfincs",)
 COEFFICIENT_GATE = 1.0e-1
+SAME_RHO = 1.0e-9  # radii closer than this are the same surface
 PROFILE_CURRENT_GATE = 1.0e-1
 
 
@@ -249,9 +250,10 @@ def build_payload(
         if stress_rho is not None
         else (None, None)
     )
+    # A coefficient at another radius says nothing about this one.
     stress_coeff_error = (
         stress_coeff_row["max_raw_relative_difference"]
-        if stress_coeff_row is not None
+        if stress_coeff_distance is not None and stress_coeff_distance <= SAME_RHO
         else None
     )
     stress_ratio = None
@@ -286,8 +288,8 @@ def build_payload(
             "transport-matrix coefficient ladder with the finite-beta Redl and "
             "NTX+NEOPAX profile-current stress artifact. It is a localization "
             "diagnostic: coefficient errors below the 1e-1 gate at the "
-            "profile-current stress radius do not by themselves promote "
-            "bootstrap-current parity."
+            "ladder radii do not by themselves promote bootstrap-current "
+            "parity, and no ratio is formed between different radii."
         ),
         "inputs": {
             "sfincs_artifact": portable_path(sfincs_json),
@@ -328,9 +330,10 @@ def build_payload(
         },
         "conclusion": (
             "The same-grid finite-beta coefficient ladder passes below 1e-1 at "
-            "the profile-current stress radius; the remaining current-profile gap is "
-            "therefore tracked as a reduced momentum/profile-closure observable "
-            "lane rather than a monoenergetic coefficient normalization failure."
+            "each of its radii. Where the ladder has no point at the "
+            "profile-current stress radius, it does not measure the coefficient "
+            "error there. The remaining current-profile gap is tracked as a reduced "
+            "momentum/profile-closure observable lane."
         ),
         "open_work": [
             (

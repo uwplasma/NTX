@@ -219,17 +219,24 @@ def _sfincs_input_text(
 """
 
 
+def _sfincs_jax_env() -> dict[str, str]:
+    """Environment of the DKX child process."""
+
+    env = os.environ.copy()
+    env.setdefault("SFINCS_JAX_GMRES_DISTRIBUTED", "0")
+    env.setdefault("SFINCS_JAX_MATVEC_SHARD_AXIS", "off")
+    if SFINCS_JAX_ROOT is not None and SFINCS_JAX_ROOT.exists():
+        env["PYTHONPATH"] = f"{SFINCS_JAX_ROOT}{os.pathsep}{env.get('PYTHONPATH', '')}"
+    return env
+
+
 def _run_sfincs_jax(
     input_path: Path,
     output_path: Path,
     *,
     timeout_s: int,
 ) -> tuple[str, float | None, str | None]:
-    env = os.environ.copy()
-    env.setdefault("SFINCS_JAX_GMRES_DISTRIBUTED", "0")
-    env.setdefault("SFINCS_JAX_MATVEC_SHARD_AXIS", "off")
-    if SFINCS_JAX_ROOT is not None and SFINCS_JAX_ROOT.exists():
-        env["PYTHONPATH"] = f"{SFINCS_JAX_ROOT}{os.pathsep}{env.get('PYTHONPATH', '')}"
+    env = _sfincs_jax_env()
     command = [
         sys.executable,
         "-m",
@@ -752,24 +759,27 @@ def build_payload(
     }
 
 
-def run_provenance(argv: list[str] | None = None) -> dict[str, object]:
-    """NTX commit, DKX and JAX versions, and the CLI arguments of this run."""
+def run_provenance(
+    argv: list[str] | None = None, *, runs_dkx: bool = False
+) -> dict[str, object]:
+    """NTX commit, JAX version, CLI arguments and, if DKX ran, the version its child imports."""
 
-    import importlib
+    import jax
 
-    def _version(name: str) -> str:
-        try:
-            return str(importlib.import_module(name).__version__)
-        except (ImportError, AttributeError):
-            return "not-installed"
-
+    dkx = {}
+    if runs_dkx:
+        child = subprocess.run(
+            [sys.executable, "-c", "import dkx; print(dkx.__version__)"],
+            env=_sfincs_jax_env(), capture_output=True, text=True, check=False,
+        )
+        dkx["dkx_version"] = child.stdout.strip() if child.returncode == 0 else "not-installed"
     commit = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False
     ).stdout.strip()
     return {
         "ntx_commit": commit or "unknown",
-        "dkx_version": _version("dkx"),
-        "jax_version": _version("jax"),
+        **dkx,
+        "jax_version": jax.__version__,
         "cli_args": list(sys.argv[1:] if argv is None else argv),
     }
 
@@ -928,7 +938,7 @@ def main() -> None:
         solver_tolerance=float(args.solver_tolerance),
         min_bmn_to_load=float(args.min_bmn_to_load),
     )
-    payload["provenance"] = run_provenance()
+    payload["provenance"] = run_provenance(runs_dkx=bool(args.run_sfincs_jax))
     write_payload(payload, args.output_prefix)
     build_figure(payload, args.output_prefix)
     print(
