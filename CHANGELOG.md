@@ -4,9 +4,12 @@ Release notes for tagged versions live in `docs/release-notes-*.md`.
 
 ## Unreleased
 
-- SciPy's OpenBLAS, which runs XLA's CPU LU and triangular solves, defaults to `min(4, cores)` threads (cores from `sched_getaffinity`) unless `OPENBLAS_NUM_THREADS` or `OMP_NUM_THREADS` is set. W7-X 1/nu (23x55x140) warm solve on 8 Xeon cores: 45-48 s to 16-17 s.
+- `load_vmec_surface` with default options, and `type = "vmec"` in the CLI and input files, gave most harmonics of a non-axisymmetric VMEC file the wrong `(m, n)`, so D11 and D31 from such files were wrong. Coefficients are now matched to the `(xm, xn)` table by `(m, n)` instead of by position, and the default is `vmec_nyquist_option = 2`, which keeps every harmonic of the file. `vmec_mode_convention` needs option 1 and raises otherwise.
+- `examples/cross_code_conversion.py` writes out the factors between NTX, SFINCS and the DKES-scaled tables of YANCC and MONKES (collisionality, radial `dpsi/dr`, `E_r`, Beidler `D*`, SFINCS hat units) and prints a table of NTX against the committed SFINCS RHSMode 3 decks with relative errors against a 2% gate; a live solve on the sample surface checks the inline factors against the ones NTX stores. Measured against the committed ladder, every coefficient agrees within 0.72% at rho = 0.3 and 0.5.
+- `ntx.ambipolar` finds every root of the electron-ion ambipolarity condition from NTX `D11` tables (on a VMEX state or on Boozer surfaces), classifies their stability by the sign of `d(sum Z Gamma)/dE_r`, attaches implicit-function derivatives, and provides a hinge objective for an electron root. The VMEX Boozer bridge builds under `jit` and `grad`.
 - Python 3.11 is the minimum (VMEX needs it); CI runs 3.13 with the latest JAX and checks 3.11 and 3.12.
 - SOLVAX floor raised to 0.28.2; the factorization narrows its return type explicitly.
 - VMEX and booz_xform_jax are optional extras (`ntx[vmex]`, `ntx[booz]`) installed from PyPI in CI.
 - Committed artifacts and examples no longer carry machine-specific paths: producers write repo-relative paths or `checkout:relative` labels via `ntx._checkout_paths.portable_path`, and a test rejects home and temp paths in tracked files.
 - JAX's persistent compilation cache is on by default (zero compile-time threshold); `NTX_DISABLE_COMPILATION_CACHE=1` turns it off.
+- A VMEC surface can be an argument of `jit` and `vmap` through a solve; the number of field periods no longer has to be concrete.

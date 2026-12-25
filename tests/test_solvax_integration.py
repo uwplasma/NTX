@@ -70,3 +70,14 @@ def test_solvax_migration_preserves_legendre_ladder(n_xi, expected):
     actual = jnp.asarray([result.D11, result.D31, result.D13, result.D33, result.D33_spitzer])
     assert jnp.allclose(actual, jnp.asarray(expected), rtol=1.0e-11, atol=1.0e-12)
     assert float(result.residual_l2) < 1.0e-12
+
+
+def test_import_ntx_loads_solvax_guards():
+    import subprocess
+    import sys
+
+    subprocess.run(
+        [sys.executable, "-c", "import sys, ntx; assert 'solvax' in sys.modules"],
+        check=True,
+        timeout=60,
+    )
