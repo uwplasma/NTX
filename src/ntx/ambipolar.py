@@ -207,9 +207,14 @@ class ElectronRoot:
 
     ``phiedge`` is the edge toroidal flux in webers. ``e_target`` and the root
     search ``[-e_max, e_max]`` are ``-dPhi/ds`` in volts; ``e_max`` also sets
-    the field axis of the ``D11`` tables. The default resolution is for speed
-    inside an optimization; check roots you report with
-    :meth:`convergence_check`.
+    the field axis of the ``D11`` tables.
+
+    The default grid ``GridSpec(9, 9, 40)`` is coarse: a component of the root
+    gradient can reverse sign under grid refinement. In one QI case the
+    derivative of the root with respect to the boundary coefficient
+    ``RBC(n=1, m=1)`` is +1480 kV per metre there, -104 on ``(15, 15, 40)`` and
+    -115 on ``(21, 21, 40)``. Check the gradient itself on finer grids;
+    :meth:`convergence_check` compares roots only.
     """
 
     def __init__(
@@ -246,7 +251,14 @@ class ElectronRoot:
         self.plasma = plasma
         self.psi_p = abs(float(phiedge)) / (2.0 * np.pi)
         self.e_target, self.margin = float(e_target), float(margin)
-        self.grid = GridSpec(9, 9, 40) if grid is None else grid
+        if grid is None:
+            grid = GridSpec(9, 9, 40)
+            warnings.warn(
+                "default grid (9, 9, 40): a root-gradient component can reverse sign under "
+                "grid refinement; check the gradient itself on finer grids",
+                stacklevel=2,
+            )
+        self.grid = grid
         self.mboz, self.nboz = int(mboz), int(nboz)
         self.er_grid = jnp.linspace(-e_max, e_max, n_er)
         nodes, weights = np.polynomial.laguerre.laggauss(n_energy)
