@@ -15,15 +15,19 @@ def load_vmec_surface(
     *,
     psi_n: float,
     vmec_radial_option: int = 0,
-    vmec_nyquist_option: int = 1,
-    vmec_mode_convention: str = "reduced",
+    vmec_nyquist_option: int = 2,
+    vmec_mode_convention: str | None = None,
     min_bmn_to_load: float = 0.0,
 ) -> VmecSurface:
     """Load one VMEC flux surface from a `wout_*.nc` file.
 
-    NTX now sources the VMEC data through `vmex` rather than through a
-    separate local netCDF parser.
+    The file is read with `vmex`. The default `vmec_nyquist_option=2` keeps every
+    harmonic of the file. Option 1 keeps only those selected by
+    `vmec_mode_convention` ("reduced" unless given), which truncates |B|.
     """
+
+    if vmec_mode_convention is not None and int(vmec_nyquist_option) != 1:
+        raise ValueError("vmec_mode_convention needs vmec_nyquist_option=1")
 
     wout_path = Path(path).expanduser().resolve()
     if not wout_path.exists():
@@ -94,7 +98,7 @@ def load_vmec_surface(
         mpol=mpol,
         ntor=ntor,
         option=int(vmec_nyquist_option),
-        mode_convention=vmec_mode_convention,
+        mode_convention="reduced" if vmec_mode_convention is None else vmec_mode_convention,
     )
     b_interp = _interp_mode_columns(half_grid, bmnc[selected_indices, 1:], target_psi_n)
     g_interp = _interp_mode_columns(half_grid, gmnc[selected_indices, 1:], target_psi_n)
@@ -282,18 +286,23 @@ def _select_mode_set(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Choose which harmonics to keep, by option and mode convention.
 
-    A reduced convention keeps only the harmonics the coefficient arrays
-    actually populate, so the surface does not carry modes that are structurally
-    zero.
+    Returns the mode numbers and their rows in the Nyquist coefficient table.
+    "reduced" keeps the modes of the (xm, xn) table, "filtered_nyquist" those with
+    m < mpol and |n| <= ntor * nfp, and option 2 keeps every row.
     """
     selected_indices: np.ndarray
     if option == 1:
         if mode_convention == "reduced":
-            if coeff_mode_m.shape[0] < base_mode_m.shape[0]:
-                raise ValueError(
-                    "VMEC Nyquist coefficient table is smaller than the reduced mode table"
-                )
-            selected_indices = np.arange(base_mode_m.size, dtype=np.int32)
+            # The two tables are ordered differently, so match (m, n), not positions.
+            coeff_modes = zip(coeff_mode_m.tolist(), coeff_mode_n.tolist(), strict=True)
+            rows = {mode: row for row, mode in enumerate(coeff_modes)}
+            if len(rows) != coeff_mode_m.size:
+                raise ValueError("VMEC Nyquist table lists a mode (xm, xn) twice")
+            modes = list(zip(base_mode_m.tolist(), base_mode_n.tolist(), strict=True))
+            missing = [mode for mode in modes if mode not in rows]
+            if missing:
+                raise ValueError(f"VMEC Nyquist table has no coefficients for (xm, xn) = {missing}")
+            selected_indices = np.asarray([rows[mode] for mode in modes], dtype=np.int32)
             return base_mode_m, base_mode_n, selected_indices
         if mode_convention != "filtered_nyquist":
             raise ValueError("vmec_mode_convention must be 'reduced' or 'filtered_nyquist'")

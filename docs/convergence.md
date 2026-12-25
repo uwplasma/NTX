@@ -96,6 +96,9 @@ a recommended starting grid, not a hard rejection or a substitute for the
 two-successive-refinement gate. The recommendation is exported as
 `RECOMMENDED_ANGULAR_OVERSAMPLING`.
 
+These numbers predate the correction of the VMEC mode labels (see the changelog) and
+have not been recomputed. Treat `2.25` as provisional.
+
 ```bash
 python examples/angular_oversampling_audit.py --preset production
 ```
