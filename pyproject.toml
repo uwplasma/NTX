@@ -28,7 +28,7 @@ dependencies = [
   "netCDF4",
   "numpy",
   "rich",
-  "solvax>=0.28.2",
+  "solvax>=0.44.1",
 ]
 
 [project.urls]

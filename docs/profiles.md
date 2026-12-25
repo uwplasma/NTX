@@ -194,10 +194,10 @@ docs/_static/ambipolar_profile.pdf
 
 It shows:
 
-- the ambipolar residual landscape over the scanned `E_r` axis
+- the ambipolar residual over the scanned `E_r` axis
 - the reduced bootstrap-current response profile
 - species particle-flux responses and the charge-weighted residual
-- the integrated ambipolar landscape used by the smooth-profile solver
+- the integrated ambipolar loss used by the smooth-profile solver
 
 ![Ambipolar profile](_static/ambipolar_profile.png)
 
@@ -235,9 +235,9 @@ docs/_static/ambipolar_profile_family.pdf
 
 It shows:
 
-- the integrated residual landscape across the control family
+- the integrated residual across the control family
 - the resulting family of reduced bootstrap-current responses
-- a scalar objective landscape across the control parameter
+- a scalar objective as a function of the control parameter
 - the final ambipolar residual norm across that family
 
 ![Ambipolar profile family](_static/ambipolar_profile_family.png)
@@ -459,7 +459,7 @@ The closure-spec fields are therefore:
 - `max_normalized_update`
 - `radial_smoothing_strength`
 
-The simple default update is still explicit, but it is now much more robust for
+The simple default update is still explicit, but it is more reliable for
 publication-facing profile studies.
 
 The corresponding helpers are:
@@ -646,6 +646,78 @@ discussing how NTX reconstructs monoenergetic force profiles from archived
 benchmark inputs.
 
 ![Primitive-to-force reconstruction audit](_static/profile_force_reconstruction_audit.png)
+
+## Ambipolar Roots And The Electron-Root Objective
+
+[`src/ntx/ambipolar.py`](../src/ntx/ambipolar.py) solves the ambipolarity
+condition `sum_a Z_a Gamma_a(E_r) = 0` for electrons and one ion species from
+NTX `D11` tables, without the reduced closure above. The fluxes use the NEOPAX
+Gauss-Laguerre convolution of the monoenergetic `D11` with Maxwellians and the
+Lorentz deflection frequency with the Chandrasekhar function. Every sign change
+of the residual on an `E_r` grid is bisected and finished by one Newton step,
+so each root carries the implicit-function derivative. A root is stable where
+`d(sum_a Z_a Gamma_a)/dE_r > 0` (Hastings, Houlberg and Shaing 1985); one or
+three roots appear, the largest being the electron root when it is positive.
+The radial variable is `-dPhi/ds` in volts; `E_r = -dPhi/ds * 2 rho / a`.
+
+```python
+import math
+
+from ntx import enable_x64, load_magnetic_configuration_surface
+from ntx.ambipolar import AmbipolarPlasma, ElectronRoot
+
+enable_x64()
+surface = load_magnetic_configuration_surface("tests/fixtures/sample_magnetic_configuration.dat")
+plasma = AmbipolarPlasma(
+    density=lambda rho: 2e19 * (1.2 - 0.4 * rho**2),  # m^-3
+    te=lambda rho: 2e3 * (1.1 - 0.6 * rho**2),  # eV
+    ti=lambda rho: 1e3 * (1.1 - 0.6 * rho**2),
+    ion_mass_number=1.0,
+)
+root = ElectronRoot([0.5], plasma, phiedge=2 * math.pi * float(surface.psi_p), e_max=2e3)
+tables = root.tables_from_surfaces([surface])  # log10 D11(nu, E) per surface
+roots, valid, stable = root.roots(tables)  # -dPhi/ds in volts
+print(roots[valid], stable[valid], root.hinge(tables))
+```
+
+On a VMEX equilibrium, `ElectronRoot(...)(state, runtime)` builds the tables
+through booz_xform_jax and returns the hinge
+`max(R(E_target) / sum_a |Gamma_a| + margin, 0)` with `R = sum_a Z_a Gamma_a`
+(`Gamma_i - Gamma_e` for `Z = 1`). It needs no root finder and is smooth in the
+boundary. A hinge of zero implies a root above `E_target`, but not the reverse:
+with `E_target` between the ion and the unstable root, `R(E_target) > 0` even
+though an electron root exists. Choose `E_target` above the expected unstable
+root. `top_root(tables)` returns the largest stable root.
+
+Model and numerics:
+
+- Each table row is solved at the `nu_D / v` of one species and Gauss-Laguerre
+  node (`2 * n_energy` rows), so only the field `|E_psi| / v` is interpolated.
+  `nu_hat_range` optionally clips the rows and warns with the share of each
+  species' `1/nu`-weighted flux that moves.
+- Only `D11` enters: momentum conservation and the `D13` terms are omitted. The
+  model does not apply to (quasi-)symmetric fields, which are intrinsically
+  ambipolar; on an axisymmetric surface it returns a spurious root, and
+  `tables_from_surfaces` warns.
+- One `ln_lambda` serves every species pair. Fluxes are in relative units: the
+  factors common to all species do not move the roots.
+- Roots come from sign changes on `er_grid`. An unstable and an electron root
+  closer than one grid spacing give no sign change, so the top root drops to
+  the ion root slightly before the true fold.
+- The defaults (`GridSpec(9, 9, 40)`, `n_field = 6`) are for speed inside an
+  optimization and are not converged. On the W7-X standard configuration at
+  rho = 0.5 their `D11` differs from that of `GridSpec(21, 41, 160)` by up to
+  14% for `nu_hat` from `3e-6` to `3e-4` and by 32% at `3e-7`.
+  `GridSpec(15, 37, 160)` with `n_field = 12` is within 5% and 8% on the same
+  points. Check the roots you report with
+  `root.convergence_check(surfaces, GridSpec(15, 37, 160))`, which returns the
+  top roots at both resolutions.
+- A surface is treated as axisymmetric, with a warning, when no `n != 0`
+  harmonic of `|B|` exceeds `1e-10` of the largest one, including `n != 0`
+  modes that are present with zero amplitude.
+- Boozer `.bc` files write `B = sum b_mn cos(m theta - n N zeta)`; NTX uses
+  `cos(m theta + n N zeta)`, so negate `n` when building a `BoozerSurface` from
+  them. On W7-X the wrong sign moves the rho = 0.3 electron root by about 45%.
 
 ## Source-Code Map
 

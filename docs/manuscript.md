@@ -556,4 +556,7 @@ coefficient convergence from compiled steady execution and temporary memory.
 The `2.25`-times-Nyquist line is a measured starting-grid recommendation;
 successive-grid convergence remains the publication acceptance gate.
 
+These numbers predate the correction of the VMEC mode labels (see the changelog) and
+have not been recomputed. Treat `2.25` as provisional.
+
 ![Angular oversampling audit](_static/angular_oversampling_audit.png)
