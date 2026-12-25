@@ -167,9 +167,11 @@ def nyquist_patterns(n_theta: int, n_zeta: int, dtype=jnp.float64) -> Array:
 def _close_nyquist_modes(params: dict[str, Array], k: int | Array, diagonal: Array) -> Array:
     """Add the projector on :func:`nyquist_patterns` to the ``k = 0`` diagonal block.
 
-    These patterns are null vectors of the operator when placed in mode 0. Without
-    the projector the system is singular on even grids. It leaves every other
-    component of the solution unchanged and is absent on odd grids.
+    These patterns are null vectors of the operator when placed in mode 0, so the
+    system is singular on even grids without the projector. Before row zero is
+    pinned, the added term acts only on these patterns and vanishes on inputs
+    orthogonal to them. It regularizes the discrete equations and is absent on odd
+    grids.
     """
 
     n_theta, n_zeta = params["b"].shape
