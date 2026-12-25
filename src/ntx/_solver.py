@@ -8,8 +8,9 @@ scan driver that repeats this over a parameter sweep lives in _solver_scan.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
+from typing import Any, cast
 
 import jax
 import jax.numpy as jnp
@@ -128,7 +129,6 @@ def _solve_modes_with_tail_residual(
     keep_lowest = 3
     n_blocks = n_xi + 1
     rhs_low = jnp.stack((s1[:keep_lowest], s3[:keep_lowest]), axis=-1)
-    block_fn = _parameterized_block_fn(d_theta, d_zeta)
     if adjoint_window is None:
         grid = ctx.geometry.grid
         modes, residual = _implicit_modes(
@@ -140,11 +140,11 @@ def _solve_modes_with_tail_residual(
         )
     else:
         modes, residual = block_thomas_truncated_fn_with_residual(
-            block_fn,
+            _windowed_block_fn,
             n_blocks=n_blocks,
             rhs_low=rhs_low,
             keep_lowest=keep_lowest,
-            params=block_parameters(ctx),
+            params=(block_parameters(ctx), (d_theta, d_zeta)),
             adjoint_window=int(adjoint_window),
             residual_rhs_index=0,
         )
@@ -215,7 +215,7 @@ def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
 
 @_implicit_modes.defjvp
 def _implicit_modes_jvp(n_blocks, primals, tangents):
-    """Implicit derivative of :func:`_implicit_modes` with respect to ``params`` and ``rhs_low``."""
+    """Implicit derivative of :func:`_implicit_modes` in ``params``, ``rhs_low`` and ``mats``."""
     params, lifted, rhs_low, mats = primals
     d_params, _, d_rhs_low, d_mats = tangents  # d_mats carries what the lifted matrices would
     block_fn = _parameterized_block_fn(*lifted)
@@ -312,6 +312,16 @@ def _parameterized_block_fn(d_theta: Array, d_zeta: Array):
         return _apply_nullspace_at_first_row(k, lower, diagonal, upper)
 
     return block_fn
+
+
+def _windowed_block_fn(params_and_lifted, k):
+    """Row generator with lifted derivative matrices passed as arguments, not closures.
+
+    A ``custom_vjp`` cannot close over tracers from an enclosing ``jax.jit``.
+    """
+    params, (d_theta, d_zeta) = params_and_lifted
+    lower, diagonal, upper = operator_blocks_from_parameters(params, k, d_theta, d_zeta)
+    return _apply_nullspace_at_first_row(k, lower, diagonal, upper)
 
 
 def _apply_nullspace_at_first_row(k, lower, diagonal, upper):
@@ -898,11 +908,22 @@ def _solve_prepared_arrays(
     *,
     adjoint_window: int | None = None,
 ) -> tuple[Array, ...]:
-    """Solve a prepared system for one case, returning the raw array tuple."""
-    return _solve_prepared_arrays_from_values(
+    """Solve a prepared system for one case, returning the raw array tuple.
+
+    The solve reads only the fields on the grid. Without the surface and its path,
+    surfaces with other files or other numbers of harmonics share one compilation.
+    """
+    dtype = prepared.grid.jax_dtype
+    fields = replace(
         prepared,
-        case.nu_hat,
-        case.resolved_epsi_hat(prepared.geometry.transport_psi_scale),
+        surface=cast(Any, None),
+        geometry=replace(prepared.geometry, surface_path=None),
+    )
+    adjoint_window = None if adjoint_window is None else int(adjoint_window)
+    return _compiled_solve(
+        fields,
+        jnp.asarray(case.nu_hat, dtype=dtype),
+        jnp.asarray(case.resolved_epsi_hat(prepared.geometry.transport_psi_scale), dtype=dtype),
         adjoint_window=adjoint_window,
     )
 
@@ -946,6 +967,9 @@ def _solve_prepared_arrays_from_values(
         _stack_internal_systems(f1_modes, f3_modes),
         _stack_internal_systems(s1[:3], s3[:3]),
     )
+
+
+_compiled_solve = jax.jit(_solve_prepared_arrays_from_values, static_argnames="adjoint_window")
 
 
 def _stack_internal_systems(primary: Array, parallel: Array) -> Array:
@@ -1017,7 +1041,9 @@ def solve_monoenergetic(
     solve. ``None`` retains every Legendre row, which is exact. A finite window
     retains ``3 + adjoint_window`` rows instead, so the reverse pass stops
     growing with ``grid.n_xi``; :func:`ntx.advise_adjoint_window` estimates a
-    starting value. A forward solve is unaffected either way.
+    starting value. When ``3 + adjoint_window < n_xi + 1``, the reverse derivative
+    omits rows and can be far off. Compare with a larger window. A forward solve is
+    unaffected either way.
     """
 
     prepared = prepare_monoenergetic_system(

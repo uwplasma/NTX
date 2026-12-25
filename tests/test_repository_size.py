@@ -60,3 +60,20 @@ def test_tracked_text_files_hold_no_machine_paths():
             line = data.count(b"\n", 0, match.start()) + 1
             leaks.append(f"{path.relative_to(ROOT)}:{line}")
     assert leaks == []
+
+
+ASSISTANT = re.compile(
+    rb"Co-Authored-By|Generated with|Claude|Anthropic|ChatGPT|\bGPT\b|OpenAI|Gemini|Codex|Copilot"
+)
+
+
+def test_tracked_text_files_hold_no_assistant_mentions():
+    mentions = []
+    for path in _tracked_files():
+        data = path.read_bytes()
+        if path == Path(__file__).resolve() or b"\0" in data[:8192]:
+            continue
+        if match := ASSISTANT.search(data):
+            line = data.count(b"\n", 0, match.start()) + 1
+            mentions.append(f"{path.relative_to(ROOT)}:{line}")
+    assert mentions == []
