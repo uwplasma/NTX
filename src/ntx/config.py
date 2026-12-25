@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from jax import config as jax_config
+from solvax.parallel import available_cpus
 
 
 def _default_cpu_threads() -> None:
@@ -16,13 +17,12 @@ def _default_cpu_threads() -> None:
     library, and it is loaded on the first such call, so setting the variable
     here still takes effect. Left unset, OpenBLAS starts one thread per host
     core, ignoring ``taskset``, and its pool fights XLA's; one thread leaves
-    the block LU sequential. Cores are counted with ``sched_getaffinity``.
+    the block LU sequential. A SciPy built on another library ignores it.
     """
 
     if any(os.environ.get(k) for k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS")):
         return
-    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
-    os.environ["OPENBLAS_NUM_THREADS"] = str(min(4, cores or 1))
+    os.environ["OPENBLAS_NUM_THREADS"] = str(min(4, available_cpus()))
 
 
 _default_cpu_threads()
