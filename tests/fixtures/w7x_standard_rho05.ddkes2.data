@@ -1,5 +1,5 @@
 ! W7-X standard configuration, rho = 0.5 (s = 0.25): Boozer spectrum with |B_mn| >= 1e-4 B_00 (52 harmonics + B_00).
-! Source: the Boozer equilibrium w7x_standardConfig.bc of the DKX data release; flux functions as read by DKX.
+! Source: the Boozer equilibrium w7x_standardConfig.bc of the DKX data release dkx-data-v1; flux functions as read by DKX.
  &datain
  nzperiod = 5,
  psip = 7.16866503e-01,

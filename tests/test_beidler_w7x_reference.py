@@ -40,13 +40,20 @@ PSI_HAT = 0.0962339514814373  # toroidal flux / 2 pi at rho = 0.5 of the equilib
 TOL = {"D11": ("rel", 0.10), "D31": ("abs", 0.01), "D33": ("rel", 0.025)}
 
 
-def _rows(v_e: float, nu_star: float, coefficients=("D11", "D31", "D33")) -> dict:
-    lines = (FIXTURES / "beidler2011_w7x_monoenergetic.csv").read_text().splitlines()
-    return {
-        r["coef"]: (float(r["value"]), float(r["abs_err"]))
-        for r in csv.DictReader(line for line in lines if not line.startswith("#"))
-        if float(r["v_E"]) == v_e and float(r["nu_star"]) == nu_star and r["coef"] in coefficients
-    }
+TEXT = (FIXTURES / "beidler2011_w7x_monoenergetic.csv").read_text()
+
+
+def _rows(v_e: float, nu_star: float, coefficients=("D11", "D31", "D33"), text=TEXT) -> dict:
+    """Reference value and error of each coefficient; each must occur exactly once."""
+    table = csv.DictReader(line for line in text.splitlines() if not line.startswith("#"))
+    rows = [r for r in table if float(r["v_E"]) == v_e and float(r["nu_star"]) == nu_star]
+    rows = [r for r in rows if r["coef"] in coefficients]
+    if sorted(r["coef"] for r in rows) != sorted(coefficients):
+        raise ValueError(f"need one row each of {coefficients} at v_E={v_e}, nu*={nu_star}")
+    out = {r["coef"]: (float(r["value"]), float(r["abs_err"])) for r in rows}
+    if not all(np.isfinite(ref) and np.isfinite(err) and err > 0 for ref, err in out.values()):
+        raise ValueError(f"bad reference value or error at v_E={v_e}, nu*={nu_star}")
+    return out
 
 
 def _solve(grid: tuple[int, int, int], nu_star: float, v_e: float) -> dict:
@@ -69,12 +76,21 @@ def _solve(grid: tuple[int, int, int], nu_star: float, v_e: float) -> dict:
 @pytest.mark.parametrize("nu_star", [1.09e-3, 1.09e-2, 1.09e-1, 1.09])
 def test_w7x_standard_matches_neo2_at_zero_electric_field(nu_star: float) -> None:
     got = _solve((21, 45, 64), nu_star, 0.0)
-    rows = _rows(0.0, nu_star)
-    assert rows.keys() == TOL.keys()
-    for coef, (ref, _err) in rows.items():
+    for coef, (ref, _err) in _rows(0.0, nu_star).items():
         kind, tol = TOL[coef]
         dev = abs(got[coef] - ref) / (abs(ref) if kind == "rel" else 1.0)
         assert dev < tol, (nu_star, coef, got[coef], ref)
+
+
+def test_missing_repeated_or_nonfinite_reference_rows_are_rejected() -> None:
+    row = "17,D11,0.003,0.000182,0.06725,0.017,DKES/MC cluster\n"
+    assert row in TEXT
+    bad = {"": "need one row", row + row: "need one row"}
+    bad |= {row.replace("0.017", e): "bad reference" for e in ("inf", "nan", "0", "-0.017")}
+    bad |= {row.replace("0.06725", v): "bad reference" for v in ("inf", "nan")}
+    for new, message in bad.items():
+        with pytest.raises(ValueError, match=message):
+            _rows(3e-3, 1.82e-4, ("D11",), TEXT.replace(row, new))
 
 
 def test_w7x_standard_is_inside_the_code_scatter_at_finite_electric_field() -> None:
