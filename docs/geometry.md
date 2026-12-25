@@ -62,10 +62,11 @@ J. Geiger (IPP), the `.bc` format that SFINCS and DKX read with `geometryScheme 
 surface `s iota curr_pol/nper curr_tor pprime sqrt g` and rows `m n r z (phib-phi) bmn`. The
 surface at `rho = sqrt(s)` is the linear interpolation in `s` of the two bracketing file
 surfaces (a request outside the file is clamped to its first or last surface). Conversions:
-`G = -mu0 curr_pol / (2 pi)` and `I = mu0 curr_tor / (2 pi)` in T m, `iota -> -iota`, the same
-right-handed system as DKX, and `psi_p = d psi / d r = B0 r` with `r = sqrt(2 psi / B0)`,
+`G = -mu0 curr_pol / (2 pi)` and `I = mu0 curr_tor / (2 pi)` in T m and `iota -> -iota`, the
+`theta -> -theta` image of the convention DKX uses for these files (`-I`, `iota`), and `psi_p = d psi / d r = B0 r` with `r = sqrt(2 psi / B0)`,
 `psi = s |flux| / (2 pi)`, so `er_hat = E_r / v` and the coefficients refer to the effective
-radius `r`. `min_bmn` drops harmonics weaker than `min_bmn |B00|`.
+radius `r`. `min_bmn` drops harmonics weaker than `min_bmn |B00|`. Files
+without stellarator symmetry (ten columns per harmonic) are rejected.
 
 `DKES` coefficient normalization on these files (`nu_hat = cmul`, `epsi_hat = efield / r`,
 `D33* = D33 / D33_spitzer`) and the comparison with the IPP DKES results of the HELIAS reactor
@@ -100,20 +101,27 @@ The requested normalized toroidal-flux label.
 #### `vmec_radial_option`
 
 - `0`: interpolate to the requested `psi_n`
-- `1`: snap to the nearest interior VMEC surface
-- `2`: snap to the nearest VMEC surface including endpoints
+- `1`: snap to the nearest interior half-mesh VMEC surface
+- `2`: snap to the nearest full-mesh VMEC surface including endpoints
 
 This affects whether NTX uses the exact requested radial location or a discrete
 surface from the VMEC radial grid.
 
 #### `vmec_nyquist_option`
 
-- `1`: reduced mode set
-- `2`: keep Nyquist modes
+- `2` (default): keep every harmonic of the file
+- `1`: keep the harmonics selected by `vmec_mode_convention`
+
+Both choices of `vmec_mode_convention` cut `|B|` at the `mpol` and `ntor` of the
+equilibrium. On a quasi-isodynamic field with `mpol = ntor = 6` this put `D31`
+14.5 % and `D11` 3.6 % too low.
 
 #### `vmec_mode_convention`
 
-- `"reduced"`: use the reduced VMEC `(xm, xn)` table
+Allowed only with `vmec_nyquist_option = 1`, where the default is `"reduced"`.
+
+- `"reduced"`: keep the modes of the VMEC `(xm, xn)` table, looked up by
+  `(m, n)` in the Nyquist table that holds the coefficients
 - `"filtered_nyquist"`: retain the Nyquist subset satisfying the mode filters
 
 #### `min_bmn_to_load`
@@ -178,10 +186,6 @@ roundoff.
 ![Finite-beta finalized-wout Boozer round-trip audit](_static/boozmn_finite_beta_wout_roundtrip_audit.png)
 
 ## Geometry Evaluation On The Angular Grid
-
-Boozer harmonics that the grid cannot represent, `|m| > n_theta / 2` or `|n| > n_zeta / 2`
-(`n` per field period), are dropped before evaluation (`ntx.geometry.truncate_to_grid`), as in
-SFINCS and DKX, rather than aliased onto lower harmonics.
 
 All surface families are converted to `GeometryOnGrid` by
 `geometry_on_grid(...)` in [`src/ntx/geometry.py`](../src/ntx/geometry.py).

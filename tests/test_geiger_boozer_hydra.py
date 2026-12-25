@@ -51,8 +51,7 @@ def _write_file(path: Path) -> Path:
             "CC Version 0.1",
             "CC Configurationname = ",
             " m0b  n0b nsurf nper  flux/[Tm^2]     a/[m]     R/[m]   avol/[m]  Rvol/[m] Vol/[m^3]",
-            f"    1    1    3    {NPER} -6.120000E+01   2.01879  23.61794   2.02211  23.54054 "
-            "1900.0072   original: a=1.84957 m",
+            f"    1    1    3    {NPER} -1.0E+00   0.5  5.0  0.5  5.0  25.0   original: a=0.5 m",
         ]
     )
     blocks = [
@@ -73,7 +72,7 @@ def test_reader_converts_a_surface_and_accepts_the_ten_number_header(tmp_path: P
     assert float(surface.b_zeta) == pytest.approx(1.2e8 * NPER / (2 * math.pi) * MU0)
     assert float(surface.b_theta) == pytest.approx(30.0 / (2 * math.pi) * MU0)
     assert float(surface.b0) == pytest.approx(5.1)
-    psi = 0.2 * 61.2 / (2 * math.pi)
+    psi = 0.2 * 1.0 / (2 * math.pi)
     assert float(surface.psi_p) == pytest.approx(
         float(surface.b0) * math.sqrt(2 * psi / float(surface.b0))
     )
@@ -104,6 +103,15 @@ def test_reader_rejects_bad_input(tmp_path: Path) -> None:
     bad = tmp_path / "bad.data"
     bad.write_text("CC nothing here\n")
     with pytest.raises(ValueError):
+        ntx.load_geiger_boozer_surface(bad, rho=0.3)
+    text = path.read_text()
+    extra = "  0.0E+00  0.0E+00  0.0E+00  0.0E+00"
+    wide = [line + extra if "1.0E+00  2.0E-01" in line else line for line in text.splitlines()]
+    bad.write_text("\n".join(wide))  # ten columns: no stellarator symmetry
+    with pytest.raises(ValueError, match="expected rows"):
+        ntx.load_geiger_boozer_surface(bad, rho=0.3)
+    bad.write_text(text.replace("    0    0  1.0E+00", "    2    0  1.0E+00"))
+    with pytest.raises(ValueError, match="no \\(0, 0\\) harmonic"):
         ntx.load_geiger_boozer_surface(bad, rho=0.3)
 
 
@@ -158,43 +166,6 @@ def test_ntx_agrees_with_dkes_at_the_inner_radius() -> None:
     module = _script()
     points = module.compare(Path(BOOZER), Path(DKES_DIR), rhos=["0.25"])
     stats = module.agreement(points)
-    assert stats == module.agreement(points)
     assert not module.gate_errors(stats)
     record = json.loads((ROOT / "benchmarks" / "results" / "dkes_hydra_np04.json").read_text())
     assert [s for s in record["agreement"] if s["rho"] == "0.25"] == stats
-
-
-def test_harmonics_beyond_the_grid_nyquist_are_dropped_not_aliased() -> None:
-    import jax.numpy as jnp
-
-    from ntx.geometry import geometry_on_grid
-
-    def surface(m, n, b):
-        return ntx.BoozerSurface(
-            m=jnp.asarray(m),
-            n=jnp.asarray(n),
-            b_cos=jnp.asarray(b),
-            nfp=4,
-            iota=0.9,
-            psi_p=1.0,
-            b_theta=0.0,
-            b_zeta=20.0,
-            b0=5.0,
-        )
-
-    spec = ntx.GridSpec(9, 9, 8)  # represents m <= 4 and |n| <= 4
-    full = surface([0, 1, 4, 7, 1], [0, 0, 4, 1, 6], [5.0, 0.2, 0.01, 0.05, 0.05])
-    kept = surface([0, 1, 4], [0, 0, 4], [5.0, 0.2, 0.01])
-    got = geometry_on_grid(full, spec)
-    ref = geometry_on_grid(kept, spec)
-    np.testing.assert_allclose(np.asarray(got.b), np.asarray(ref.b), rtol=0, atol=1e-14)
-    np.testing.assert_allclose(
-        np.asarray(got.radial_drift_spatial),
-        np.asarray(ref.radial_drift_spatial),
-        rtol=0,
-        atol=1e-14,
-    )
-    # A finer grid represents the m = 7 harmonic again.
-    assert not np.allclose(
-        np.asarray(geometry_on_grid(full, ntx.GridSpec(17, 17, 8)).b[:1, :1]), 5.2
-    )

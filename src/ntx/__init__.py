@@ -2,6 +2,8 @@
 
 from importlib.metadata import PackageNotFoundError, version
 
+import solvax  # noqa: F401  Install CPU hang guards before JAX traces NTX kernels.
+
 from .autodiff import (
     BootstrapOptimizationResult,
     DerivativeAuditResult,

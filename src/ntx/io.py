@@ -131,12 +131,12 @@ def load_geiger_boozer_surface(
     ``rho = sqrt(s)`` (or ``s``) is the linear interpolation in ``s`` of the two bracketing file
     surfaces, mode by mode (``VMECRadialOption = 0``); a request outside the file is clamped to
     its first or last surface. ``G = -mu0 curr_pol/(2 pi)`` and ``I = mu0 curr_tor/(2 pi)`` in T m,
-    ``iota -> -iota``
-    (the ``theta -> -theta`` that takes the file's left-handed (r, theta, zeta) to the right-handed
-    system of SFINCS and DKX, whose ``n`` is then NTX's ``n``). ``psi_p`` is
+    ``iota -> -iota``: the ``theta -> -theta`` image of the convention of SFINCS and DKX (``-I``,
+    ``iota``, phase ``m theta - n N zeta``), which makes the file's ``n`` NTX's ``n``. ``psi_p`` is
     ``d psi / d r = B0 r`` with ``r = sqrt(2 psi / B0)`` and ``psi = s |flux| / (2 pi)``, so
     ``er_hat = E_r / v`` in V m^-1 per m s^-1 and the coefficients are in the effective radius.
-    ``min_bmn`` drops modes with ``|B_mn / B_00|`` below it.
+    ``min_bmn`` drops modes with ``|B_mn / B_00|`` below it. Rows with more than six columns, the
+    format without stellarator symmetry, raise ``ValueError``.
     """
 
     if (rho is None) == (s is None):
@@ -191,7 +191,13 @@ def load_geiger_boozer_surface(
         """``(m, n, bmn)`` rows of the ``k``-th surface block."""
 
         end = titles[k + 1] if k + 1 < len(titles) else len(lines)
-        return np.loadtxt(lines[titles[k] + 4 : end], usecols=(0, 1, 5), dtype=float, ndmin=2)
+        rows = [line.split() for line in lines[titles[k] + 4 : end] if line.strip()]
+        if not rows or any(len(row) != 6 for row in rows):
+            raise ValueError(f"expected rows 'm n r z (phib-phi) bmn' in {resolved}")
+        table = np.array(rows, dtype=float)[:, [0, 1, 5]]
+        if not np.any((table[:, 0] == 0) & (table[:, 1] == 0)):
+            raise ValueError(f"no (0, 0) harmonic in {resolved}")
+        return table
 
     blo, bhi = block(lo), block(hi)
     if not np.array_equal(blo[:, :2], bhi[:, :2]):
