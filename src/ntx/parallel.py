@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import math
 import os
+import warnings
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
+from solvax.parallel import available_cpus
 
 
 def solve_monoenergetic_multiprocess_scan(
@@ -25,7 +27,8 @@ def solve_monoenergetic_multiprocess_scan(
     """Run a scan in separate worker processes.
 
     This path is intended for the throughput lane. It is not designed to remain
-    differentiable through the process boundary.
+    differentiable through the process boundary. On ``backend="cpu"`` at most
+    one worker runs per available core; a larger ``workers`` warns.
     """
 
     import jax.numpy as jnp
@@ -107,7 +110,14 @@ def _worker_ids(
         return gpu_ids if workers is None else gpu_ids[:workers]
     if backend == "cpu":
         cpu_workers = 1 if workers is None else max(1, workers)
-        return tuple(range(cpu_workers))
+        cores = available_cpus()
+        if cpu_workers > cores:
+            warnings.warn(
+                f"workers={workers} is more than the {cores} available CPU cores; "
+                f"running at most {cores}",
+                stacklevel=3,
+            )
+        return tuple(range(min(cpu_workers, cores)))
     msg = f"unsupported backend {backend!r}"
     raise ValueError(msg)
 

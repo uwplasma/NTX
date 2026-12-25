@@ -41,8 +41,6 @@ def test_worker_ids_cover_cpu_gpu_and_error(monkeypatch):
     assert _worker_ids("gpu", workers=None, gpu_ids=None) == (0, 1, 2)
     assert _worker_ids("gpu", workers=2, gpu_ids=None) == (0, 1)
     assert _worker_ids("gpu", workers=1, gpu_ids=(4, 7)) == (4,)
-    assert _worker_ids("cpu", workers=None, gpu_ids=None) == (0,)
-    assert _worker_ids("cpu", workers=3, gpu_ids=None) == (0, 1, 2)
     with pytest.raises(ValueError, match="unsupported backend"):
         _worker_ids("tpu", workers=1, gpu_ids=None)
 
@@ -105,6 +103,15 @@ def test_grid_payload_roundtrip_and_worker_cpu_path():
     result = _solve_scan_worker(task)
     assert set(result) == {"D11", "D31", "D13", "D33", "D33_spitzer"}
     assert result["D11"].shape == (2,)
+
+
+def test_cpu_workers_are_capped_at_the_available_cores(monkeypatch, recwarn):
+    monkeypatch.setattr(parallel_mod, "available_cpus", lambda: 4)
+    assert parallel_mod._worker_ids("cpu", workers=None, gpu_ids=None) == (0,)
+    assert parallel_mod._worker_ids("cpu", workers=4, gpu_ids=None) == (0, 1, 2, 3)
+    assert not recwarn.list
+    with pytest.warns(UserWarning, match="workers=8 is more than the 4 available CPU cores"):
+        assert parallel_mod._worker_ids("cpu", workers=8, gpu_ids=None) == (0, 1, 2, 3)
 
 
 def test_multiprocess_scan_nonempty_branch_uses_executor(monkeypatch):
