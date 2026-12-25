@@ -373,7 +373,7 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
     order_entries = payload["momentum_order_scan"]["entries"]
 
     plt.style.use("default")
-    fig, axes = plt.subplots(2, 2, figsize=(12.0, 8.0))
+    fig, axes = plt.subplots(2, 2, figsize=(12.0, 8.0), constrained_layout=True)
     ax_coeff, ax_profile, ax_order, ax_ratio = axes.ravel()
 
     if by_rho:

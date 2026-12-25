@@ -252,13 +252,14 @@ profile/geometry drivers.
 The current-conditioning audit then asks a stricter question: given the observed
 electron/ion cancellation, how accurate must the same-grid coefficient ladder be
 before coefficient uncertainty can be ruled out for a `1e-1` net-current gate?
-For the current finite-beta QA artifact, the stress radius needs about
-`1.1e-3` coefficient precision, while the completed coefficient ladder is still
-order `5e-2`. That keeps the next step focused on production-resolution
+For the current finite-beta QA artifact, `rho=1/7` needs about `6.9e-4`
+coefficient precision, while the completed coefficient ladder is at `5.0e-2`
+there. The current stress radius `rho=13/14` needs about `1.1e-3` and has no
+same-grid coefficient. That keeps the next step focused on production-resolution
 same-grid coefficient/profile-current diagnostics before any closure change is
 promoted.
 The resolution audit adds the first production stress probe: increasing the
-same point to `35 x 43 x 48` and tightening the VMEC harmonic cutoff leaves the
+`rho=1/7` point to `35 x 43 x 48` and tightening the VMEC harmonic cutoff leaves the
 coefficient floor near `5.0e-2`, set by near-axis radial interpolation at
 `rho=1/7` (`s=1/49`, `ns=50`), so the remaining finite-beta current gap is
 not explained by those numerical knobs.

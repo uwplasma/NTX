@@ -1,6 +1,6 @@
 {
   "git": {
-    "commit": "2edde6b38c323a768a91c90d0520d32c55509a36",
+    "commit": "afdfd44e416257a0a3afdb7643bf745d765886f4",
     "branch": "regen/finite-beta-sfincs-artifacts"
   },
   "environment": {
@@ -3773,12 +3773,12 @@
         "production_tight_harmonics_max_transport_relative_difference": 0.050098942543734946,
         "production_change_vs_smoke": 0.002043746271245427,
         "tight_harmonics_change_vs_production": -0.0020594442385260233,
-        "required_coefficient_relative_difference_for_current_gate": 0.001122085082595331,
-        "production_precision_gap_to_current_gate": 44.74021821043756,
-        "tight_harmonics_precision_gap_to_current_gate": 44.648078225813684
+        "required_coefficient_relative_difference_for_current_gate": 0.0006894343607859794,
+        "production_precision_gap_to_current_gate": 72.8166948174146,
+        "tight_harmonics_precision_gap_to_current_gate": 72.66673289480437
       },
-      "claim_scope": "Compares the finite-beta QA stress-radius same-grid transport coefficients after increasing angular/pitch resolution and after tightening the VMEC harmonic cutoff. This is a diagnostic for coefficient normalization and numerical convergence; it is not a bootstrap-current parity claim.",
-      "conclusion": "The stress-radius coefficient floor is insensitive to the tested angular/pitch-resolution increase and to the tighter VMEC harmonic cutoff. The remaining finite-beta current gap should therefore stay classified as a monitored profile-current/reduced-closure stress until a profile-current closure diagnostic, not a scalar fit, closes it.",
+      "claim_scope": "Compares the finite-beta QA same-grid transport coefficients at one radius after increasing angular/pitch resolution and after tightening the VMEC harmonic cutoff. This is a diagnostic for coefficient normalization and numerical convergence; it is not a bootstrap-current parity claim.",
+      "conclusion": "The coefficient floor at this radius is insensitive to the tested angular/pitch-resolution increase and to the tighter VMEC harmonic cutoff. The remaining finite-beta current gap should therefore stay classified as a monitored profile-current/reduced-closure stress until a profile-current closure diagnostic, not a scalar fit, closes it.",
       "rows": [
         {
           "label": "smoke grid",
@@ -4691,15 +4691,15 @@
         "stress_gap_bootstrap_relative_difference": 0.21926076611238907,
         "stress_gap_nearest_coefficient_rho": 0.5,
         "stress_gap_nearest_coefficient_distance": 0.4285714285714285,
-        "stress_gap_coefficient_relative_difference": 0.0010619280111028512,
-        "stress_gap_current_to_coefficient_error_ratio": 206.47422783836234,
+        "stress_gap_coefficient_relative_difference": null,
+        "stress_gap_current_to_coefficient_error_ratio": null,
         "coefficient_gate": 0.1,
         "coefficient_gate_pass": true,
         "profile_current_gate": 0.1,
         "profile_current_gate_pass": false
       },
-      "claim_scope": "Compares the completed same-grid finite-beta SFINCS-JAX transport-matrix coefficient ladder with the finite-beta Redl and NTX+NEOPAX profile-current stress artifact. It is a localization diagnostic: coefficient errors below the 1e-1 gate at the profile-current stress radius do not by themselves promote bootstrap-current parity.",
-      "conclusion": "The same-grid finite-beta coefficient ladder passes below 1e-1 at the profile-current stress radius; the remaining current-profile gap is therefore tracked as a reduced momentum/profile-closure observable lane rather than a monoenergetic coefficient normalization failure.",
+      "claim_scope": "Compares the completed same-grid finite-beta SFINCS-JAX transport-matrix coefficient ladder with the finite-beta Redl and NTX+NEOPAX profile-current stress artifact. It is a localization diagnostic: coefficient errors below the 1e-1 gate at the ladder radii do not by themselves promote bootstrap-current parity, and no ratio is formed between different radii.",
+      "conclusion": "The same-grid finite-beta coefficient ladder passes below 1e-1 at each of its radii. Where the ladder has no point at the profile-current stress radius, it does not measure the coefficient error there. The remaining current-profile gap is tracked as a reduced momentum/profile-closure observable lane.",
       "matched_radii": [
         {
           "rho": 0.14285714285714285,
@@ -4875,6 +4875,21 @@
         "observed_current_error_over_coefficient_bound": null,
         "observed_residual_over_species_l1": 0.0024602923485313568,
         "observed_residual_species_l1_over_coefficient_error": null
+      },
+      "max_gap_row": {
+        "rho": 0.14285714285714285,
+        "same_grid_coefficient_relative_difference": 0.050099939880671226,
+        "redl_current_abs_over_root_fsab2": 20549817.57810125,
+        "profile_current_relative_difference": 0.20828178269124106,
+        "species_correction_l1_over_root_fsab2": 2980677892.914089,
+        "current_condition_number_species_l1_over_redl": 145.04644051392577,
+        "correction_cancellation_number_species_l1_over_applied": 109.60785711882431,
+        "required_coefficient_relative_difference_for_current_gate": 0.0006894343607859794,
+        "coefficient_limited_current_relative_error_bound": 7.266817949653037,
+        "coefficient_precision_gap_to_current_gate": 72.66817949653037,
+        "observed_current_error_over_coefficient_bound": 0.028662033937589662,
+        "observed_residual_over_species_l1": 0.0014359661771310005,
+        "observed_residual_species_l1_over_coefficient_error": 0.028662033937589662
       },
       "open_work": [
         "run a production-resolution same-grid coefficient ladder until the current-conditioned coefficient-precision threshold is resolved at the stress radius",
@@ -9108,8 +9123,8 @@
     "owned_finite_beta_sfincs_completed_transport_count": 6,
     "owned_finite_beta_sfincs_ntx_same_grid_count": 6,
     "owned_finite_beta_sfincs_max_transport_relative_difference": 0.050099939880671226,
-    "owned_finite_beta_resolution_production_precision_gap": 44.74021821043756,
-    "owned_finite_beta_resolution_tight_harmonics_precision_gap": 44.648078225813684,
+    "owned_finite_beta_resolution_production_precision_gap": 72.8166948174146,
+    "owned_finite_beta_resolution_tight_harmonics_precision_gap": 72.66673289480437,
     "owned_finite_beta_resolution_production_change_vs_smoke": 0.002043746271245427,
     "owned_finite_beta_resolution_tight_harmonics_change_vs_production": -0.0020594442385260233,
     "owned_finite_beta_production_ladder_count": 6,
@@ -9123,9 +9138,9 @@
     "owned_finite_beta_sfincs_profile_current_pitch_gap": 0.13232636827032285,
     "owned_finite_beta_bootstrap_rms_relative_error": 0.1443057154681684,
     "owned_finite_beta_bootstrap_sign_agreement": 1.0,
-    "owned_finite_beta_closure_stress_gap_coefficient_error": 0.0010619280111028512,
+    "owned_finite_beta_closure_stress_rho": 0.9285714285714285,
+    "owned_finite_beta_closure_nearest_coefficient_rho": 0.5,
     "owned_finite_beta_closure_stress_gap_current_error": 0.21926076611238907,
-    "owned_finite_beta_closure_stress_gap_error_ratio": 206.47422783836234,
     "owned_finite_beta_closure_coefficient_gate_pass": true,
     "owned_finite_beta_closure_profile_gate_pass": false,
     "owned_finite_beta_observable_stress_rho": 0.9285714285714285,
@@ -9135,8 +9150,9 @@
     "owned_finite_beta_observable_residual_over_species_l1": 0.0024602923485313568,
     "owned_finite_beta_observable_pmax_error_reduction": 0.23305628334868336,
     "owned_finite_beta_observable_correction_sign_agreement": 1.0,
-    "owned_finite_beta_conditioning_stress_condition_number": 89.11980165417101,
-    "owned_finite_beta_conditioning_required_coefficient_error": 0.001122085082595331,
+    "owned_finite_beta_conditioning_rho": 0.14285714285714285,
+    "owned_finite_beta_conditioning_condition_number": 145.04644051392577,
+    "owned_finite_beta_conditioning_required_coefficient_error": 0.0006894343607859794,
     "owned_finite_beta_conditioning_coefficient_precision_gap": 72.66817949653037,
     "owned_finite_beta_conditioning_coefficient_bound": 7.266817949653037,
     "owned_finite_beta_quadrature_underintegrated_gate_pass_count": 0,

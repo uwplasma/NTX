@@ -152,22 +152,21 @@
 | Max total-current relative difference vs Redl | `2.193e-01` |
 | RMS total-current relative difference vs Redl | `1.443e-01` |
 | Sign-agreement fraction | `1.000` |
-| Stress-gap same-grid coefficient relative difference | `1.062e-03` |
-| Stress-gap profile-current relative difference | `2.193e-01` |
-| Stress-gap current/coefficient error ratio | `2.065e+02` |
+| Stress-gap profile-current relative difference (`rho=0.929`) | `2.193e-01` |
+| Nearest radius with a same-grid coefficient | `rho=0.500` |
 | Stress-radius applied/needed correction | `2.100` |
 | Stress-radius residual/needed correction | `-1.100` |
 | Stress-radius species-correction cancellation amplification | `212.898` |
 | Stress-radius residual/species-correction L1 | `2.460e-03` |
-| Stress-radius current condition number | `8.912e+01` |
-| Required coefficient error for `1e-1` current gate | `1.122e-03` |
-| Coefficient precision gap to current gate | `72.668x` |
-| Production-grid coefficient precision gap | `44.740x` |
-| Tight-harmonic coefficient precision gap | `44.648x` |
+| Current condition number at `rho=0.143` | `1.450e+02` |
+| Required coefficient error for `1e-1` current gate at `rho=0.143` | `6.894e-04` |
+| Smoke-ladder coefficient precision gap at `rho=0.143` | `72.668x` |
+| Production-grid coefficient precision gap | `72.817x` |
+| Tight-harmonic coefficient precision gap | `72.667x` |
 | Production radial/collisionality ladder count | `6` |
 | Production ladder max coefficient difference | `5.020e-02` |
 | Production ladder precision gap | `72.817x` |
-| Coefficient-conditioned current-error bound | `7.267e+00` |
+| Coefficient-conditioned current-error bound at `rho=0.143` | `7.267e+00` |
 | Under-integrated closure current-gate passes | `0` |
 | Quadrature-stable closure current-gate passes | `0` |
 | Quadrature-stable current gate | `False` |
@@ -257,7 +256,7 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `2edde6b38c323a768a91c90d0520d32c55509a36` |
+| Commit | `afdfd44e416257a0a3afdb7643bf745d765886f4` |
 | Branch | `regen/finite-beta-sfincs-artifacts` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |

@@ -297,7 +297,8 @@ def build_figure(payload: dict[str, object], output_prefix: Path = OUTPUT_PREFIX
     ax_rel.set_ylabel("same-grid relative difference")
     ax_rel.set_title("(a) Coefficient channels")
     ax_rel.grid(axis="y", alpha=0.25)
-    ax_rel.legend(fontsize=8)
+    ax_rel.set_ylim(top=2.5 * ax_rel.get_ylim()[1])
+    ax_rel.legend(fontsize=8, ncol=4, loc="upper center")
 
     gaps = [
         float(row["max_transport_relative_difference"]) / max(required, EPS)

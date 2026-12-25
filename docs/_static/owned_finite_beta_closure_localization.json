@@ -1,7 +1,7 @@
 {
   "benchmark": "owned_finite_beta_closure_localization",
   "classification": "owned finite-beta coefficient/profile-current mismatch localization",
-  "claim_scope": "Compares the completed same-grid finite-beta SFINCS-JAX transport-matrix coefficient ladder with the finite-beta Redl and NTX+NEOPAX profile-current stress artifact. It is a localization diagnostic: coefficient errors below the 1e-1 gate at the profile-current stress radius do not by themselves promote bootstrap-current parity.",
+  "claim_scope": "Compares the completed same-grid finite-beta SFINCS-JAX transport-matrix coefficient ladder with the finite-beta Redl and NTX+NEOPAX profile-current stress artifact. It is a localization diagnostic: coefficient errors below the 1e-1 gate at the ladder radii do not by themselves promote bootstrap-current parity, and no ratio is formed between different radii.",
   "inputs": {
     "sfincs_artifact": "docs/_static/owned_finite_beta_sfincs_jax_inputs.json",
     "bootstrap_artifact": "docs/_static/owned_finite_beta_bootstrap_comparison.json",
@@ -301,14 +301,14 @@
     "stress_gap_bootstrap_relative_difference": 0.21926076611238907,
     "stress_gap_nearest_coefficient_rho": 0.5,
     "stress_gap_nearest_coefficient_distance": 0.4285714285714285,
-    "stress_gap_coefficient_relative_difference": 0.0010619280111028512,
-    "stress_gap_current_to_coefficient_error_ratio": 206.47422783836234,
+    "stress_gap_coefficient_relative_difference": null,
+    "stress_gap_current_to_coefficient_error_ratio": null,
     "coefficient_gate": 0.1,
     "coefficient_gate_pass": true,
     "profile_current_gate": 0.1,
     "profile_current_gate_pass": false
   },
-  "conclusion": "The same-grid finite-beta coefficient ladder passes below 1e-1 at the profile-current stress radius; the remaining current-profile gap is therefore tracked as a reduced momentum/profile-closure observable lane rather than a monoenergetic coefficient normalization failure.",
+  "conclusion": "The same-grid finite-beta coefficient ladder passes below 1e-1 at each of its radii. Where the ladder has no point at the profile-current stress radius, it does not measure the coefficient error there. The remaining current-profile gap is tracked as a reduced momentum/profile-closure observable lane.",
   "open_work": [
     "derive and test the remaining reduced momentum/profile-current observable term at the finite-beta stress radius",
     "rerun the profile-current closure with production SFINCS-JAX radial and collisionality ladders before any parity promotion",
@@ -317,9 +317,8 @@
   "figure_png": "docs/_static/owned_finite_beta_closure_localization.png",
   "figure_pdf": "docs/_static/owned_finite_beta_closure_localization.pdf",
   "provenance": {
-    "ntx_commit": "a3234b17549e6f4e5fbf3e67036656a8f9bb8108",
-    "dkx_version": "2.16.0",
-    "jax_version": "0.12.1",
+    "ntx_commit": "afdfd44e416257a0a3afdb7643bf745d765886f4",
+    "jax_version": "0.12.2",
     "cli_args": []
   }
 }

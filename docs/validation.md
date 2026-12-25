@@ -137,7 +137,7 @@ namelists for the same finite-beta `wout`, `rho`, collisionality,
 electric-field, and resolution grids. Add `--run-sfincs-jax` only when the
 local SFINCS-JAX checkout should execute those inputs. The committed artifact
 now ingests a six-point same-grid coefficient ladder on the finite-beta QA
-case, including the profile-current stress neighborhood, using the reported
+case at `rho=1/7`, `0.3` and `0.5`, using the reported
 `nu_n` normalization and a coefficient-level NTX bridge comparison. At
 `rho=0.3` and `0.5` the max `L13/L31/L33` relative difference is about
 `1.4e-2` on the smoke grid and `7.1e-3` on the production grid, with the
@@ -186,10 +186,10 @@ max/RMS relative differences against Redl are now about `2.2e-1`/`1.4e-1` with
 unit sign agreement. This remains a mismatch-localization diagnostic rather
 than a README/manuscript parity claim because the full profile is still above
 the `1e-1` current gate.
-The closure-localization sidecar makes this split explicit: at the current
-stress radius, the nearest same-grid coefficient difference is about `1.0e-3`,
-the profile-current difference is about `2.2e-1`, and the current/coefficient
-error ratio is about `2.1e2`. The maximum same-grid coefficient difference is
+The closure-localization sidecar puts the two side by side. The profile-current
+difference is largest at `rho=13/14`, about `2.2e-1`. The coefficient ladder has
+no point there; its nearest radius is `rho=0.5`, so it does not measure the
+coefficient error at the current stress radius. The maximum same-grid coefficient difference is
 about `5.0e-2`, set by the interpolation-limited `rho=1/7` row, so the non-promoted follow-up is scoped to the reduced
 momentum/profile-current observable and production profile-current closure.
 The profile-current observable audit then shows that the stress-radius momentum
@@ -201,9 +201,10 @@ is small. The Pmax sidecar is monitored rather than promoted because the stress
 error is not monotone in the current finite-order/quadrature sweep.
 The current-conditioning audit adds the matching precision statement: the most
 cancellation-sensitive radius has a species-flow L1 scale divided by the Redl
-net current of about `1.45e2`. A `1e-1` net-current gate therefore requires
-same-grid coefficient precision near `1e-3` at sensitive radii, tighter than
-the completed coefficient ladders.
+net current of about `1.45e2`. That radius is `rho=1/7`, where a `1e-1`
+net-current gate requires a same-grid coefficient precision of `6.9e-4`; the
+smoke ladder is `72.7x` looser there. At `rho=13/14` the ratio is about `89` and
+the required precision `1.1e-3`, but no same-grid coefficient exists.
 The production stress probe and six-point radial/collisionality ladder keep the
 same-grid finite-beta coefficient differences below `1.5e-2` away from the
 interpolation-limited `rho=1/7` row (about `5.0e-2` there). That closes the

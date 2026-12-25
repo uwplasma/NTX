@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT_SCRIPT = ROOT / "scripts" / "build_manuscript_artifacts.py"
 FIGURE_SCRIPT = ROOT / "examples" / "make_publication_figures.py"

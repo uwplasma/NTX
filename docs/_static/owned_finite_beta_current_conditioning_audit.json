@@ -220,6 +220,21 @@
     "observed_residual_over_species_l1": 0.0024602923485313568,
     "observed_residual_species_l1_over_coefficient_error": null
   },
+  "max_gap_row": {
+    "rho": 0.14285714285714285,
+    "same_grid_coefficient_relative_difference": 0.050099939880671226,
+    "redl_current_abs_over_root_fsab2": 20549817.57810125,
+    "profile_current_relative_difference": 0.20828178269124106,
+    "species_correction_l1_over_root_fsab2": 2980677892.914089,
+    "current_condition_number_species_l1_over_redl": 145.04644051392577,
+    "correction_cancellation_number_species_l1_over_applied": 109.60785711882431,
+    "required_coefficient_relative_difference_for_current_gate": 0.0006894343607859794,
+    "coefficient_limited_current_relative_error_bound": 7.266817949653037,
+    "coefficient_precision_gap_to_current_gate": 72.66817949653037,
+    "observed_current_error_over_coefficient_bound": 0.028662033937589662,
+    "observed_residual_over_species_l1": 0.0014359661771310005,
+    "observed_residual_species_l1_over_coefficient_error": 0.028662033937589662
+  },
   "summary_metrics": {
     "stress_rho": 0.9285714285714285,
     "stress_current_condition_number": 89.11980165417101,

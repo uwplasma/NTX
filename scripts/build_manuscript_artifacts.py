@@ -2051,7 +2051,7 @@ def build_markdown(payload: dict) -> str:
             if closure_target_matched_high_stable_multiplier is not None
             else "",
             (
-                "| Stress-radius Pmax error reduction | "
+                "| Stress-radius error, lowest over highest Pmax | "
                 f"`{observable_pmax_error_reduction:.3f}x` |"
             ),
             (
@@ -2366,11 +2366,10 @@ def build_claims_markdown(payload: dict) -> str:
                 f"`{claims['owned_finite_beta_observable_cancellation_amplification']:.3f}x`, "
                 "and the remaining residual is only "
                 f"`{claims['owned_finite_beta_observable_residual_over_species_l1']:.3e}` "
-                "of the species-correction L1 scale. The Pmax sidecar reduces "
-                "the stress error by "
-                f"`{claims['owned_finite_beta_observable_pmax_error_reduction']:.3f}x`, "
-                "so the remaining gap is an amplitude/observable closure issue, "
-                "not a correction-sign failure."
+                "of the species-correction L1 scale. The stress error at the "
+                "highest Pmax is "
+                f"`{1.0 / claims['owned_finite_beta_observable_pmax_error_reduction']:.2f}x` "
+                "that at the lowest, so a higher Pmax does not close the gap."
             ),
             (
                 "- The owned finite-beta current-conditioning audit shows that "

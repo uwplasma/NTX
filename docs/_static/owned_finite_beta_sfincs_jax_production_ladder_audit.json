@@ -251,9 +251,8 @@
   "figure_png": "docs/_static/owned_finite_beta_sfincs_jax_production_ladder_audit.png",
   "figure_pdf": "docs/_static/owned_finite_beta_sfincs_jax_production_ladder_audit.pdf",
   "provenance": {
-    "ntx_commit": "a3234b17549e6f4e5fbf3e67036656a8f9bb8108",
-    "dkx_version": "2.16.0",
-    "jax_version": "0.12.1",
+    "ntx_commit": "afdfd44e416257a0a3afdb7643bf745d765886f4",
+    "jax_version": "0.12.2",
     "cli_args": []
   }
 }

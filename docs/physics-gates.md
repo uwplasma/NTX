@@ -224,10 +224,10 @@ These are trust-building comparisons against independent workflows:
   electron/ion cancellation.
 - **Owned finite-beta current conditioning:** the coefficient ladder is also
   compared with the species-current L1 scale. The current artifact reports that
-  the stress-radius net current needs about `1.1e-3` coefficient precision for
-  a `1e-1` current gate, while the completed coefficient ladder is order
-  `5e-2` (set by the interpolation-limited `rho=1/7` row).
-- **Owned finite-beta resolution floor:** the stress-radius point has also
+  the net current at `rho=1/7` needs about `6.9e-4` coefficient precision for
+  a `1e-1` current gate, while the completed coefficient ladder is at `5.0e-2`
+  there. The current stress radius `rho=13/14` has no same-grid coefficient.
+- **Owned finite-beta resolution floor:** the `rho=1/7` point has also
   been rerun at `35 x 43 x 48` and with a tighter VMEC harmonic cutoff. The
   coefficient floor stays near `5.0e-2`, set by near-axis radial interpolation
   at `rho=1/7`, so angular resolution and harmonic
