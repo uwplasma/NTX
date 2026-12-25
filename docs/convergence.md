@@ -77,7 +77,9 @@ result = solve_monoenergetic(
 
 The default remains permissive so deliberately underresolved smoke diagnostics
 and historical reference reproductions remain runnable, but they are not
-research-grade convergence claims. If a surface is passed as a dynamic argument
+research-grade convergence claims. On such a grid the Boozer harmonics with
+`2|m| >= n_theta` or `2|n| >= n_zeta` are dropped, since they would alias
+onto lower ones; VMEC-coordinate surfaces keep every harmonic. If a surface is passed as a dynamic argument
 to `jax.jit`, call the report host-side first because traced integer harmonic
 arrays cannot be converted into a host report.
 
