@@ -40,13 +40,13 @@ def _cubic_at(x, values, xq):
 @pytest.mark.parametrize(
     ("radial_rule", "rtol"),
     [
-        # The rule of the reference: tests the solver.
+        # Four-point cubic proxy at this radius: tests the solver.
         (_cubic_at, (1.0e-6, 1.0e-6, 1.0e-6, 1.0e-6)),
         # The rule of NTX. The point lies midway between two stored surfaces, where cubic, Akima
         # and 4- to 10-point polynomial rules spread by 5e-7, 1.4e-5, 2e-5 and 8e-8.
         (None, (1.0e-6, 2.0e-5, 2.0e-5, 1.0e-6)),
     ],
-    ids=["reference-rule", "ntx-rule"],
+    ids=["cubic-proxy", "ntx-rule"],
 )
 def test_w7x_direct_vmec_point_matches_reference_database(monkeypatch, radial_rule, rtol):
     wout, ref_path = _w7x_paths()
