@@ -201,7 +201,7 @@
 | Closure-target runtime correction applied | `False` |
 | Closure-target matched-radius stress consistency | `same rho=True`, `source gate=True`, `stable gate=False` |
 | Closure-target matched-radius pass status | `best-pass rejected=False`, `stable multiplier=1.356e+00` |
-| Stress-radius Pmax error reduction | `0.233x` |
+| Stress-radius error, lowest over highest Pmax | `0.233x` |
 | Sonine-order max/RMS relative differences | `P=2: 1.04e+00/6.19e-01, P=4: 4.31e-01/2.09e-01, P=6: 3.25e-01/1.40e-01, P=8: 2.95e-01/1.34e-01, P=10: 2.59e-01/1.35e-01, P=12: 2.19e-01/1.44e-01` |
 
 ## Profile Uncertainty
@@ -256,7 +256,7 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `afdfd44e416257a0a3afdb7643bf745d765886f4` |
+| Commit | `f051fcda953eda1790760975555c2eaf97b1b518` |
 | Branch | `regen/finite-beta-sfincs-artifacts` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |

@@ -317,7 +317,7 @@
   "figure_png": "docs/_static/owned_finite_beta_closure_localization.png",
   "figure_pdf": "docs/_static/owned_finite_beta_closure_localization.pdf",
   "provenance": {
-    "ntx_commit": "afdfd44e416257a0a3afdb7643bf745d765886f4",
+    "ntx_commit": "f051fcda953eda1790760975555c2eaf97b1b518",
     "jax_version": "0.12.2",
     "cli_args": []
   }

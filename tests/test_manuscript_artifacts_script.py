@@ -190,7 +190,8 @@ def test_build_manuscript_artifacts_script_writes_outputs(tmp_path):
     assert "Owned Finite-Beta Bootstrap-Current Stress" in markdown
     assert "Sonine-order max/RMS relative differences" in markdown
     assert "Boozer psi_p" in markdown
-    assert "Stress-gap current/coefficient error ratio" in markdown
+    assert "Stress-gap current/coefficient error ratio" not in markdown  # the radii differ
+    assert "Nearest radius with a same-grid coefficient" in markdown
     assert "Stress-radius applied/needed correction" in markdown
     assert "Required coefficient error for `1e-1` current gate" in markdown
     assert "Production-grid coefficient precision gap" in markdown
