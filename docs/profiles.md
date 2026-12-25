@@ -194,10 +194,10 @@ docs/_static/ambipolar_profile.pdf
 
 It shows:
 
-- the ambipolar residual landscape over the scanned `E_r` axis
+- the ambipolar residual over the scanned `E_r` axis
 - the reduced bootstrap-current response profile
 - species particle-flux responses and the charge-weighted residual
-- the integrated ambipolar landscape used by the smooth-profile solver
+- the integrated ambipolar loss used by the smooth-profile solver
 
 ![Ambipolar profile](_static/ambipolar_profile.png)
 
@@ -235,9 +235,9 @@ docs/_static/ambipolar_profile_family.pdf
 
 It shows:
 
-- the integrated residual landscape across the control family
+- the integrated residual across the control family
 - the resulting family of reduced bootstrap-current responses
-- a scalar objective landscape across the control parameter
+- a scalar objective as a function of the control parameter
 - the final ambipolar residual norm across that family
 
 ![Ambipolar profile family](_static/ambipolar_profile_family.png)
@@ -459,7 +459,7 @@ The closure-spec fields are therefore:
 - `max_normalized_update`
 - `radial_smoothing_strength`
 
-The simple default update is still explicit, but it is now much more robust for
+The simple default update is still explicit, but it is more reliable for
 publication-facing profile studies.
 
 The corresponding helpers are:
@@ -705,13 +705,16 @@ Model and numerics:
   closer than one grid spacing give no sign change, so the top root drops to
   the ion root slightly before the true fold.
 - The defaults (`GridSpec(9, 9, 40)`, `n_field = 6`) are for speed inside an
-  optimization and are not converged: on the W7-X standard configuration they
-  move the electron root by up to 45% and give a spurious three-root structure
-  at rho = 0.6. The electron `D11` at `nu_hat` below about `1e-5` needs `n_xi`
-  of 100 or more; `GridSpec(15, 37, 160)` with `n_field = 12` is within 1.2%
-  of `D11` solved without a table at every node and field. Check the roots you
-  report with `root.convergence_check(surfaces, GridSpec(15, 37, 160))`, which
-  returns the top roots at both resolutions.
+  optimization and are not converged. On the W7-X standard configuration at
+  rho = 0.5 their `D11` differs from that of `GridSpec(21, 41, 160)` by up to
+  14% for `nu_hat` from `3e-6` to `3e-4` and by 32% at `3e-7`.
+  `GridSpec(15, 37, 160)` with `n_field = 12` is within 5% and 8% on the same
+  points. Check the roots you report with
+  `root.convergence_check(surfaces, GridSpec(15, 37, 160))`, which returns the
+  top roots at both resolutions.
+- A surface is treated as axisymmetric, with a warning, when no `n != 0`
+  harmonic of `|B|` exceeds `1e-10` of the largest one, including `n != 0`
+  modes that are present with zero amplitude.
 - Boozer `.bc` files write `B = sum b_mn cos(m theta - n N zeta)`; NTX uses
   `cos(m theta + n N zeta)`, so negate `n` when building a `BoozerSurface` from
   them. On W7-X the wrong sign moves the rho = 0.3 electron root by about 45%.

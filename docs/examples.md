@@ -150,6 +150,9 @@ It writes:
 - `docs/_static/geometry_family_transport_convergence.pdf`
 - `docs/_static/geometry_family_transport_convergence.json`
 
+This figure predates the correction of the VMEC mode labels (see the changelog) and
+has not been recomputed.
+
 ![Geometry-family transport convergence](_static/geometry_family_transport_convergence.png)
 
 ## 10. Angular Collocation Oversampling Audit
@@ -169,6 +172,9 @@ It writes:
 - `docs/_static/angular_oversampling_audit.png`
 - `docs/_static/angular_oversampling_audit.pdf`
 - `docs/_static/angular_oversampling_audit.json`
+
+These numbers predate the correction of the VMEC mode labels (see the changelog) and
+have not been recomputed. Treat `2.25` as provisional.
 
 ![Angular oversampling audit](_static/angular_oversampling_audit.png)
 
