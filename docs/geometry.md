@@ -146,8 +146,8 @@ In that case, NTX bypasses VMEC interpolation and goes directly to
 
 The direct `boozmn` loader treats Boozer spectra and Boozer radial profiles as
 VMEC half-grid quantities. In modern `boozmn` files this information is exposed
-through `s_in`, `s_b`, and the packed-surface `jlist` convention, where
-`jlist = compute_surfs + 2`. The full-grid toroidal-flux profile `phi_b` is
+through the packed-surface labels `jlist`, where `jlist - 2` is the half-grid
+index; labels outside the grid are rejected. The full-grid toroidal-flux profile `phi_b` is
 metadata and is not the radial coordinate for selecting packed `B_{mn}`
 surfaces. This matters because a full-grid shift changes the selected surface
 and therefore the magnetic-drift source before any closure or current-profile

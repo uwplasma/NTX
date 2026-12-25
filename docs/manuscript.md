@@ -123,14 +123,14 @@ examples.
      and a coefficient-level NTX `L13/L31/L33` comparison before
      profile-current parity promotion
 16. `owned_finite_beta_sfincs_jax_resolution_audit.{png,pdf,json}`
-   - production stress-radius rerun of the same finite-beta coefficient point
+   - production rerun of the finite-beta coefficient point at `rho=1/7`
      at `35 x 43 x 48`, plus a tighter VMEC harmonic-cutoff probe; the
-     coefficient floor remains near `2.05e-2`, about `15.8x` above the
-     cancellation-conditioned current target
+     coefficient floor remains near `5.0e-2`, about `72.8x` above the
+     cancellation-conditioned current target of that radius
 17. `owned_finite_beta_sfincs_jax_production_ladder_audit.{png,pdf,json}`
    - production six-point finite-beta QA same-grid SFINCS-JAX/NTX ladder across
      radius and collisionality; all coefficient differences stay below
-     `2.07e-2`, with the current-conditioned precision gap localized to the
+     `5.03e-2` (`7.2e-3` away from the interpolation-limited `rho=1/7` row), with the current-conditioned precision gap localized to the
      most cancellation-sensitive radius
 18. `owned_finite_beta_sfincs_jax_profile_current_audit.{png,pdf,json}`
    - bounded RHSMode=1 profile-current diagnostic on the same finite-beta
