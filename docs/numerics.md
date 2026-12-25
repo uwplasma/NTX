@@ -48,7 +48,8 @@ NTX keeps the original collocation operator and audits angular oversampling
 directly. The public `audit_angular_oversampling(...)` helper measures
 `D11/D31/D33` error against a finer grid together with lowering, compilation,
 warm execution, and XLA temporary memory. The current warning recommendation
-is `2.25` times each retained-mode Nyquist floor. Final calculations still need
+is `2.25` times each retained-mode Nyquist floor. It is provisional: it was
+measured before the correction of the VMEC mode labels (see the changelog). Final calculations still need
 two successive accepted angular refinements.
 
 ## Dense Spatial Blocks
