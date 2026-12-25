@@ -67,6 +67,7 @@ def test_the_default_cache_respects_an_existing_choice(tmp_path, monkeypatch):
 def test_importing_ntx_limits_openblas_unless_the_caller_chose(chosen):
     env = {k: v for k, v in os.environ.items() if not k.endswith("_NUM_THREADS")} | chosen
     code = "import os, ntx; print(os.environ.get('OPENBLAS_NUM_THREADS'))"
-    run = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+    command = [sys.executable, "-c", code]
+    run = subprocess.run(command, env=env, capture_output=True, text=True, check=True)
     want = chosen.get("OPENBLAS_NUM_THREADS") if chosen else str(min(4, available_cpus()))
-    assert run.stdout.split() == [str(want)], run.stderr
+    assert run.stdout.split() == [str(want)]
