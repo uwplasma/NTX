@@ -199,9 +199,9 @@ def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
     with ``dA x`` the JVP of the matrix-free :func:`_chain_apply`. Reverse mode
     transposes that linear map, so a gradient costs about one factorization.
     The residual is a diagnostic and carries a zero derivative. ``lifted`` and
-    ``mats`` are constants (the lifted and the one-dimensional derivative
-    matrices); they are arguments rather than closures because a closed-over
-    tracer cannot cross a ``lax.map`` under ``jax.grad``.
+    ``mats`` hold the same derivative matrices, lifted and one-dimensional; the
+    rule differentiates ``mats`` only. They are arguments rather than closures
+    because a closed-over tracer cannot cross a ``lax.map`` under ``jax.grad``.
     """
     block_fn = _parameterized_block_fn(*lifted)
     return block_thomas_truncated_fn_with_residual(
@@ -217,7 +217,7 @@ def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
 def _implicit_modes_jvp(n_blocks, primals, tangents):
     """Implicit derivative of :func:`_implicit_modes` with respect to ``params`` and ``rhs_low``."""
     params, lifted, rhs_low, mats = primals
-    d_params, _, d_rhs_low, _ = tangents
+    d_params, _, d_rhs_low, d_mats = tangents  # d_mats carries what the lifted matrices would
     block_fn = _parameterized_block_fn(*lifted)
 
     def couple(params, k, z, *, which, transpose):
@@ -233,7 +233,7 @@ def _implicit_modes_jvp(n_blocks, primals, tangents):
     )
     rhs = pad(rhs_low)
     x = solvax.block_thomas_solve_ops(factors, rhs)
-    _, d_ax = jax.jvp(lambda q: _chain_apply(q, mats, x), (params,), (d_params,))
+    _, d_ax = jax.jvp(lambda q, m: _chain_apply(q, m, x), (params, mats), (d_params, d_mats))
     dx = solvax.block_thomas_solve_ops(factors, pad(d_rhs_low) - d_ax)
     residual = jnp.linalg.norm(_chain_apply(params, mats, x)[..., 0] - rhs[..., 0]) / jnp.sqrt(
         rhs[..., 0].size

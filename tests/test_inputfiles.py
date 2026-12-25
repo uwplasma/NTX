@@ -16,7 +16,7 @@ def test_load_run_config_vmec_parses_surface_options(tmp_path):
                 'path = "wout_example.nc"',
                 "psi_n = 0.4",
                 "vmec_radial_option = 1",
-                "vmec_nyquist_option = 2",
+                "vmec_nyquist_option = 1",
                 'vmec_mode_convention = "filtered_nyquist"',
                 "min_bmn_to_load = 1e-4",
                 "",
@@ -37,7 +37,7 @@ def test_load_run_config_vmec_parses_surface_options(tmp_path):
     assert config.surface.path == (tmp_path / "wout_example.nc").resolve()
     assert config.surface.psi_n == 0.4
     assert config.surface.vmec_radial_option == 1
-    assert config.surface.vmec_nyquist_option == 2
+    assert config.surface.vmec_nyquist_option == 1
     assert config.surface.vmec_mode_convention == "filtered_nyquist"
     assert config.surface.min_bmn_to_load == 1e-4
     assert config.case.epsi_hat == 2e-3

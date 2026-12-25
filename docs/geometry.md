@@ -91,12 +91,19 @@ surface from the VMEC radial grid.
 
 #### `vmec_nyquist_option`
 
-- `1`: reduced mode set
-- `2`: keep Nyquist modes
+- `2` (default): keep every harmonic of the file
+- `1`: keep the harmonics selected by `vmec_mode_convention`
+
+Both choices of `vmec_mode_convention` cut `|B|` at the `mpol` and `ntor` of the
+equilibrium. On a quasi-isodynamic field with `mpol = ntor = 6` this put `D31`
+14.5 % and `D11` 3.6 % too low.
 
 #### `vmec_mode_convention`
 
-- `"reduced"`: use the reduced VMEC `(xm, xn)` table
+Allowed only with `vmec_nyquist_option = 1`, where the default is `"reduced"`.
+
+- `"reduced"`: keep the modes of the VMEC `(xm, xn)` table, looked up by
+  `(m, n)` in the Nyquist table that holds the coefficients
 - `"filtered_nyquist"`: retain the Nyquist subset satisfying the mode filters
 
 #### `min_bmn_to_load`
