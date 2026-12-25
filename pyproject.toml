@@ -28,7 +28,7 @@ dependencies = [
   "netCDF4",
   "numpy",
   "rich",
-  "solvax>=0.35.0",
+  "solvax>=0.44.1",
 ]
 
 [project.urls]
@@ -37,14 +37,14 @@ Repository = "https://github.com/uwplasma/NTX"
 Documentation = "https://ntx.readthedocs.io/en/latest/"
 
 [project.optional-dependencies]
-booz = ["booz_xform_jax>=0.4.3"]
+booz = ["booz_xform_jax>=0.5.0"]
 vmex = ["vmex>=0.11.10"]
 dev = [
   "build",
   "coverage[toml]",
   "scipy",
   "matplotlib",
-  "pytest",
+  "pytest<9.2",  # 9.2 approx() reads .flat, which JAX arrays lack
   "pytest-cov",
   "ruff",
   "scipy",
@@ -107,6 +107,15 @@ warn_unused_ignores = true
 branch = true
 parallel = true
 source = ["src/ntx"]
+
+# Shards run on self-hosted macOS checkouts and are combined on hosted Ubuntu;
+# map every absolute prefix onto the combining checkout so ``coverage combine`` finds sources.
+[tool.coverage.paths]
+source = [
+  "src/ntx",
+  "*/src/ntx",
+  "*/site-packages/ntx",
+]
 
 [tool.coverage.report]
 skip_covered = true

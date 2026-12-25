@@ -54,6 +54,24 @@ Use this path when:
 - a Boozer harmonic surface is already available
 - the goal is a direct monoenergetic solve without VMEC preprocessing
 
+### Geiger/IPP Boozer-Coordinate Files
+
+`load_geiger_boozer_surface(path, rho=...)` reads the "CC Boozer-coordinate data file" of
+J. Geiger (IPP), the `.bc` format that SFINCS and DKX read with `geometryScheme = 11`: a header
+`m0b n0b nsurf nper flux a R ...` (ten numbers, optionally followed by free text), then per
+surface `s iota curr_pol/nper curr_tor pprime sqrt g` and rows `m n r z (phib-phi) bmn`. The
+surface at `rho = sqrt(s)` is the linear interpolation in `s` of the two bracketing file
+surfaces (a request outside the file is clamped to its first or last surface). Conversions:
+`G = -mu0 curr_pol / (2 pi)` and `I = mu0 curr_tor / (2 pi)` in T m and `iota -> -iota`, the
+`theta -> -theta` image of the convention DKX uses for these files (`-I`, `iota`), and `psi_p = d psi / d r = B0 r` with `r = sqrt(2 psi / B0)`,
+`psi = s |flux| / (2 pi)`, so `er_hat = E_r / v` and the coefficients refer to the effective
+radius `r`. `min_bmn` drops harmonics weaker than `min_bmn |B00|`. Files
+without stellarator symmetry (ten columns per harmonic) are rejected.
+
+`DKES` coefficient normalization on these files (`nu_hat = cmul`, `epsi_hat = efield / r`,
+`D33* = D33 / D33_spitzer`) and the comparison with the IPP DKES results of the HELIAS reactor
+`hydra_Np04_20190108` are in [validation](validation.md).
+
 ## VMEC `wout` Files
 
 `load_vmec_surface(...)` in [`src/ntx/vmec.py`](../src/ntx/vmec.py) reads
@@ -83,20 +101,27 @@ The requested normalized toroidal-flux label.
 #### `vmec_radial_option`
 
 - `0`: interpolate to the requested `psi_n`
-- `1`: snap to the nearest interior VMEC surface
-- `2`: snap to the nearest VMEC surface including endpoints
+- `1`: snap to the nearest interior half-mesh VMEC surface
+- `2`: snap to the nearest full-mesh VMEC surface including endpoints
 
 This affects whether NTX uses the exact requested radial location or a discrete
 surface from the VMEC radial grid.
 
 #### `vmec_nyquist_option`
 
-- `1`: reduced mode set
-- `2`: keep Nyquist modes
+- `2` (default): keep every harmonic of the file
+- `1`: keep the harmonics selected by `vmec_mode_convention`
+
+Both choices of `vmec_mode_convention` cut `|B|` at the `mpol` and `ntor` of the
+equilibrium. On a quasi-isodynamic field with `mpol = ntor = 6` this put `D31`
+14.5 % and `D11` 3.6 % too low.
 
 #### `vmec_mode_convention`
 
-- `"reduced"`: use the reduced VMEC `(xm, xn)` table
+Allowed only with `vmec_nyquist_option = 1`, where the default is `"reduced"`.
+
+- `"reduced"`: keep the modes of the VMEC `(xm, xn)` table, looked up by
+  `(m, n)` in the Nyquist table that holds the coefficients
 - `"filtered_nyquist"`: retain the Nyquist subset satisfying the mode filters
 
 #### `min_bmn_to_load`
@@ -121,8 +146,8 @@ In that case, NTX bypasses VMEC interpolation and goes directly to
 
 The direct `boozmn` loader treats Boozer spectra and Boozer radial profiles as
 VMEC half-grid quantities. In modern `boozmn` files this information is exposed
-through `s_in`, `s_b`, and the packed-surface `jlist` convention, where
-`jlist = compute_surfs + 2`. The full-grid toroidal-flux profile `phi_b` is
+through the packed-surface labels `jlist`, where `jlist - 2` is the half-grid
+index; labels outside the grid are rejected. The full-grid toroidal-flux profile `phi_b` is
 metadata and is not the radial coordinate for selecting packed `B_{mn}`
 surfaces. This matters because a full-grid shift changes the selected surface
 and therefore the magnetic-drift source before any closure or current-profile

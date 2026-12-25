@@ -392,6 +392,7 @@ def build_payload() -> dict:
                 "claim_scope": owned_finite_beta_conditioning["claim_scope"],
                 "conclusion": owned_finite_beta_conditioning["conclusion"],
                 "stress_radius": owned_finite_beta_conditioning["stress_radius"],
+                "max_gap_row": owned_finite_beta_conditioning["max_gap_row"],
                 "open_work": owned_finite_beta_conditioning["open_work"],
             },
             "owned_finite_beta_closure_quadrature": {
@@ -704,19 +705,17 @@ def build_payload() -> dict:
                     "sign_agreement_fraction_total"
                 ]
             ),
-            "owned_finite_beta_closure_stress_gap_coefficient_error": (
+            "owned_finite_beta_closure_stress_rho": (
+                owned_finite_beta_closure["summary_metrics"]["stress_gap_rho"]
+            ),
+            "owned_finite_beta_closure_nearest_coefficient_rho": (
                 owned_finite_beta_closure["summary_metrics"][
-                    "stress_gap_coefficient_relative_difference"
+                    "stress_gap_nearest_coefficient_rho"
                 ]
             ),
             "owned_finite_beta_closure_stress_gap_current_error": (
                 owned_finite_beta_closure["summary_metrics"][
                     "stress_gap_bootstrap_relative_difference"
-                ]
-            ),
-            "owned_finite_beta_closure_stress_gap_error_ratio": (
-                owned_finite_beta_closure["summary_metrics"][
-                    "stress_gap_current_to_coefficient_error_ratio"
                 ]
             ),
             "owned_finite_beta_closure_coefficient_gate_pass": (
@@ -758,30 +757,27 @@ def build_payload() -> dict:
                     "correction_sign_agreement_fraction"
                 ]
             ),
-            "owned_finite_beta_conditioning_stress_condition_number": (
-                owned_finite_beta_conditioning["summary_metrics"][
-                    "stress_current_condition_number"
+            "owned_finite_beta_conditioning_rho": (
+                owned_finite_beta_conditioning["max_gap_row"]["rho"]
+            ),
+            "owned_finite_beta_conditioning_condition_number": (
+                owned_finite_beta_conditioning["max_gap_row"][
+                    "current_condition_number_species_l1_over_redl"
                 ]
             ),
             "owned_finite_beta_conditioning_required_coefficient_error": (
-                owned_finite_beta_conditioning["summary_metrics"][
-                    "stress_required_coefficient_relative_difference_for_current_gate"
+                owned_finite_beta_conditioning["max_gap_row"][
+                    "required_coefficient_relative_difference_for_current_gate"
                 ]
             ),
             "owned_finite_beta_conditioning_coefficient_precision_gap": (
-                owned_finite_beta_conditioning["summary_metrics"].get(
-                    "stress_coefficient_precision_gap_to_current_gate"
-                )
-                or owned_finite_beta_conditioning["summary_metrics"][
-                    "max_coefficient_precision_gap_to_current_gate"
+                owned_finite_beta_conditioning["max_gap_row"][
+                    "coefficient_precision_gap_to_current_gate"
                 ]
             ),
             "owned_finite_beta_conditioning_coefficient_bound": (
-                owned_finite_beta_conditioning["summary_metrics"].get(
-                    "stress_coefficient_limited_current_relative_error_bound"
-                )
-                or owned_finite_beta_conditioning["summary_metrics"][
-                    "max_coefficient_limited_current_relative_error_bound"
+                owned_finite_beta_conditioning["max_gap_row"][
+                    "coefficient_limited_current_relative_error_bound"
                 ]
             ),
             "owned_finite_beta_quadrature_underintegrated_gate_pass_count": (
@@ -1230,14 +1226,12 @@ def build_markdown(payload: dict) -> str:
         "owned_finite_beta_closure_localization"
     ]
     owned_finite_beta_closure_metrics = owned_finite_beta_closure["summary_metrics"]
-    closure_stress_coefficient_error = owned_finite_beta_closure_metrics[
-        "stress_gap_coefficient_relative_difference"
+    closure_stress_rho = owned_finite_beta_closure_metrics["stress_gap_rho"]
+    closure_nearest_rho = owned_finite_beta_closure_metrics[
+        "stress_gap_nearest_coefficient_rho"
     ]
     closure_stress_current_error = owned_finite_beta_closure_metrics[
         "stress_gap_bootstrap_relative_difference"
-    ]
-    closure_stress_error_ratio = owned_finite_beta_closure_metrics[
-        "stress_gap_current_to_coefficient_error_ratio"
     ]
     owned_finite_beta_observable = payload["tables"][
         "owned_finite_beta_profile_current_observable"
@@ -1263,31 +1257,20 @@ def build_markdown(payload: dict) -> str:
     owned_finite_beta_conditioning = payload["tables"][
         "owned_finite_beta_current_conditioning"
     ]
-    owned_finite_beta_conditioning_metrics = owned_finite_beta_conditioning[
-        "summary_metrics"
+    conditioning_row = owned_finite_beta_conditioning["max_gap_row"]
+    conditioning_rho = conditioning_row["rho"]
+    conditioning_current_condition = conditioning_row[
+        "current_condition_number_species_l1_over_redl"
     ]
-    conditioning_current_condition = owned_finite_beta_conditioning_metrics[
-        "stress_current_condition_number"
+    conditioning_required_coefficient_error = conditioning_row[
+        "required_coefficient_relative_difference_for_current_gate"
     ]
-    conditioning_required_coefficient_error = owned_finite_beta_conditioning_metrics[
-        "stress_required_coefficient_relative_difference_for_current_gate"
+    conditioning_precision_gap = conditioning_row[
+        "coefficient_precision_gap_to_current_gate"
     ]
-    conditioning_precision_gap = (
-        owned_finite_beta_conditioning_metrics.get(
-            "stress_coefficient_precision_gap_to_current_gate"
-        )
-        or owned_finite_beta_conditioning_metrics.get(
-            "max_coefficient_precision_gap_to_current_gate"
-        )
-    )
-    conditioning_coefficient_bound = (
-        owned_finite_beta_conditioning_metrics.get(
-            "stress_coefficient_limited_current_relative_error_bound"
-        )
-        or owned_finite_beta_conditioning_metrics.get(
-            "max_coefficient_limited_current_relative_error_bound"
-        )
-    )
+    conditioning_coefficient_bound = conditioning_row[
+        "coefficient_limited_current_relative_error_bound"
+    ]
     owned_finite_beta_quadrature = payload["tables"][
         "owned_finite_beta_closure_quadrature"
     ]
@@ -1833,16 +1816,13 @@ def build_markdown(payload: dict) -> str:
                 f"`{finite_beta_bootstrap_sign_fraction:.3f}` |"
             ),
             (
-                "| Stress-gap same-grid coefficient relative difference | "
-                f"`{closure_stress_coefficient_error:.3e}` |"
-            ),
-            (
-                "| Stress-gap profile-current relative difference | "
+                "| Stress-gap profile-current relative difference "
+                f"(`rho={closure_stress_rho:.3f}`) | "
                 f"`{closure_stress_current_error:.3e}` |"
             ),
             (
-                "| Stress-gap current/coefficient error ratio | "
-                f"`{closure_stress_error_ratio:.3e}` |"
+                "| Nearest radius with a same-grid coefficient | "
+                f"`rho={closure_nearest_rho:.3f}` |"
             ),
             (
                 "| Stress-radius applied/needed correction | "
@@ -1861,15 +1841,16 @@ def build_markdown(payload: dict) -> str:
                 f"`{observable_residual_over_species_l1:.3e}` |"
             ),
             (
-                "| Stress-radius current condition number | "
+                f"| Current condition number at `rho={conditioning_rho:.3f}` | "
                 f"`{conditioning_current_condition:.3e}` |"
             ),
             (
-                "| Required coefficient error for `1e-1` current gate | "
+                "| Required coefficient error for `1e-1` current gate at "
+                f"`rho={conditioning_rho:.3f}` | "
                 f"`{conditioning_required_coefficient_error:.3e}` |"
             ),
             (
-                "| Coefficient precision gap to current gate | "
+                f"| Smoke-ladder coefficient precision gap at `rho={conditioning_rho:.3f}` | "
                 f"`{_format_optional_float(conditioning_precision_gap)}x` |"
             ),
             (
@@ -1893,7 +1874,7 @@ def build_markdown(payload: dict) -> str:
                 f"`{production_ladder_precision_gap:.3f}x` |"
             ),
             (
-                "| Coefficient-conditioned current-error bound | "
+                f"| Coefficient-conditioned current-error bound at `rho={conditioning_rho:.3f}` | "
                 f"`{_format_optional_float(conditioning_coefficient_bound, scientific=True)}` |"
             ),
             (
@@ -2070,7 +2051,7 @@ def build_markdown(payload: dict) -> str:
             if closure_target_matched_high_stable_multiplier is not None
             else "",
             (
-                "| Stress-radius Pmax error reduction | "
+                "| Stress-radius error, lowest over highest Pmax | "
                 f"`{observable_pmax_error_reduction:.3f}x` |"
             ),
             (
@@ -2363,16 +2344,14 @@ def build_claims_markdown(payload: dict) -> str:
             (
                 "- The owned finite-beta closure-localization sidecar compares "
                 "the same-grid coefficient ladder with the profile-current "
-                "stress artifact at the current stress radius. The coefficient-side "
-                "relative difference is "
-                f"`{claims['owned_finite_beta_closure_stress_gap_coefficient_error']:.3e}` "
-                "while the profile-current relative difference is "
-                f"`{claims['owned_finite_beta_closure_stress_gap_current_error']:.3e}`, "
-                "a ratio of "
-                f"`{claims['owned_finite_beta_closure_stress_gap_error_ratio']:.3e}`. "
-                "This keeps the remaining work in the reduced "
-                "momentum/profile-current observable rather than relabeling it "
-                "as a coefficient-normalization failure."
+                "stress artifact. The profile-current relative difference is "
+                "largest at "
+                f"`rho={claims['owned_finite_beta_closure_stress_rho']:.3f}`, "
+                f"`{claims['owned_finite_beta_closure_stress_gap_current_error']:.3e}`. "
+                "The nearest radius with a same-grid coefficient is "
+                f"`rho={claims['owned_finite_beta_closure_nearest_coefficient_rho']:.3f}`, "
+                "so the ladder does not measure the coefficient error at the "
+                "current stress radius."
             ),
             (
                 "- The owned finite-beta profile-current observable audit shows "
@@ -2387,21 +2366,21 @@ def build_claims_markdown(payload: dict) -> str:
                 f"`{claims['owned_finite_beta_observable_cancellation_amplification']:.3f}x`, "
                 "and the remaining residual is only "
                 f"`{claims['owned_finite_beta_observable_residual_over_species_l1']:.3e}` "
-                "of the species-correction L1 scale. The Pmax sidecar reduces "
-                "the stress error by "
-                f"`{claims['owned_finite_beta_observable_pmax_error_reduction']:.3f}x`, "
-                "so the remaining gap is an amplitude/observable closure issue, "
-                "not a correction-sign failure."
+                "of the species-correction L1 scale. The stress error at the "
+                "highest Pmax is "
+                f"`{1.0 / claims['owned_finite_beta_observable_pmax_error_reduction']:.2f}x` "
+                "that at the lowest, so a higher Pmax does not close the gap."
             ),
             (
                 "- The owned finite-beta current-conditioning audit shows that "
-                "the same stress radius has species-flow L1 divided by Redl net "
-                "current "
-                f"`{claims['owned_finite_beta_conditioning_stress_condition_number']:.3e}`. "
+                "species-flow L1 divided by Redl net current is "
+                f"`{claims['owned_finite_beta_conditioning_condition_number']:.3e}` at "
+                f"`rho={claims['owned_finite_beta_conditioning_rho']:.3f}`, the radius "
+                "with the largest precision gap. "
                 "A `1e-1` net-current gate therefore requires coefficient "
                 "precision "
                 f"`{claims['owned_finite_beta_conditioning_required_coefficient_error']:.3e}`, "
-                "while the current same-grid smoke ladder is looser by "
+                "while the same-grid smoke ladder at that radius is looser by "
                 f"`{claims['owned_finite_beta_conditioning_coefficient_precision_gap']:.3f}x`. "
                 "This keeps the next finite-beta step on production same-grid "
                 "coefficient/profile-current diagnostics before changing the "
@@ -2409,7 +2388,7 @@ def build_claims_markdown(payload: dict) -> str:
             ),
             (
                 "- The owned finite-beta production-resolution coefficient "
-                "probe raises the stress-radius SFINCS-JAX/NTX grid from "
+                "probe at `rho=1/7` raises the SFINCS-JAX/NTX grid from "
                 "`25 x 31 x 32` to `35 x 43 x 48` and also tightens the VMEC "
                 "harmonic cutoff. The production coefficient floor changes by "
                 f"`{claims['owned_finite_beta_resolution_production_change_vs_smoke']:.3e}` "
@@ -2420,7 +2399,7 @@ def build_claims_markdown(payload: dict) -> str:
                 "gaps remain "
                 f"`{claims['owned_finite_beta_resolution_production_precision_gap']:.3f}x`/"
                 f"`{claims['owned_finite_beta_resolution_tight_harmonics_precision_gap']:.3f}x` "
-                "above the current-conditioned target, so the remaining work is "
+                "above the current-conditioned target of that radius, so the remaining work is "
                 "not closed by angular resolution or harmonic truncation."
             ),
             (

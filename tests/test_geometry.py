@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import jax.numpy as jnp
@@ -83,3 +84,24 @@ def test_load_dkes_surface_matches_reference_sign_convention():
     assert jnp.isclose(surface.b0, 2.4)
     b00, _, _ = evaluate_boozer_modes(surface, jnp.asarray(0.0), jnp.asarray(0.0))
     assert jnp.isclose(b00, 2.57)
+
+
+def test_harmonics_beyond_the_grid_nyquist_do_not_alias():
+    """On seven points cos(8 theta) equals cos(theta); a grid that resolves it sees it."""
+    base = replace(example_surface(), b0=1.0)
+    m, n, b = (jnp.asarray(x) for x in (base.m, base.n, base.b_cos))
+    for dm, dn in ((8, 0), (0, 8)):
+        extra = replace(
+            base,
+            m=jnp.append(m, dm),
+            n=jnp.append(n, dn),
+            b_cos=jnp.append(b, 0.05),
+            b_sin=jnp.append(jnp.zeros_like(b), 0.02),
+        )
+        fine = GridSpec(17, 17, 4)
+        for coarse in (GridSpec(7, 7, 4), GridSpec(16, 16, 4)):  # cos(8 theta) is Nyquist on 16
+            for name in ("b", "d_b_dtheta", "d_b_dzeta"):
+                got, want = (getattr(geometry_on_grid(s, coarse), name) for s in (extra, base))
+                assert jnp.allclose(got, want, atol=1e-13)
+        seen = geometry_on_grid(extra, fine).b - geometry_on_grid(base, fine).b
+        assert jnp.max(jnp.abs(seen)) > 0.04

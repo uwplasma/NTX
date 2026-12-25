@@ -202,6 +202,7 @@ def build_payload(
         },
         "rows": rows,
         "stress_radius": stress_row,
+        "max_gap_row": max_gap_row,
         "summary_metrics": {
             "stress_rho": stress_row["rho"] if stress_row is not None else None,
             "stress_current_condition_number": (
@@ -340,7 +341,7 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
         rho,
         coefficient_error,
         marker="o",
-        label="same-grid coefficient error",
+        label=r"same-grid coefficient error, interpolated in $\rho$",
     )
     ax_precision.semilogy(
         rho,
@@ -355,7 +356,7 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
     ax_precision.set_ylabel("relative coefficient scale")
     ax_precision.set_title("(a) Current-conditioned coefficient precision")
     ax_precision.grid(alpha=0.25, which="both")
-    ax_precision.legend(fontsize=8)
+    ax_precision.legend(fontsize=8, loc="center right")
 
     ax_condition.semilogy(
         rho,
@@ -391,7 +392,7 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
     ax_bound.set_ylabel("relative current scale")
     ax_bound.set_title("(c) Error budget")
     ax_bound.grid(alpha=0.25, which="both")
-    ax_bound.legend(fontsize=8)
+    ax_bound.legend(fontsize=8, loc="upper right", bbox_to_anchor=(0.93, 1.0))
 
     ax_residual.semilogy(
         rho,

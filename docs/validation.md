@@ -49,6 +49,9 @@ at the recommendation is `6.889e-3` relative to the `2.5`-times reference.
 This is a numerical stress gate, not an analytical de-aliasing theorem or an
 independent-code parity result.
 
+These numbers predate the correction of the VMEC mode labels (see the changelog) and
+have not been recomputed. Treat `2.25` as provisional.
+
 ![Angular oversampling audit](_static/angular_oversampling_audit.png)
 
 ## Owned Dataset Discipline
@@ -134,11 +137,12 @@ namelists for the same finite-beta `wout`, `rho`, collisionality,
 electric-field, and resolution grids. Add `--run-sfincs-jax` only when the
 local SFINCS-JAX checkout should execute those inputs. The committed artifact
 now ingests a six-point same-grid coefficient ladder on the finite-beta QA
-case, including the profile-current stress neighborhood, using the reported
-`nu_n` normalization and a coefficient-level NTX bridge comparison. The current
-max `L13/L31/L33` relative difference is about `2.1e-2` after enforcing exact
-radial interpolation, the pitch-angle-scattering `nuD` frequency bridge, and the
-`RHSMode=3` flow-row normalization. This
+case at `rho=1/7`, `0.3` and `0.5`, using the reported
+`nu_n` normalization and a coefficient-level NTX bridge comparison. At
+`rho=0.3` and `0.5` the max `L13/L31/L33` relative difference is about
+`1.4e-2` on the smoke grid and `7.1e-3` on the production grid, with the
+pitch-angle-scattering `nuD` frequency bridge and the `RHSMode=3` flow-row
+normalization. The inner `rho=1/7` (`s=1/49`) row is limited by near-axis radial interpolation of the `ns=50` wout, where the `m=1` harmonics scale as `sqrt(s)`; its `L13/L31` difference (about `5e-2`) is reported but not quoted as agreement. This
 localizes the remaining finite-beta bootstrap-current mismatch downstream of
 the monoenergetic coefficient solve. These artifacts are deliberately scoped
 as smoke-resolution same-grid generation control, not independent-code
@@ -182,11 +186,11 @@ max/RMS relative differences against Redl are now about `2.2e-1`/`1.4e-1` with
 unit sign agreement. This remains a mismatch-localization diagnostic rather
 than a README/manuscript parity claim because the full profile is still above
 the `1e-1` current gate.
-The closure-localization sidecar makes this split explicit: at the current
-stress radius, the nearest same-grid coefficient difference is about `1.3e-2`,
-the profile-current difference is about `2.2e-1`, and the current/coefficient
-error ratio is about `17`. The maximum same-grid coefficient difference remains
-about `2.1e-2`, so the non-promoted follow-up is scoped to the reduced
+The closure-localization sidecar puts the two side by side. The profile-current
+difference is largest at `rho=13/14`, about `2.2e-1`. The coefficient ladder has
+no point there; its nearest radius is `rho=0.5`, so it does not measure the
+coefficient error at the current stress radius. The maximum same-grid coefficient difference is
+about `5.0e-2`, set by the interpolation-limited `rho=1/7` row, so the non-promoted follow-up is scoped to the reduced
 momentum/profile-current observable and production profile-current closure.
 The profile-current observable audit then shows that the stress-radius momentum
 correction has the correct sign but overshoots the Redl target correction by
@@ -197,17 +201,20 @@ is small. The Pmax sidecar is monitored rather than promoted because the stress
 error is not monotone in the current finite-order/quadrature sweep.
 The current-conditioning audit adds the matching precision statement: the most
 cancellation-sensitive radius has a species-flow L1 scale divided by the Redl
-net current of about `1.45e2`. A `1e-1` net-current gate therefore requires
-same-grid coefficient precision near `1e-3` at sensitive radii, tighter than
-the completed coefficient ladders.
+net current of about `1.45e2`. That radius is `rho=1/7`, where a `1e-1`
+net-current gate requires a same-grid coefficient precision of `6.9e-4`; the
+smoke ladder is `72.7x` looser there. At `rho=13/14` the ratio is about `89` and
+the required precision `1.1e-3`, but no same-grid coefficient exists.
 The production stress probe and six-point radial/collisionality ladder keep the
-same-grid finite-beta coefficient differences near `2.1e-2`. That closes the
+same-grid finite-beta coefficient differences below `1.5e-2` away from the
+interpolation-limited `rho=1/7` row (about `5.0e-2` there). That closes the
 production coefficient ladder as a broad numerical failure and scopes the
 non-promoted finite-beta parity work to the profile-current closure layer.
 The production radial/collisionality ladder then runs the six same-grid
 finite-beta QA SFINCS-JAX points at `35 x 43 x 48`. The optimized SFINCS-JAX
-main-branch refresh leaves all completed points below `2.07e-2` coefficient
-difference; the maximum precision gap is still the inner `rho=1/7`,
+main-branch refresh leaves the `rho=0.3` and `0.5` points below `7.2e-3`
+coefficient difference and the interpolation-limited `rho=1/7` points below
+`5.03e-2`; the maximum precision gap is still the inner `rho=1/7`,
 `nuPrime=1e-2` point. That closes the production coefficient ladder as a broad
 numerical failure and scopes the non-promoted finite-beta parity work to the
 profile-current closure and converged RHSMode=1 profile-current layers.
@@ -470,6 +477,9 @@ It writes:
 - `docs/_static/geometry_family_transport_convergence.png`
 - `docs/_static/geometry_family_transport_convergence.pdf`
 - `docs/_static/geometry_family_transport_convergence.json`
+
+The committed files predate the correction of the VMEC mode labels (see the
+changelog) and have not been recomputed.
 
 ### Precise-QS Redl Benchmark
 
@@ -923,3 +933,23 @@ When an independent transport workflow such as
 research environment, NTX studies can also be checked against it. Those
 comparisons are useful for confidence, but they are not required to run NTX or
 to understand the code.
+
+## DKES Comparison On The Hydra Np04 Reactor
+
+NTX against the IPP DKES coefficients of the 4-period HELIAS reactor `hydra_Np04_20190108` at
+seven radii (`rho = 0.12247` to `0.875`), `efield = 0, 0.01, 0.03` and `cmul = 1e-6` to `10`, on
+the Geiger Boozer file, with the normalization of the DKX comparison (uwplasma/DKX#395). Neither
+the DKES values nor the Boozer file can be redistributed: `scripts/validate_dkes_hydra_np04.py`
+reads them from `NTX_DKES_HYDRA_DIR` and `NTX_HYDRA_BOOZER`, and the committed record
+`benchmarks/results/dkes_hydra_np04.json` holds agreement statistics per radius and regime
+only (the tests that need the data skip without it).
+
+Mapping: `nu_hat = cmul` (DKES `CMUL`, 1/m), `epsi_hat = efield / r`,
+`D33* = D33 / D33_spitzer`, `D11* = (8 / pi) B0^2 R |iota| D11` and
+`D31* = 3 B0 |iota| sqrt(r / R) D31 / (2 * 1.46)` with `R = |G| / B0`. At `17 x 41 x 96`,
+`cmul >= 1e-3`: `D33*` within 0.3%, `D11*` within 19.3% pointwise (median 0.1% to 6.7% per radius
+and regime) and, at `efield = 0.01` and `0.03`, `D31*` within 1e-3. These are the stored statistics, rounded
+to 0.1% and 1e-3, and at that rounding they equal those of DKX. The script applies its gates to
+the unrounded values and exits with status 1 if one fails or a radius has no points; the
+stored `rho = 0.875`, `efield = 0` `D11_S` is excluded from the gate as in DKX. Below `cmul` 3e-4
+neither code is converged on this grid and the statistics are reported, not gated.
