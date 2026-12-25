@@ -113,6 +113,20 @@ def test_reader_rejects_bad_input(tmp_path: Path) -> None:
     bad.write_text(text.replace("    0    0  1.0E+00", "    2    0  1.0E+00"))
     with pytest.raises(ValueError, match="no \\(0, 0\\) harmonic"):
         ntx.load_geiger_boozer_surface(bad, rho=0.3)
+    for old, new, message in (
+        ("  2.0000E-01  9.4", "  1.0000E-01  9.4", "increasing s"),
+        ("  2.0000E-01  9.4", "  nan  9.4", "increasing s"),
+        ("5.00000000E+00", "-5.00000000E+00", "positive"),
+        ("5.00000000E+00", "nan", "finite bmn"),
+        ("    1    1  1.0E+00", "    1    0  1.0E+00", "repeated"),
+        ("    1    1  1.0E+00", "  1.5    1  1.0E+00", "integer"),
+    ):
+        assert old in text
+        bad.write_text(text.replace(old, new))
+        with pytest.raises(ValueError, match=message):
+            ntx.load_geiger_boozer_surface(bad, rho=0.3)
+    with pytest.raises(ValueError, match="finite"):
+        ntx.load_geiger_boozer_surface(path, rho=math.nan)
 
 
 def test_surface_solves_in_the_collisional_limit(tmp_path: Path) -> None:
@@ -147,7 +161,49 @@ def test_committed_record_holds_statistics_only() -> None:
         "d33_max_pct",
         "d31_max_abs",
     }
-    assert not _script().gate_errors(record["agreement"], {("0.875", "zero")})
+
+
+def _points(module, rhos=("0.25",), d11=1.0, d31=0.0, d33=1.0) -> list[dict]:
+    """One made-up point per gated group; the DKES side is 1, 0, 1."""
+    return [
+        {
+            "rho": rho,
+            "efield": efield,
+            "cmul": cmul,
+            "ntx": {"D11_star": d11, "D31_star": d31, "D33_star": d33},
+            "dkes": {"D11_star": 1.0, "D31_star": 0.0, "D33_star": 1.0},
+        }
+        for rho in rhos
+        for efield in (0.0, 0.01)
+        for cmul in (1e-2, 1.0)
+    ]
+
+
+def test_gates_use_unrounded_values_and_need_every_group() -> None:
+    module = _script()
+
+    def errors(rhos=("0.25",), **values):
+        return module.gate_errors(module.agreement(_points(module, **values)), rhos)
+
+    assert errors() == []
+    assert len(errors(d33=1.0104)) == 4  # stored as 1.0%
+    assert len(errors(d31=0.0034)) == 2  # stored as 0.003; not gated at efield = 0
+    assert len(errors(d11=1.2504)) == 4
+    for name, count in (("d11", 4), ("d31", 2), ("d33", 4)):
+        assert len(errors(**{name: math.nan})) == count
+    assert len(errors(rhos=("0.25", "0.375"))) == 4
+    assert len(module.gate_errors([])) == 4 * len(module.RHOS) - 2
+
+
+def test_command_fails_when_a_gate_fails(monkeypatch, capsys) -> None:
+    module = _script()
+    command = ["validate", "--dkes-dir", ".", "--boozer", ".", "--rho", "0.25"]
+    monkeypatch.setattr("sys.argv", command)
+    for d33, status in ((1.0, 0), (1.0104, 1)):
+        points = _points(module, d33=d33)
+        monkeypatch.setattr(module, "compare", lambda *_args, points=points: points)
+        assert module.main() == status
+    assert "D33* differs" in capsys.readouterr().err
 
 
 @needs_private
@@ -166,6 +222,6 @@ def test_ntx_agrees_with_dkes_at_the_inner_radius() -> None:
     module = _script()
     points = module.compare(Path(BOOZER), Path(DKES_DIR), rhos=["0.25"])
     stats = module.agreement(points)
-    assert not module.gate_errors(stats)
+    assert not module.gate_errors(stats, ["0.25"])
     record = json.loads((ROOT / "benchmarks" / "results" / "dkes_hydra_np04.json").read_text())
-    assert [s for s in record["agreement"] if s["rho"] == "0.25"] == stats
+    assert [s for s in record["agreement"] if s["rho"] == "0.25"] == module.rounded(stats)

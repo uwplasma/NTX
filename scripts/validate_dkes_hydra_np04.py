@@ -40,6 +40,8 @@ FIRST_SURFACE_RHO = math.sqrt(0.015) + 1e-7  # rho = 0.12247 is the first file s
 GATES = {"cmul_min": 1e-3, "d11_rel": 0.25, "d33_rel": 0.01, "d31_abs": 0.003}
 REGIMES = (("collisional", 0.1, 10.0), ("plateau", 1e-3, 3e-2), ("low_nu", 0.0, 3e-4))
 GRID = (17, 41, 96)
+RHOS = ("0.12247", "0.25", "0.375", "0.5", "0.625", "0.75", "0.875")
+NO_ZERO_FIELD = ("0.5",)  # radii without a DKES point at efield = 0
 EFIELDS = (0.0, 0.01, 0.03)  # the radial fields of the DKX comparison; the files hold more
 
 
@@ -149,7 +151,7 @@ def solve_columns(boozer: Path, rho: str, rows: list[dict], grid=GRID) -> list[d
 
 
 def agreement(points: list[dict]) -> list[dict]:
-    """Per (rho, E class, regime) statistics of NTX against DKES, rounded to 0.1% (D31*: 1e-3)."""
+    """Per (rho, E class, regime) statistics of NTX against DKES, not rounded."""
     out = []
     for rho in dict.fromkeys(p["rho"] for p in points):
         for e_class in ("zero", "finite"):
@@ -172,13 +174,22 @@ def agreement(points: list[dict]) -> list[dict]:
                         "efield": e_class,
                         "regime": name,
                         "points": len(sel),
-                        "d11_median_pct": round(100 * float(np.median(d11)), 1),
-                        "d11_max_pct": round(100 * max(d11), 1),
-                        "d33_max_pct": round(100 * max(d33), 1),
-                        "d31_max_abs": None if e_class == "zero" else round(max(d31), 3),
+                        "d11_median_pct": 100 * float(np.median(d11)),
+                        "d11_max_pct": 100 * float(np.max(d11)),
+                        "d33_max_pct": 100 * float(np.max(d33)),
+                        "d31_max_abs": None if e_class == "zero" else float(np.max(d31)),
                     }
                 )
     return out
+
+
+def rounded(stats: list[dict]) -> list[dict]:
+    """The statistics as stored: percentages to 0.1, ``D31*`` to 1e-3."""
+    digits = {"d11_median_pct": 1, "d11_max_pct": 1, "d33_max_pct": 1, "d31_max_abs": 3}
+    return [
+        {k: round(v, digits[k]) if k in digits and v is not None else v for k, v in s.items()}
+        for s in stats
+    ]
 
 
 EXCLUDED = [
@@ -214,22 +225,33 @@ def build_record(stats: list[dict], grid) -> dict:
         "gates": GATES,
         "excluded": EXCLUDED,
         "notes": NOTES,
-        "agreement": stats,
+        "agreement": rounded(stats),
     }
 
 
-def gate_errors(stats: list[dict], excluded: set[tuple[str, str]] = frozenset()) -> list[str]:
-    """Gate violations of the gated regimes (``cmul >= 1e-3``)."""
-    errors = []
+def gate_errors(stats: list[dict], rhos=RHOS) -> list[str]:
+    """Gate violations of the unrounded ``stats`` for ``cmul >= 1e-3``, missing groups included."""
+    excluded = {(e["rho"], e["efield"]) for e in EXCLUDED}
+    present = {(s["rho"], s["efield"], s["regime"]) for s in stats if s["points"] > 0}
+    errors = [
+        f"{rho} {e_class} {regime}: no points"
+        for rho in rhos
+        for e_class in ("zero", "finite")
+        for regime in ("collisional", "plateau")
+        if (rho, e_class, regime) not in present
+        and not (e_class == "zero" and rho in NO_ZERO_FIELD)
+    ]
     for s in stats:
         if s["regime"] == "low_nu":
             continue
         where = f"{s['rho']} {s['efield']} {s['regime']}"
-        if (s["rho"], s["efield"]) not in excluded and s["d11_max_pct"] / 100 > GATES["d11_rel"]:
+        # "not <=" also catches nan
+        d11_ok = s["d11_max_pct"] / 100 <= GATES["d11_rel"]
+        if (s["rho"], s["efield"]) not in excluded and not d11_ok:
             errors.append(f"{where}: D11* differs by {s['d11_max_pct']}%")
-        if s["d33_max_pct"] / 100 > GATES["d33_rel"]:
+        if not s["d33_max_pct"] / 100 <= GATES["d33_rel"]:
             errors.append(f"{where}: D33* differs by {s['d33_max_pct']}%")
-        if s["d31_max_abs"] is not None and s["d31_max_abs"] > GATES["d31_abs"]:
+        if s["efield"] == "finite" and not s["d31_max_abs"] <= GATES["d31_abs"]:
             errors.append(f"{where}: D31* differs by {s['d31_max_abs']}")
     return errors
 
@@ -248,7 +270,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dkes-dir", type=Path, default=os.environ.get("NTX_DKES_HYDRA_DIR"))
     parser.add_argument("--boozer", type=Path, default=os.environ.get("NTX_HYDRA_BOOZER"))
-    parser.add_argument("--rho", nargs="*")
+    parser.add_argument("--rho", nargs="+", default=RHOS)
     parser.add_argument("--grid", type=int, nargs=3, default=GRID)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
@@ -262,7 +284,9 @@ def main() -> int:
     if args.out:
         args.out.write_text(text)
     print(text)
-    return 0
+    errors = gate_errors(stats, args.rho)
+    print("\n".join(errors), file=sys.stderr)
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

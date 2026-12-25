@@ -136,12 +136,15 @@ def load_geiger_boozer_surface(
     ``d psi / d r = B0 r`` with ``r = sqrt(2 psi / B0)`` and ``psi = s |flux| / (2 pi)``, so
     ``er_hat = E_r / v`` in V m^-1 per m s^-1 and the coefficients are in the effective radius.
     ``min_bmn`` drops modes with ``|B_mn / B_00|`` below it. Rows with more than six columns, the
-    format without stellarator symmetry, raise ``ValueError``.
+    format without stellarator symmetry, raise ``ValueError``, and so do radii that do not
+    increase, repeated or noninteger ``m n``, and a ``B_00`` that is not positive.
     """
 
     if (rho is None) == (s is None):
         raise ValueError("set exactly one of rho or s")
     s_wish = float(rho) ** 2 if rho is not None else float(s or 0.0)
+    if not np.isfinite(s_wish):
+        raise ValueError("rho or s must be finite")
     resolved = Path(path).expanduser().resolve()
     lines = (
         resolved.read_text(encoding="utf-8", errors="replace")
@@ -178,6 +181,8 @@ def load_geiger_boozer_surface(
         raise ValueError(f"no surface blocks in {resolved}")
     scalars = np.array([[float(t) for t in lines[i + 2].split()[:6]] for i in titles])
     s_all = scalars[:, 0]
+    if not (np.isfinite(scalars[:, :4]).all() and np.all(np.diff(s_all) > 0)):
+        raise ValueError(f"surfaces need finite values and increasing s in {resolved}")
     hi = int(np.clip(np.searchsorted(s_all, s_wish), 1, len(s_all) - 1)) if len(s_all) > 1 else 0
     lo = max(hi - 1, 0)
     weight = (
@@ -195,8 +200,16 @@ def load_geiger_boozer_surface(
         if not rows or any(len(row) != 6 for row in rows):
             raise ValueError(f"expected rows 'm n r z (phib-phi) bmn' in {resolved}")
         table = np.array(rows, dtype=float)[:, [0, 1, 5]]
-        if not np.any((table[:, 0] == 0) & (table[:, 1] == 0)):
+        labels = table[:, :2]
+        if not np.isfinite(table).all() or np.any(labels != np.rint(labels)):
+            raise ValueError(f"harmonics need integer m n and finite bmn in {resolved}")
+        if len(np.unique(labels, axis=0)) != len(labels):
+            raise ValueError(f"repeated (m, n) harmonic in {resolved}")
+        b00 = table[(labels == 0).all(axis=1), 2]
+        if b00.size == 0:
             raise ValueError(f"no (0, 0) harmonic in {resolved}")
+        if b00[0] <= 0:
+            raise ValueError(f"B_00 must be positive in {resolved}")
         return table
 
     blo, bhi = block(lo), block(hi)
