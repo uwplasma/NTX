@@ -257,8 +257,8 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `fbfa17d0642afdb052b8b57bf6b2f88dfd283f70` |
-| Branch | `u52` |
+| Commit | `2edde6b38c323a768a91c90d0520d32c55509a36` |
+| Branch | `regen/finite-beta-sfincs-artifacts` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |
 | NumPy | `2.5.5` |

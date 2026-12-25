@@ -1,7 +1,7 @@
 {
   "git": {
-    "commit": "fbfa17d0642afdb052b8b57bf6b2f88dfd283f70",
-    "branch": "u52"
+    "commit": "2edde6b38c323a768a91c90d0520d32c55509a36",
+    "branch": "regen/finite-beta-sfincs-artifacts"
   },
   "environment": {
     "python": "3.13.16",
