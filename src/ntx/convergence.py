@@ -63,7 +63,7 @@ def _changes(
     """
     # Positions of D11, D31 and D33 in the snapshot tuple. Index 2 is D13,
     # skipped for the reason in the docstring above.
-    indices = np.asarray([0, 1, 3])
+    indices = [0, 1, 3]
     old = np.asarray(previous)[indices]
     new = np.asarray(current)[indices]
     absolute = np.abs(new - old)

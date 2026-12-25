@@ -347,7 +347,7 @@ def test_vmec_helper_error_branches():
         0.25,
         order=2,
     ) == pytest.approx(2.5)
-    with pytest.raises(ValueError, match="smaller than the reduced mode table"):
+    with pytest.raises(ValueError, match="no coefficients for"):
         _select_mode_set(
             np.asarray([0, 1], dtype=np.int32),
             np.asarray([0, 2], dtype=np.int32),
