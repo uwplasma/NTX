@@ -1,5 +1,6 @@
 """Independent residual and derivative gates for prepared solves."""
 
+import jax
 import jax.numpy as jnp
 import pytest
 
@@ -66,3 +67,39 @@ def test_prepared_derivative_audit_rejects_invalid_options(
             MonoenergeticCase(jnp.asarray(1.0e-2), er_hat=1.0e-3),
             **kwargs,
         )
+
+
+def test_low_nu_audit_steps_stay_inside_domain(prepared_system):
+    nu = 1e-7
+    result = audit_prepared_coefficient_derivative(
+        prepared_system, MonoenergeticCase(nu, epsi_hat=0.0), parameter="nu_hat"
+    )
+    step = float(result.finite_difference_step)
+    assert 0 < nu - step < nu < nu + step
+
+
+@pytest.mark.parametrize("step", [1e-7, 2e-7, 1e-30, float("nan"), float("inf")])
+def test_invalid_nu_stencil_is_rejected(prepared_system, step):
+    with pytest.raises(ValueError, match="finite_difference_step"):
+        audit_prepared_coefficient_derivative(
+            prepared_system,
+            MonoenergeticCase(1e-7, epsi_hat=0.0),
+            parameter="nu_hat",
+            finite_difference_step=step,
+        )
+
+
+def test_traced_nu_audit_rejects_crossing_zero(prepared_system):
+    @jax.jit
+    def audit(step):
+        return audit_prepared_coefficient_derivative(
+            prepared_system,
+            MonoenergeticCase(1e-2, epsi_hat=1e-3),
+            parameter="nu_hat",
+            finite_difference_step=step,
+        )
+
+    assert bool(audit(1e-6).valid)
+    invalid = audit(2e-2)
+    assert not bool(invalid.valid)
+    assert 0 < float(invalid.finite_difference_step) < 1e-2

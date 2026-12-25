@@ -108,6 +108,9 @@ def audit_prepared_coefficient_derivative(
     The audit compares direct reverse mode, forward mode, the factor-reusing
     prepared adjoint, and a centered finite difference. It independently
     evaluates the full primal and algebraic-transpose block equations.
+    For nu_hat the default step is relative to the collisionality. Both
+    endpoints must be distinct from the center and strictly positive.
+    An invalid stencil raises eagerly or marks a traced audit invalid.
     """
 
     if coefficient not in COEFFICIENT_NAMES:
@@ -120,7 +123,7 @@ def audit_prepared_coefficient_derivative(
 
     coefficient_index = COEFFICIENT_NAMES.index(coefficient)
     value = _case_parameter_value(prepared, case, parameter)
-    step = _finite_difference_step(value, finite_difference_step)
+    step, stencil_ok = _finite_difference_step(value, finite_difference_step, parameter)
 
     def direct_objective(parameter_value):
         varied = _case_with_parameter(case, parameter, parameter_value)
@@ -156,7 +159,8 @@ def audit_prepared_coefficient_derivative(
         ]
     )
     valid = (
-        jnp.all(jnp.isfinite(values))
+        stencil_ok
+        & jnp.all(jnp.isfinite(values))
         & (primal_residual <= residual_tolerance)
         & (transpose_residual <= residual_tolerance)
         & (adjoint_error <= gradient_tolerance)
@@ -295,20 +299,27 @@ def _case_with_parameter(
     return MonoenergeticCase(case.nu_hat, er_hat=value)
 
 
-def _finite_difference_step(value: Array, requested: float | Array | None) -> Array:
-    """Choose a finite-difference step, defaulting from the value's magnitude.
-
-    A step scaled to the value keeps the difference in the range where
-    truncation and round-off are balanced; a fixed absolute step would be far
-    too large or too small depending on units.
-    """
-    if requested is not None:
-        step = jnp.asarray(requested, dtype=value.dtype)
-        if float(step) <= 0.0:
-            raise ValueError("finite_difference_step must be positive")
-        return step
-    epsilon = jnp.finfo(value.dtype).eps
-    return epsilon ** (1.0 / 3.0) * jnp.maximum(jnp.abs(value), 1.0)
+def _finite_difference_step(
+    value: Array, requested: float | Array | None, parameter: CoefficientParameter
+) -> tuple[Array, Array]:
+    """Use a relative scale for positive collisionality, a unit floor for fields."""
+    scale = jnp.abs(value)
+    if parameter != "nu_hat":
+        scale = jnp.maximum(scale, 1.0)
+    default = jnp.finfo(value.dtype).eps ** (1.0 / 3.0) * scale
+    step = default if requested is None else jnp.asarray(requested, dtype=value.dtype)
+    lo, hi = value - step, value + step
+    ok = jnp.isfinite(lo) & jnp.isfinite(hi) & (lo < value) & (value < hi)
+    if parameter == "nu_hat":
+        ok = ok & (lo > 0)
+    if not isinstance(ok, jax.core.Tracer) and not bool(ok):
+        raise ValueError(
+            "finite_difference_step must be positive with distinct finite endpoints "
+            "and keep nu_hat strictly positive"
+        )
+    # Avoid evaluating an invalid requested offset under JAX transformations.
+    # The replacement step cannot turn an invalid audit into a pass.
+    return jnp.where(ok, step, default), ok
 
 
 def _relative_scalar_error(candidate: Array, reference: Array) -> Array:
