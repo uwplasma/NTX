@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 import ntx._solver as solver
+import ntx._solver_pivoted as pivoted
 from ntx import (
     GridSpec,
     MonoenergeticCase,
@@ -17,8 +18,14 @@ from ntx import (
     prepare_monoenergetic_system,
     solve_monoenergetic,
     solve_monoenergetic_scan,
+    solve_prepared,
 )
-from ntx._solver_pivoted import _compensated_product
+from ntx._solver_pivoted import (
+    _compensated_product,
+    _reduced_residual,
+    _reduced_rms,
+    pivoted_modes,
+)
 from ntx.operators import operator_blocks, source_modes
 from ntx.transport import coefficients_from_modes
 
@@ -82,7 +89,8 @@ def test_every_route_gives_the_value_of_a_plain_solve(route):
     elif route == "vmap":
         values = jax.vmap(_coefficients)(NU)
     elif route == "nested vmap":
-        values = jax.vmap(jax.vmap(_coefficients))(jnp.stack([NU, NU[::-1]]))[0]
+        values, reverse = jax.vmap(jax.vmap(_coefficients))(jnp.stack([NU, NU[::-1]]))
+        np.testing.assert_allclose(reverse, plain[::-1], rtol=1e-6)
     else:
         r = solve_monoenergetic_scan(_surface(), GRID, NU, epsi_hat=jnp.full_like(NU, 1e-4))
         values = np.stack([np.ravel(r[k]) for k in ("D11", "D31", "D13", "D33")], axis=-1)
@@ -106,6 +114,52 @@ def test_the_switch_is_exact(nu, monkeypatch):
     expected, other = (pivoted, truncated) if nu < SWITCH else (truncated, pivoted)
     np.testing.assert_array_equal(shipped, expected)
     assert not np.array_equal(shipped, other)
+
+
+@pytest.mark.parametrize("window", [None, 5])
+def test_a_window_keeps_the_block_elimination(window, monkeypatch):
+    """With a window the switch changes nothing; without one it does."""
+    prepared = prepare_monoenergetic_system(_surface(), GRID)
+    case = MonoenergeticCase(nu_hat=1e-7, epsi_hat=1e-4)
+
+    def d13(switch):
+        monkeypatch.setattr(solver, "PIVOTED_BELOW_NU", switch)
+        jax.clear_caches()
+        return float(solve_prepared(prepared, case, adjoint_window=window).D13)
+
+    assert (d13(SWITCH) == d13(0.0)) == (window is not None)
+
+
+def test_the_residual_shows_a_violated_relation():
+    """Scalar chain ``x0 = 0``, ``x1 = 0``, ``x2 + x3 = 1``, ``x2 + 0.2 x3 = 0``."""
+    one, zero = jnp.ones((1, 1)), jnp.zeros((1, 1))
+    chain = [(zero, one, zero), (zero, one, zero), (zero, one, one), (one, 0.2 * one, zero)]
+    table = [jnp.stack(blocks) for blocks in zip(*chain, strict=True)]
+    rhs = jnp.array([0.0, 0.0, 1.0]).reshape(3, 1, 1)
+    modes, _ = pivoted_modes(lambda k: tuple(block[k] for block in table), rhs, 4)
+    np.testing.assert_allclose(modes.ravel(), [0.0, 0.0, -0.25], atol=1e-15)
+
+    top = (0.2 * one, one)  # 0.2 x3 + x2 = 0, broken by x2 = 0, x3 = 1; rows 0 to 2 hold
+    wrong = jnp.array([0.0, 0.0, 0.0, 1.0]).reshape(4, 1, 1)
+    relation, rows = _reduced_residual(top, chain[:3], rhs, wrong)
+    np.testing.assert_array_equal(rows, 0.0)
+    np.testing.assert_allclose(_reduced_rms(relation, rows), 0.2 / 2, rtol=1e-14)
+
+
+def test_the_returned_residual_covers_the_relation(monkeypatch):
+    """An error put into the relation alone, after the refinement, must reach the result."""
+    residual, calls = pivoted._reduced_residual, []
+
+    def broken(*args):
+        relation, rows = residual(*args)
+        calls.append(args)
+        return relation + (len(calls) == 2), rows
+
+    chain = jnp.eye(1), 4.0 * jnp.eye(1), jnp.eye(1)
+    rhs = jnp.ones((3, 1, 1))
+    assert pivoted_modes(lambda k: chain, rhs, 5)[1] < 1e-15
+    monkeypatch.setattr(pivoted, "_reduced_residual", broken)
+    assert pivoted_modes(lambda k: chain, rhs, 5)[1] > 0.4
 
 
 def test_single_precision_keeps_the_block_elimination(monkeypatch):

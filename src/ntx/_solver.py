@@ -113,9 +113,10 @@ def _solve_modes_with_tail_residual(
 ) -> tuple[Array, Array, Array]:
     """Return retained modes and the residual of the tail-eliminated system.
 
-    The forward solve is the same either way: a full-tail elimination keeping
-    only the three retained modes. What ``adjoint_window`` changes is how a
-    derivative of it is taken.
+    The forward solve eliminates the full tail and keeps only the three retained
+    modes. ``adjoint_window`` changes how a derivative of it is taken. It also keeps
+    the block elimination at every ``nu_hat``, where ``None`` takes the pivoted sweep
+    below :data:`PIVOTED_BELOW_NU`.
 
     ``None`` (the default) differentiates implicitly, see
     :func:`_implicit_modes`: one factorization and one extra solve per
@@ -592,8 +593,10 @@ class TransportResult:
     """Monoenergetic coefficients, retained modes, and solver diagnostics.
 
     ``residual_l2`` is retained for API compatibility. It is the RMS residual
-    of the tail-eliminated Schur system, not the residual of every original
-    Legendre block row. Use ``schur_residual_l2`` for explicit new code and
+    of the tail-eliminated system, not the residual of every original Legendre
+    block row. Below ``nu_hat = 1e-4`` in double precision that system has four
+    equations instead of three, see ``docs/convergence.md``. Use
+    ``schur_residual_l2`` for explicit new code and
     :func:`ntx.audit_prepared_residuals` when a full-system residual is needed.
     """
 
@@ -798,7 +801,9 @@ def solve_prepared(
     """Solve one monoenergetic case using precomputed geometry and derivatives.
 
     ``adjoint_window`` bounds the reverse pass; see
-    :func:`ntx.advise_adjoint_window`. It has no effect on a forward solve.
+    :func:`ntx.advise_adjoint_window`. With a window, the value always comes from
+    the block elimination without row exchanges. In double precision below
+    ``nu_hat = 1e-4`` that is less accurate than ``None``, ``D13`` most of all.
     """
 
     values = _solve_prepared_arrays(prepared, case, adjoint_window=adjoint_window)
@@ -824,6 +829,9 @@ def audit_prepared_residuals(
     case: MonoenergeticCase,
 ) -> ResidualAuditResult:
     """Reconstruct all Legendre modes and independently audit every block row.
+
+    ``full_system_l2`` belongs to a separate solve that stores all block factors. It
+    is not the residual of the modes that :func:`solve_prepared` returns.
 
     This diagnostic stores full block factors and modes. Use it for validation,
     not in memory-constrained production scans.
@@ -1176,8 +1184,9 @@ def solve_monoenergetic(
     retains ``3 + adjoint_window`` rows instead, so the reverse pass stops
     growing with ``grid.n_xi``; :func:`ntx.advise_adjoint_window` estimates a
     starting value. When ``3 + adjoint_window < n_xi + 1``, the reverse derivative
-    omits rows and can be far off. Compare with a larger window. A forward solve is
-    unaffected either way.
+    omits rows and can be far off. Compare with a larger window. The window does not
+    change the value in double precision at ``nu_hat = 1e-4`` and above. Below, a value
+    with a window is less accurate, ``D13`` most of all.
     """
 
     prepared = prepare_monoenergetic_system(

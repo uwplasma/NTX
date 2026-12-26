@@ -17,13 +17,22 @@ includes the high-mode Schur contribution to row 2 without reconstructing
 another mode. `TransportResult.residual_l2` remains as a compatibility alias;
 neither name denotes the full original DKE residual.
 
+Below `nu_hat = 1e-4`, a value in double precision comes from an elimination
+with row exchanges. It leaves four equations: rows 0, 1 and 2, and one relation
+between modes 2 and 3 that stands for the whole tail. `schur_residual_l2` is
+then the root-mean-square residual over these four, for the first source. The
+elimination scales the relation, so don't compare the number with one from above
+`1e-4`.
+
 The test suite also factors and reconstructs every Legendre mode on a small
 system, applies every original block row independently, and requires both
 residuals to reach roundoff. Full-mode reconstruction scales as
 `O(N_xi N_fs^2)` storage, so it is an audit path rather than the default
 production diagnostic.
 
-Run that audit explicitly on a prepared system:
+Run that audit explicitly on a prepared system. Its `full_system_residual_l2`
+belongs to a separate solve that keeps all block factors, not to the modes of
+the production solve. `retained_mode_max_abs_error` compares the two:
 
 ```python
 from ntx import audit_prepared_residuals

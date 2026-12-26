@@ -72,6 +72,25 @@ def eliminate_upper_mode(relation, row):
     return (q, p), reduce, (lu[:n], to_k, to_below)
 
 
+def _reduced_residual(top, rows, rhs_low, x):
+    """What modes 0 to 3 in ``x`` leave in the relation ``top`` and in ``rows`` 0, 1 and 2."""
+    left = []
+    for k, (lower, diagonal, upper) in enumerate(rows):
+        blocks = (diagonal, upper) if k == 0 else (lower, diagonal, upper)
+        p, e = _compensated_product(
+            jnp.concatenate(blocks, 1), jnp.concatenate(list(x[max(k - 1, 0) : k + 2]))
+        )
+        left.append((rhs_low[k] - p) - e)
+    p, e = _compensated_product(jnp.concatenate(top, 1), jnp.concatenate([x[3], x[2]]))
+    return -p - e, jnp.stack(left)
+
+
+def _reduced_rms(relation, rows):
+    """Root mean square over the relation and rows 0 to 2, for the first source."""
+    left = jnp.concatenate([relation[None], rows])[..., 0]
+    return jnp.linalg.norm(left) / jnp.sqrt(left.size)
+
+
 def pivoted_modes(block_fn, rhs_low, n_blocks):
     """Modes 0, 1 and 2 and their residual by elimination with row pivoting, refined once.
 
@@ -85,7 +104,10 @@ def pivoted_modes(block_fn, rhs_low, n_blocks):
     Once the modes above 3 are gone, modes 0 to 3 obey a closed system: the relation
     between modes 3 and 2, and rows 0, 1 and 2. One refinement step with the same
     factors corrects its solution, from a compensated residual. Errors made above
-    mode 3 stay.
+    mode 3 stay. The residual returned is the root mean square of the refined solution
+    over all four equations, for the first source. The relation is scaled by its
+    elimination, so the number is not the one of a Schur system with three modes. With
+    three blocks there is no mode 3, and the relation just says that it is zero.
 
     This is a value-only path. Differentiating it would differentiate the refinement
     step operation by operation, with an ordinary residual for the tangent; the solver
@@ -122,23 +144,10 @@ def pivoted_modes(block_fn, rhs_low, n_blocks):
             x.append(jax.lax.linalg.triangular_solve(factor, value, left_side=True, lower=False))
         return jnp.stack(x[1:])
 
-    def residual(x):
-        """What ``x`` leaves in the relation and in rows 0 to 2."""
-        left = []
-        for k in range(3):
-            lower, diagonal, upper = rows[2 - k]
-            blocks = (diagonal, upper) if k == 0 else (lower, diagonal, upper)
-            p, e = _compensated_product(
-                jnp.concatenate(blocks, 1), jnp.concatenate(list(x[max(k - 1, 0) : k + 2]))
-            )
-            left.append((rhs_low[k] - p) - e)
-        p, e = _compensated_product(jnp.concatenate(top, 1), jnp.concatenate([x[3], x[2]]))
-        return -p - e, jnp.stack(left)
-
+    rows = rows[::-1]
     x = solve(jnp.zeros_like(rhs_low[0]), rhs_low)
-    x = x + solve(*residual(x))
-    _, left = residual(x)
-    return x[:3], jnp.linalg.norm(left[..., 0]) / jnp.sqrt(left[..., 0].size)
+    x = x + solve(*_reduced_residual(top, rows, rhs_low, x))
+    return x[:3], _reduced_rms(*_reduced_residual(top, rows, rhs_low, x))
 
 
 def select_by_batch(is_low, pivoted, truncated, args):
