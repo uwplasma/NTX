@@ -12,8 +12,10 @@ from ntx import (
     load_neopax_reference_scan,
     surface_from_vmex_vmec_wout_file,
     to_neopax_monoenergetic,
+    vmex_vmec,
 )
 from ntx._checkout_paths import find_neopax_root
+from ntx._interp import interp1d
 
 from .fixture_data import SAMPLE_NEOPAX, SAMPLE_WOUT
 
@@ -93,9 +95,18 @@ def test_legacy_external_scan_round_trips_historical_d13_convention():
     assert jnp.allclose(mapped.D11_log, legacy.D11_log)
     assert jnp.allclose(mapped.D13, legacy.D13)
     assert jnp.allclose(mapped.D33, legacy.D33)
+    assert jnp.allclose(mapped.Er_list, legacy.Er_list)
 
 
-def test_generated_w7x_point_maps_into_database_convention():
+def test_generated_w7x_point_maps_into_database_convention(monkeypatch):
+    """Reproduce one stored W7-X point and map it into the database convention.
+
+    A cubic radial rule reproduces the stored number; the file does not record how it was made.
+    On the coarse grid, Akima (NTX's rule) changes D13 by about 0.11% relative to the stored value.
+    With cubic interpolation the raw D13 is -0.007 on 25x25x63 and -0.247 on 41x41x127, so this is
+    no check of its physical value.
+    The test above checks the mapping on the stored table itself, without any radial rule.
+    """
     neopax_root = find_neopax_root()
     if neopax_root is None:
         pytest.skip("requires a local NEOPAX checkout (NEOPAX_ROOT)")
@@ -124,6 +135,9 @@ def test_generated_w7x_point_maps_into_database_convention():
     Es = float(scan.Es[rho_idx, er_idx])
     drds = float(scan.drds[rho_idx])
 
+    monkeypatch.setattr(
+        vmex_vmec, "_interp_profile", lambda x, f, xq: interp1d(xq, x, f, method="cubic")
+    )
     generated = build_ntx_neopax_scan(
         lambda _: surface_from_vmex_vmec_wout_file(wout_path, s=float(rho**2)),
         rho=jnp.asarray([rho]),
