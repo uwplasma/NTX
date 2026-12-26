@@ -450,8 +450,13 @@ python examples/bootstrap_current_reference_audit_w7x.py
 ```
 
 This script rebuilds a reduced W7-X scan at several NTX resolutions, evaluates
-the resulting bootstrap-current profile, and writes a publication-ready
-convergence figure.
+the resulting bootstrap-current profile, and compares it with the profile from
+the stored table. The figure shows agreement with the stored table at the same grid, not convergence.
+On `25x25x63` (highest Legendre degree 63) the current differs from the table's by at
+most `4.1e-4` of the profile's peak. The two finest grids still differ by `0.47` of the
+peak, and at `nu/v = 1e-5` single `D13` values change by a factor of 14 to 43, or change
+sign, on grids up to `41x41x127`. The largest relative error, `0.13`, is at `rho = 0.14`,
+where the table's current is `-0.3 %` of its peak and close to its sign change.
 
 The broader VMEC geometry-family transport stress diagnostic is:
 
@@ -775,8 +780,8 @@ The sharper reading is now:
 
 - the integrated W7-X mismatch was dominated by the `D13` database handoff, not
   by the direct monoenergetic solve
-- the rebuilt W7-X raw branch now reproduces the frozen reference workflow
-  tightly
+- the rebuilt W7-X raw branch reproduces the profile of the stored table on the
+  same grid, to `4.1e-4` of its peak
 - the conductivity-side `D33_spitzer - D33` interpretation remains a useful
   audit clue on the precise-QS fixed-field archive, but it is not the active
   database-normalization path for the integrated workflow

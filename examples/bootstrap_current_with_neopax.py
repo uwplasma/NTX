@@ -223,7 +223,7 @@ def plot_profiles(data: dict[str, np.ndarray | float | bool]) -> None:
             color="#ff7f0e",
             label="NTX+NEOPAX total",
         )
-    axes[1, 1].set_title(r"NEOPAX current proxy $J=\sum_s q_s U_{\parallel,s}$")
+    axes[1, 1].set_title(r"NEOPAX current proxy $J=\Sigma_s\, q_s U_{\parallel,s}$")
     axes[1, 1].axvspan(rho[0], np.min(data["table_rho"]), color="0.9", lw=0, zorder=0)
     axes[1, 1].axvspan(np.max(data["table_rho"]), rho[-1], color="0.9", lw=0, zorder=0)
     axes[1, 1].set_xlabel(r"$\rho$  (grey: outside the scan's radii)")

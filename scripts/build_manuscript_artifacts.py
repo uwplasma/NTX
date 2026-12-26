@@ -2230,8 +2230,8 @@ def build_claims_markdown(payload: dict) -> str:
                 f"`rho = {claims['w7x_fine_grid']['max_relative_error_rho']:.2f}`, where the "
                 "reference is "
                 f"`{abs(claims['w7x_fine_grid']['max_relative_error_reference_over_peak']):.1e}` "
-                "of its peak. The table was computed on the same grid, so this is not a "
-                "statement about physical convergence."
+                "of its peak. This is agreement with the table at the same grid, not "
+                "convergence."
             ),
             (
                 "- The prepared implicit-adjoint derivative path matches direct "

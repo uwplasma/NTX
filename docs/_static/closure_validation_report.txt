@@ -11,7 +11,8 @@
 
 | Metric | Value |
 | --- | ---: |
-| Rebuilt raw-branch max relative error | `1.830e-02` |
+| Rebuilt raw-branch largest error over the peak | `4.086e-04` |
+| Rebuilt raw-branch max relative error, all radii | `1.278e-01` |
 | `Pmax=4` transfer error | `4.942e-01` |
 
 ## Fixed-field closure diagnostics
