@@ -213,7 +213,7 @@ examples.
 33. `bootstrap_current_from_vmec_or_boozmn.{png,pdf}`
    - NTX-only reduced bootstrap-current response profile from VMEC/Boozer input
 34. `bootstrap_current_reference_audit_w7x.{png,pdf}`
-   - W7-X imported-workflow bootstrap-current convergence audit
+   - W7-X imported-workflow bootstrap current against the stored table
 35. `performance_scaling_smoke.{png,pdf,json}`
    - CPU/GPU scaling on the repository smoke grid
 36. `performance_scaling_heavy.{png,pdf,json}`
@@ -285,7 +285,7 @@ Together these figures cover:
 - a low-dimensional multi-parameter version of that optimization
 - a self-consistent transport-relaxation view of the same closure
 - a primitive-profile transport view with positive density and temperature updates
-- a W7-X imported-workflow convergence figure
+- a W7-X imported-workflow figure against the stored table
 - practical performance guidance
 - prepared-geometry and compiled-solver reuse guidance for optimization workloads
 
@@ -304,7 +304,7 @@ docs/_static/manuscript_claims.md
 ```
 
 These artifacts collect the current NTX commit, software environment, the
-validated W7-X convergence numbers, derivative benchmark summaries,
+W7-X differences from the stored table, derivative benchmark summaries,
 production-grid CPU/GPU performance and strong-scaling tables,
 geometry-control derivative stress metrics,
 finite-beta bootstrap-current stress and closure-localization metrics,
