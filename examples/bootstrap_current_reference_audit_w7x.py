@@ -41,7 +41,8 @@ GRID_LEVELS = (
     GridSpec(n_theta=17, n_zeta=25, n_xi=32),
     GridSpec(n_theta=25, n_zeta=25, n_xi=63),
 )
-NU_INDICES = np.array([0, 3, 7, 11], dtype=int)
+NU_INDICES = np.arange(16)
+# The profile has no radial electric field, so only the first column enters the current.
 ER_INDICES = np.array([0, 3, 7, 11], dtype=int)
 
 
@@ -134,7 +135,7 @@ def main() -> None:
     )
 
     neopax_module, transport_grid, transport_field, transport_species = _build_species_and_field()
-    reference_database = to_neopax_monoenergetic(reference_subset, a_b=1.0)
+    reference_database = to_neopax_monoenergetic(reference_subset, field=transport_field)
     reference_current = _bootstrap_current_profile(
         reference_database,
         neopax_module,
@@ -155,7 +156,7 @@ def main() -> None:
             grid=grid,
             source_name="w7x-bootstrap-current-audit",
         )
-        database = to_neopax_monoenergetic(scan, a_b=1.0)
+        database = to_neopax_monoenergetic(scan, field=transport_field)
         current = _bootstrap_current_profile(
             database,
             neopax_module,
@@ -164,6 +165,11 @@ def main() -> None:
             transport_species,
         )
         errors = compare_profiles(current, reference_current, transport_field.rho_grid)
+        inside = (transport_field.rho_grid >= rho.min()) & (transport_field.rho_grid <= rho.max())
+        errors["max_error_over_peak_inside_table"] = float(
+            np.abs(current - reference_current)[np.asarray(inside)].max()
+            / np.abs(reference_current).max()
+        )
         convergence_data.append((grid, current, errors))
 
     figure_scale = np.max(np.abs(reference_current))
@@ -187,7 +193,9 @@ def main() -> None:
             lw=2.0,
             label=label,
         )
-    axes[0].set_xlabel(r"$\rho$")
+    for edge, side in ((float(rho.min()), 0.0), (float(rho.max()), 1.0)):
+        axes[0].axvspan(edge, side, color="0.9", lw=0, zorder=0)
+    axes[0].set_xlabel(r"$\rho$  (grey: outside the table's radii)")
     axes[0].set_ylabel("normalized bootstrap current")
     axes[0].set_title("W7-X bootstrap-current profile")
     axes[0].grid(alpha=0.25)
@@ -223,6 +231,8 @@ def main() -> None:
         "boozmn": BOOZMN_PATH.name,
         "reference_database": REFERENCE_PATH.name,
         "radial_profile_rule": RADIAL_PROFILE_RULE,
+        "minor_radius": float(reference_database.a_b),
+        "table_rho_range": [float(rho.min()), float(rho.max())],
         "nu_indices": NU_INDICES.tolist(),
         "er_indices": ER_INDICES.tolist(),
         "bootstrap_current_reference_scale": float(figure_scale),

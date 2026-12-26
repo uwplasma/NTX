@@ -79,7 +79,10 @@ def test_finest_grid_metric_refuses_unusable_rows(rows):
 def test_stored_audit_used_the_current_radial_rule():
     """A change of the radial rule makes the stored numbers stale."""
     path = ROOT / "docs" / "_static" / "bootstrap_current_reference_audit_w7x.json"
-    assert json.loads(path.read_text())["radial_profile_rule"] == RADIAL_PROFILE_RULE
+    stored = json.loads(path.read_text())
+    assert stored["radial_profile_rule"] == RADIAL_PROFILE_RULE
+    assert stored["nu_indices"] == list(range(16))
+    assert stored["minor_radius"] == pytest.approx(0.512, abs=1.0e-3)
 
 
 @pytest.mark.skipif(find_neopax_root() is None, reason="requires local W7-X reference inputs")
