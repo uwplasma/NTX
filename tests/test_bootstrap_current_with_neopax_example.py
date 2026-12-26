@@ -52,6 +52,7 @@ def test_plot_and_summary_write_artifacts(tmp_path, monkeypatch):
     monkeypatch.setattr(example, "OUTPUT_PREFIX", tmp_path / "bootstrap_current_with_neopax")
     data = {
         "rho": np.linspace(0.1, 0.9, 5),
+        "table_rho": np.asarray([0.2, 0.8]),
         "ne": np.linspace(4.0e20, 1.0e20, 5),
         "te": np.linspace(8.0e3, 1.0e3, 5),
         "b0": np.full(5, 2.5),

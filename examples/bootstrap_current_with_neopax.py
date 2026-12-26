@@ -57,7 +57,7 @@ REFERENCE_PATH = (
     else Path("/missing/Dij_NEOPAX_FULL_S_NEW_W7X.h5")
 )
 GRID = GridSpec(n_theta=17, n_zeta=25, n_xi=32)
-NU_INDICES = np.array([0, 3, 7, 11], dtype=int)
+NU_INDICES = np.arange(16)
 ER_INDICES = np.array([0, 3, 7, 11], dtype=int)
 USE_MOMENTUM_CORRECTION = False
 D33_MODE = os.environ.get("NTX_BOOTSTRAP_EXAMPLE_D33_MODE", "raw")
@@ -159,11 +159,12 @@ def solve_profiles() -> dict[str, np.ndarray | float | bool]:
         source_name="w7x_bootstrap_current_example",
     )
     field, neopax_grid, species, ne, te = _build_species_and_field()
-    database = to_neopax_monoenergetic(scan, a_b=1.0, d33_mode=D33_MODE)
+    database = to_neopax_monoenergetic(scan, field=field, d33_mode=D33_MODE)
     closure = _bootstrap_current_profile(database, neopax_grid, field, species)
 
     return {
         "rho": np.asarray(field.rho_grid, dtype=float),
+        "table_rho": rho,
         "ne": np.asarray(ne, dtype=float),
         "te": np.asarray(te, dtype=float),
         "b0": (
@@ -219,7 +220,9 @@ def plot_profiles(data: dict[str, np.ndarray | float | bool]) -> None:
             label="NTX+NEOPAX total",
         )
     axes[1, 1].set_title("Bootstrap current")
-    axes[1, 1].set_xlabel(r"$\rho$")
+    axes[1, 1].axvspan(rho[0], np.min(data["table_rho"]), color="0.9", lw=0, zorder=0)
+    axes[1, 1].axvspan(np.max(data["table_rho"]), rho[-1], color="0.9", lw=0, zorder=0)
+    axes[1, 1].set_xlabel(r"$\rho$  (grey: outside the scan's radii)")
     axes[1, 1].set_ylabel(r"$j\cdot B$ [$10^6\,\mathrm{A\,m}^{-2}$]")
     axes[1, 1].legend(frameon=False, loc="best")
 
@@ -249,6 +252,7 @@ def write_summary(data: dict[str, np.ndarray | float | bool]) -> None:
             "n_zeta": int(data["grid"][1]),
             "n_xi": int(data["grid"][2]),
         },
+        "table_rho_range": [float(np.min(data["table_rho"])), float(np.max(data["table_rho"]))],
         "rho": np.asarray(data["rho"], dtype=float).tolist(),
         "current_nomom_am2": np.asarray(data["current_nomom"], dtype=float).tolist(),
         "current_total_am2": np.asarray(data["current_total"], dtype=float).tolist(),
