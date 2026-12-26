@@ -34,6 +34,7 @@ def solve_monoenergetic_multiprocess_scan(
     import jax.numpy as jnp
     from solvax import map_independent
 
+    from ._solver import _warn_if_inaccurate
     from .solver import _resolved_scan_inputs, prepare_monoenergetic_system
 
     prepared = prepare_monoenergetic_system(surface, grid)
@@ -83,9 +84,13 @@ def solve_monoenergetic_multiprocess_scan(
         }
         for index in range(shard_count)
     ]
-    shard_results = map_independent(
-        _solve_scan_worker, tasks, workers=shard_count, executor="process"
-    )
+    shards = map_independent(_solve_scan_worker, tasks, workers=shard_count, executor="process")
+    shard_results = [values for values, _ in shards]
+    joined_errors = [error for _, errors in shards for error in errors]
+    if joined_errors:
+        _warn_if_inaccurate(
+            np.asarray(nu_values).ravel(), np.concatenate(joined_errors)[: nu_values.size]
+        )
 
     output: dict[str, Any] = {}
     for key in ("D11", "D31", "D13", "D33", "D33_spitzer"):
@@ -243,8 +248,10 @@ def _surface_from_payload(payload: dict[str, Any]):
     )
 
 
-def _solve_scan_worker(task: dict[str, Any]) -> dict[str, np.ndarray]:
-    """Run one worker's share of a scan in its own process.
+def _solve_scan_worker(
+    task: dict[str, Any],
+) -> tuple[dict[str, np.ndarray], list[np.ndarray]]:
+    """Run one worker's share of a scan in its own process; return it with its estimated errors.
 
     Sets CUDA_VISIBLE_DEVICES before importing JAX, which is the only point at
     which the device assignment can still take effect.
@@ -260,6 +267,7 @@ def _solve_scan_worker(task: dict[str, Any]) -> dict[str, np.ndarray]:
 
     import jax.numpy as jnp
 
+    from ._solver import _hold_errors
     from .config import enable_x64
     from .grids import GridSpec
     from .solver import solve_monoenergetic_scan
@@ -267,10 +275,12 @@ def _solve_scan_worker(task: dict[str, Any]) -> dict[str, np.ndarray]:
     enable_x64(bool(task["grid"]["x64"]))
     grid = GridSpec(**task["grid"])
     surface = _surface_from_payload(task["surface"])
-    coeffs = solve_monoenergetic_scan(
-        surface,
-        grid,
-        jnp.asarray(task["nu"], dtype=grid.jax_dtype),
-        epsi_hat=jnp.asarray(task["epsi"], dtype=grid.jax_dtype),
-    )
-    return {key: np.asarray(value) for key, value in coeffs.items()}
+    with _hold_errors() as held:
+        coeffs = solve_monoenergetic_scan(
+            surface,
+            grid,
+            jnp.asarray(task["nu"], dtype=grid.jax_dtype),
+            epsi_hat=jnp.asarray(task["epsi"], dtype=grid.jax_dtype),
+        )
+    errors = [np.asarray(error) for _, error in held]
+    return {key: np.asarray(value) for key, value in coeffs.items()}, errors

@@ -24,7 +24,9 @@ from ._solver import (
     MonoenergeticCase,
     PreparedMonoenergeticSystem,
     TransportResult,
+    _hold_errors,
     _solve_prepared_coefficient_vector_raw,
+    _warn_if_inaccurate,
     prepare_monoenergetic_system,
     solve_prepared,
 )
@@ -157,7 +159,7 @@ class CompiledPreparedScanSolver:
                 "such as 1 or 8"
             )
             raise RuntimeError(msg) from error
-        return _coefficients_dict(coeffs.reshape((*output_shape, 5)))
+        return _finish_scan(nu_values, coeffs)
 
     def warmup(self) -> PreparedScanCompilationReport:
         """Lower, compile, and execute the fixed-shape scan once explicitly."""
@@ -301,7 +303,7 @@ def _scan_coefficients_batched(
         raise ValueError(msg)
     case_count = int(nu_values.size)
     if case_count == 0:
-        return jnp.zeros((0, 5), dtype=prepared.grid.jax_dtype)
+        return jnp.zeros((0, 6), dtype=prepared.grid.jax_dtype)
 
     mode = _resolve_scan_execution_mode("auto")
     kernel = (
@@ -331,7 +333,7 @@ def _run_fixed_batch_scan(
         raise ValueError(msg)
     case_count = int(nu_values.size)
     if case_count == 0:
-        return jnp.zeros((0, 5), dtype=prepared.grid.jax_dtype)
+        return jnp.zeros((0, 6), dtype=prepared.grid.jax_dtype)
     chunks = []
     for start in range(0, case_count, batch_size):
         stop = min(start + batch_size, case_count)
@@ -351,7 +353,7 @@ def _solve_scan_point(
     nu_value: Array,
     epsi_value: Array,
 ) -> Array:
-    """Solve one (nu, epsi) point of a scan."""
+    """Solve one (nu, epsi) point of a scan: five coefficients and their estimated error."""
     return _solve_prepared_coefficient_vector_raw(prepared, nu_value, epsi_value)
 
 
@@ -440,6 +442,15 @@ def _is_out_of_memory_error(error: RuntimeError) -> bool:
     )
 
 
+def _finish_scan(nu_values: Array, coeffs: Array) -> dict[str, Array]:
+    """Name the coefficients of all points, padding already cut off, and check their accuracy.
+
+    ``coeffs`` holds the five coefficients and then the estimated error of each point.
+    """
+    _warn_if_inaccurate(nu_values.ravel(), coeffs[:, 5])
+    return _coefficients_dict(coeffs.reshape((*nu_values.shape, 6)))
+
+
 def _coefficients_dict(coeffs: Array) -> dict[str, Array]:
     """Name the trailing axis of a stacked coefficient array."""
     return {
@@ -462,7 +473,12 @@ def solve_scan(
     """Solve a Python-level scan of monoenergetic cases."""
 
     prepared = prepare_monoenergetic_system(surface, grid)
-    return [solve_prepared(prepared, case) for case in cases]
+    with _hold_errors() as held:
+        results = [solve_prepared(prepared, case) for case in cases]
+    if held:
+        nu_values = jnp.stack([jnp.asarray(nu) for nu, _ in held])
+        _warn_if_inaccurate(nu_values, jnp.stack([error for _, error in held]))
+    return results
 
 
 def solve_monoenergetic_scan(
@@ -507,7 +523,7 @@ def solve_monoenergetic_scan(
             flat_epsi,
             batch_size=scan_batch_size,
         )
-    return _coefficients_dict(coeffs.reshape((*output_shape, 5)))
+    return _finish_scan(nu_values, coeffs)
 
 
 # --- _solver_scan_parallel: Device health checks and local-device scan sharding. ---
@@ -565,7 +581,7 @@ def solve_monoenergetic_parallel_scan(
                 flat_epsi,
                 batch_size=scan_batch_size,
             )
-        return _coefficients_dict(coeffs.reshape((*output_shape, 5)))
+        return _finish_scan(nu_values, coeffs)
 
     shard_count = min(device_count, flat_nu.size)
     shard_size = math.ceil(flat_nu.size / shard_count)
@@ -579,7 +595,7 @@ def solve_monoenergetic_parallel_scan(
 
     def worker(args):
         device, nu_shard, epsi_shard = args
-        with jax.default_device(device):
+        with jax.default_device(device), _hold_errors() as held:
             values = solve_monoenergetic_scan(
                 surface,
                 grid,
@@ -587,12 +603,18 @@ def solve_monoenergetic_parallel_scan(
                 epsi_hat=jnp.asarray(epsi_shard, dtype=grid.jax_dtype),
                 scan_batch_size=scan_batch_size,
             )
-        return {key: np.asarray(jax.device_get(value)) for key, value in values.items()}
+        errors = [np.asarray(error) for _, error in held]
+        return {key: np.asarray(jax.device_get(value)) for key, value in values.items()}, errors
 
     with ThreadPoolExecutor(max_workers=shard_count) as pool:
-        shard_results = list(
+        shards = list(
             pool.map(worker, zip(devices[:shard_count], nu_shards, epsi_shards, strict=True))
         )
+
+    shard_results = [values for values, _ in shards]
+    joined_errors = [error for _, errors in shards for error in errors]
+    if joined_errors:
+        _warn_if_inaccurate(nu_values.ravel(), np.concatenate(joined_errors)[: nu_values.size])
 
     output = {}
     for key in ("D11", "D31", "D13", "D33", "D33_spitzer"):

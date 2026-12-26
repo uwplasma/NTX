@@ -266,6 +266,14 @@ collisionality. NTX therefore follows the same practical logic:
 2. then increase `N_theta` and `N_zeta` until `D31` is stable
 3. check `|D13 + D31|` as an Onsager sanity test
 
+Rounding errors of the solve grow as `nu_hat` falls. Every solve and scan
+estimates them from its own residual and warns, once per call, when the estimated
+relative error of a coefficient is above `1e-3` or not finite. The error of `D31`
+and `D13` is measured against at least `1e-4 sqrt(D11 D33)`, so the
+warning says nothing about the relative error of a coefficient close to its zero.
+The estimate covers rounding errors only. It does not see an angular or Legendre
+grid that is too coarse.
+
 The W7-X and CIEMAT-QI studies in the thesis suggest that low-collisionality
 production runs can require `N_xi` in the `140-180` range and significantly
 larger angular grids than the bundled examples.

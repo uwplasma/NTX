@@ -100,7 +100,8 @@ def test_grid_payload_roundtrip_and_worker_cpu_path():
         "nu": np.asarray([1e-3, 2e-3]),
         "epsi": np.asarray([0.0, 1e-4]),
     }
-    result = _solve_scan_worker(task)
+    result, errors = _solve_scan_worker(task)
+    assert [error.shape for error in errors] == [(2,)]
     assert set(result) == {"D11", "D31", "D13", "D33", "D33_spitzer"}
     assert result["D11"].shape == (2,)
 
@@ -131,7 +132,7 @@ def test_multiprocess_scan_nonempty_branch_uses_executor(monkeypatch):
 
     def fake_map(func, tasks, *, workers, executor):
         assert (func, len(tasks), workers, executor) == (_solve_scan_worker, 2, 2, "process")
-        return [
+        shards = [
             {
                 "D11": np.asarray([1.0, 2.0]),
                 "D31": np.asarray([3.0, 4.0]),
@@ -147,6 +148,7 @@ def test_multiprocess_scan_nonempty_branch_uses_executor(monkeypatch):
                 "D33_spitzer": np.asarray([19.0, 20.0]),
             },
         ]
+        return [(values, []) for values in shards]
 
     solver_stub = SimpleNamespace(
         _resolved_scan_inputs=fake_resolved,
@@ -232,8 +234,8 @@ def test_parallel_scan_handles_zero_devices_empty_inputs_and_single_device(monke
         "_scan_coefficients_serial",
         lambda prepared, nu_values, epsi_values: jnp.asarray(
             [
-                [1.0, 2.0, 3.0, 4.0, 5.0],
-                [6.0, 7.0, 8.0, 9.0, 10.0],
+                [1.0, 2.0, 3.0, 4.0, 5.0, 0.0],
+                [6.0, 7.0, 8.0, 9.0, 10.0, 0.0],
             ]
         ),
     )
@@ -253,8 +255,8 @@ def test_parallel_scan_handles_zero_devices_empty_inputs_and_single_device(monke
             batched_calls.append(batch_size)
             or jnp.asarray(
                 [
-                    [11.0, 12.0, 13.0, 14.0, 15.0],
-                    [16.0, 17.0, 18.0, 19.0, 20.0],
+                    [11.0, 12.0, 13.0, 14.0, 15.0, 0.0],
+                    [16.0, 17.0, 18.0, 19.0, 20.0, 0.0],
                 ]
             )
         ),
@@ -386,7 +388,8 @@ def test_solve_scan_worker_sets_gpu_environment(monkeypatch):
         "nu": np.asarray([1e-3, 2e-3]),
         "epsi": np.asarray([0.0, 1e-4]),
     }
-    result = _solve_scan_worker(task)
+    result, errors = _solve_scan_worker(task)
+    assert errors == []
     assert set(result) == {"D11", "D31", "D13", "D33", "D33_spitzer"}
     assert os.environ["CUDA_VISIBLE_DEVICES"] == "7"
     assert os.environ["JAX_PLATFORM_NAME"] == "gpu"
