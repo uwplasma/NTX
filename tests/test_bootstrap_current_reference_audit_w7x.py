@@ -82,6 +82,7 @@ def test_stored_audit_used_the_current_radial_rule():
     stored = json.loads(path.read_text())
     assert stored["radial_profile_rule"] == RADIAL_PROFILE_RULE
     assert stored["nu_indices"] == list(range(16))
+    assert stored["er_indices"] == [0, 3]
     assert stored["minor_radius"] == pytest.approx(0.512, abs=1.0e-3)
 
 
