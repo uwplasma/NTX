@@ -58,7 +58,8 @@ REFERENCE_PATH = (
 )
 GRID = GridSpec(n_theta=17, n_zeta=25, n_xi=32)
 NU_INDICES = np.arange(16)
-ER_INDICES = np.array([0, 3, 7, 11], dtype=int)
+# The profile has no radial electric field, so only the first column enters the current.
+ER_INDICES = np.array([0, 3])
 USE_MOMENTUM_CORRECTION = False
 D33_MODE = os.environ.get("NTX_BOOTSTRAP_EXAMPLE_D33_MODE", "raw")
 OUTPUT_PREFIX = ROOT / "docs" / "_static" / "bootstrap_current_with_neopax"

@@ -43,7 +43,7 @@ GRID_LEVELS = (
 )
 NU_INDICES = np.arange(16)
 # The profile has no radial electric field, so only the first column enters the current.
-ER_INDICES = np.array([0, 3, 7, 11], dtype=int)
+ER_INDICES = np.array([0, 3])
 
 
 def _surface_loader(rho_value: float):
