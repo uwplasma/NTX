@@ -204,9 +204,12 @@ def plot_profiles(data: dict[str, np.ndarray | float | bool]) -> None:
     axes[1, 0].set_xlabel(r"$\rho$")
     axes[1, 0].set_ylabel("SI normalization")
 
+    scale = np.max(np.abs(data["current_nomom"]))
+    if not (np.isfinite(scale) and scale > 0.0):
+        raise ValueError("the current profile must be finite and not zero everywhere")
     axes[1, 1].plot(
         rho,
-        np.asarray(data["current_nomom"], dtype=float) / 1.0e6,
+        np.asarray(data["current_nomom"], dtype=float) / scale,
         lw=2.3,
         color="#111111",
         label="NTX+NEOPAX no-momentum",
@@ -214,16 +217,16 @@ def plot_profiles(data: dict[str, np.ndarray | float | bool]) -> None:
     if bool(data["use_momentum_correction"]):
         axes[1, 1].plot(
             rho,
-            np.asarray(data["current_total"], dtype=float) / 1.0e6,
+            np.asarray(data["current_total"], dtype=float) / scale,
             lw=2.0,
             color="#ff7f0e",
             label="NTX+NEOPAX total",
         )
-    axes[1, 1].set_title("NEOPAX current proxy")
+    axes[1, 1].set_title(r"NEOPAX current proxy $J=\sum_s q_s U_{\parallel,s}$")
     axes[1, 1].axvspan(rho[0], np.min(data["table_rho"]), color="0.9", lw=0, zorder=0)
     axes[1, 1].axvspan(np.max(data["table_rho"]), rho[-1], color="0.9", lw=0, zorder=0)
     axes[1, 1].set_xlabel(r"$\rho$  (grey: outside the scan's radii)")
-    axes[1, 1].set_ylabel(r"$10^{-6}\,\sum_s q_s U_{\parallel,s}$ (NEOPAX code units)")
+    axes[1, 1].set_ylabel(r"$J/\max|J|$ of the no-momentum curve")
     axes[1, 1].legend(frameon=False, loc="best")
 
     for ax in axes.flat:
