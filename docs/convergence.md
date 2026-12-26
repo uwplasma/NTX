@@ -17,12 +17,21 @@ includes the high-mode Schur contribution to row 2 without reconstructing
 another mode. `TransportResult.residual_l2` remains as a compatibility alias;
 neither name denotes the full original DKE residual.
 
-Below `nu_hat = 1e-4`, a value in double precision comes from an elimination
-with row exchanges. It leaves four equations: rows 0, 1 and 2, and one relation
-between modes 2 and 3 that stands for the whole tail. `schur_residual_l2` is
-then the root-mean-square residual over these four, for the first source. The
-elimination scales the relation, so don't compare the number with one from above
-`1e-4`.
+Below `nu_hat = 1e-4`, with the default `adjoint_window=None`, a value in double
+precision comes from an elimination with row exchanges. It leaves four
+equations: rows 0, 1 and 2, and one relation between modes 2 and 3 that stands
+for the whole tail. `schur_residual_l2` is then the root-mean-square residual
+over these four, for the first source. The elimination scales the relation, so
+don't compare the number with one from above `1e-4`.
+
+A gradient below `1e-4` runs that elimination twice and takes several times as
+long as one above. A `vmap` over points on both sides runs both rules for every
+point: eight points on a 9x11x24 grid took about five times as long as eight
+above the limit. Split such a batch at `1e-4`.
+
+A compiled gradient holds both rules, so it needs more memory than one rule
+alone, also when every `nu_hat` is above `1e-4`. On a 25x41x100 grid the peak of
+the whole process was 1.2 to 1.5 times that of the block elimination alone.
 
 The test suite also factors and reconstructs every Legendre mode on a small
 system, applies every original block row independently, and requires both

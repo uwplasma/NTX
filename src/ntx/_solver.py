@@ -27,7 +27,7 @@ from solvax import (
     block_thomas_truncated_fn_with_residual,
 )
 
-from ._solver_pivoted import pivoted_modes, select_by_batch
+from ._solver_pivoted import any_point, chain_solver, pivoted_modes, select_by_batch
 from .config import enable_x64, geometry_precision_matches
 from .geometry import BoozerSurface, GeometryOnGrid, VmecSurface, geometry_on_grid
 from .grids import GridSpec, flatten_fs
@@ -246,9 +246,12 @@ def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
     factor the chain once, solve ``A x = b``, then ``dx = A^-1 (db - dA x)``
     with ``dA x`` the JVP of the matrix-free :func:`_chain_apply`. Reverse mode
     transposes that linear map, so a gradient costs about one factorization.
-    The rule factors without row exchanges and does not refine, so below
-    :data:`PIVOTED_BELOW_NU` its value and derivative lose digits that a value-only
-    call keeps. The residual is a diagnostic and carries a zero derivative. ``lifted`` and
+    Below :data:`PIVOTED_BELOW_NU` the factors are those of the pivoted sweep, which runs
+    once for ``x`` and once for ``dx``; both are refined once and the value is that of a
+    value-only call, see :func:`_pivoted_derivative`. From there on, and always in single
+    precision, value and derivative come from one block elimination, and the value differs
+    from that of a value-only call by rounding.
+    The residual is a diagnostic and carries a zero derivative. ``lifted`` and
     ``mats`` hold the same derivative matrices, lifted and one-dimensional; the
     rule differentiates ``mats`` only. They are arguments rather than closures
     because a closed-over tracer cannot cross a ``lax.map`` under ``jax.grad``.
@@ -260,24 +263,120 @@ def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
 def _implicit_modes_jvp(n_blocks, primals, tangents):
     """Implicit derivative of :func:`_implicit_modes` in ``params``, ``rhs_low`` and ``mats``."""
     params, lifted, rhs_low, mats = primals
+    if rhs_low.dtype != jnp.float64:
+        return _eliminated_derivative(n_blocks, primals, tangents)
+    low = params["nu_hat"] < PIVOTED_BELOW_NU
+    # Each branch is taken for a whole batch, so points that are all at or above the limit
+    # never run the sweep. In a mixed batch both run and every point keeps its own. The
+    # elimination then sees the limit in place of a low nu_hat, so that a number it can't
+    # represent there doesn't reach the gradient as 0 * nan.
+    limited = {**params, "nu_hat": jnp.where(low, PIVOTED_BELOW_NU, params["nu_hat"])}
+
+    def eliminated():
+        return _eliminated_derivative(n_blocks, (limited, lifted, rhs_low, mats), tangents)
+
+    def pivoted():
+        return _pivoted_derivative(n_blocks, primals, tangents)
+
+    shapes = jax.eval_shape(eliminated)
+
+    def absent():
+        return jax.tree_util.tree_map(lambda v: jnp.zeros(v.shape, v.dtype), shapes)
+
+    above = jax.lax.cond(any_point(~low), eliminated, absent)
+    below = jax.lax.cond(any_point(low), pivoted, absent)
+    return jax.tree_util.tree_map(lambda a, b: jnp.where(low, b, a), above, below)
+
+
+def _pad_modes(low, n_blocks):
+    """``low`` with zeros in the modes above."""
+    tail = jnp.zeros((n_blocks - low.shape[0], *low.shape[1:]), low.dtype)
+    return jnp.concatenate([low, tail])
+
+
+def _source_of_derivative(n_blocks, primals, tangents, x):
+    """``db - dA x``."""
+    params, _, _, mats = primals
     d_params, _, d_rhs_low, d_mats = tangents  # d_mats carries what the lifted matrices would
+    _, d_ax = jax.jvp(lambda q, m: _chain_apply(q, m, x), (params, mats), (d_params, d_mats))
+    return _pad_modes(d_rhs_low, n_blocks) - d_ax
+
+
+def _coupled_points(n_theta, n_zeta):
+    """For every point the points on its two grid lines, itself once.
+
+    The shape is ``(n_fs, n_theta + n_zeta - 1)``. Every block of rows 1 and up is zero
+    outside them.
+    """
+    zeta, theta = np.divmod(np.arange(n_theta * n_zeta), n_theta)
+    along_theta = zeta[:, None] * n_theta + np.arange(n_theta)
+    others = (zeta[:, None] + np.arange(1, n_zeta)) % n_zeta
+    return np.concatenate([along_theta, others * n_theta + theta[:, None]], axis=1)
+
+
+def _with_value(value, x):
+    """``value`` with the derivative of ``x``, for derivatives of the rule itself."""
+    return jax.lax.stop_gradient(value) + (x - jax.lax.stop_gradient(x))
+
+
+def _pivoted_derivative(n_blocks, primals, tangents):
+    """The rule below :data:`PIVOTED_BELOW_NU`, with the pivoted sweep.
+
+    The value is that of :func:`pivoted_modes`. ``dA x`` needs all modes, so ``x`` is solved
+    again for the whole chain and refined once there; the returned value stays the first one.
+    ``dx`` is refined once too, forward and transposed. Its solve runs the sweep again, so
+    that a gradient doesn't store the factors of all modes for its backward pass.
+    """
+    params, lifted, rhs_low, mats = primals
+    # derivatives of the rule go through the matrix of the linear solve, not through the factors
+    fixed_params, fixed_lifted, fixed_rhs = jax.lax.stop_gradient((params, lifted, rhs_low))
+    row = _parameterized_block_fn(*fixed_lifted)
+
+    def block_fn(k):
+        return row(fixed_params, k)
+
+    columns = _coupled_points(mats[0].shape[0], mats[1].shape[0])
+    modes, residual, factors = pivoted_modes(block_fn, fixed_rhs, n_blocks, keep_factors=True)
+
+    def solve_chain(b, solvers):
+        return jax.lax.custom_linear_solve(
+            lambda y: _chain_apply(params, mats, y),
+            b,
+            lambda _, b: solvers()[0](b),
+            lambda _, c: solvers()[1](c),
+        )
+
+    def with_kept_factors():
+        return chain_solver(block_fn, n_blocks, factors, columns)
+
+    def with_new_factors():
+        again = pivoted_modes(block_fn, fixed_rhs, n_blocks, keep_factors=True)[2]
+        return chain_solver(block_fn, n_blocks, again, columns)
+
+    x = solve_chain(_pad_modes(rhs_low, n_blocks), with_kept_factors)
+    source = _source_of_derivative(n_blocks, primals, tangents, x)
+    dx = solve_chain(source, with_new_factors)
+    keep = rhs_low.shape[0]
+    return (_with_value(modes, x[:keep]), residual), (dx[:keep], jnp.zeros_like(residual))
+
+
+def _eliminated_derivative(n_blocks, primals, tangents):
+    """The rule with the block elimination, factored once; its value is that of this solve."""
+    params, lifted, rhs_low, mats = primals
     block_fn = _parameterized_block_fn(*lifted)
 
     def couple(params, k, z, *, which, transpose):
         assert not transpose  # only the primal solve is used; JAX transposes it
         return _stencil_row(params, mats, k, z, 0 if which == "lower" else 2)
 
-    def pad(rhs):
-        tail = jnp.zeros((n_blocks - rhs.shape[0], *rhs.shape[1:]), rhs.dtype)
-        return jnp.concatenate([rhs, tail])
-
     factors = solvax.block_thomas_factor_ops(
         lambda k: block_fn(params, k)[1], couple, params, n_blocks=n_blocks
     )
-    rhs = pad(rhs_low)
+    rhs = _pad_modes(rhs_low, n_blocks)
     x = solvax.block_thomas_solve_ops(factors, rhs)
-    _, d_ax = jax.jvp(lambda q, m: _chain_apply(q, m, x), (params, mats), (d_params, d_mats))
-    dx = solvax.block_thomas_solve_ops(factors, pad(d_rhs_low) - d_ax)
+    dx = solvax.block_thomas_solve_ops(
+        factors, _source_of_derivative(n_blocks, primals, tangents, x)
+    )
     residual = jnp.linalg.norm(_chain_apply(params, mats, x)[..., 0] - rhs[..., 0]) / jnp.sqrt(
         rhs[..., 0].size
     )
@@ -594,9 +693,9 @@ class TransportResult:
 
     ``residual_l2`` is retained for API compatibility. It is the RMS residual
     of the tail-eliminated system, not the residual of every original Legendre
-    block row. Below ``nu_hat = 1e-4`` in double precision that system has four
-    equations instead of three, see ``docs/convergence.md``. Use
-    ``schur_residual_l2`` for explicit new code and
+    block row. Below ``nu_hat = 1e-4`` in double precision, with the default
+    ``adjoint_window=None``, that system has four equations instead of three, see
+    ``docs/convergence.md``. Use ``schur_residual_l2`` for explicit new code and
     :func:`ntx.audit_prepared_residuals` when a full-system residual is needed.
     """
 
@@ -803,7 +902,7 @@ def solve_prepared(
     ``adjoint_window`` bounds the reverse pass; see
     :func:`ntx.advise_adjoint_window`. With a window, the value always comes from
     the block elimination without row exchanges. In double precision below
-    ``nu_hat = 1e-4`` that is less accurate than ``None``, ``D13`` most of all.
+    ``nu_hat = 1e-4`` that can be less accurate than ``None``, ``D13`` most of all.
     """
 
     values = _solve_prepared_arrays(prepared, case, adjoint_window=adjoint_window)
@@ -1186,7 +1285,7 @@ def solve_monoenergetic(
     starting value. When ``3 + adjoint_window < n_xi + 1``, the reverse derivative
     omits rows and can be far off. Compare with a larger window. The window does not
     change the value in double precision at ``nu_hat = 1e-4`` and above. Below, a value
-    with a window is less accurate, ``D13`` most of all.
+    with a window can be less accurate, ``D13`` most of all.
     """
 
     prepared = prepare_monoenergetic_system(

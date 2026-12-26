@@ -7,6 +7,8 @@ physics: :mod:`ntx._solver` passes both in and holds the limit between the two.
 
 from __future__ import annotations
 
+import functools
+
 import jax
 import jax.numpy as jnp
 
@@ -23,10 +25,11 @@ def _compensated_product(a, x):
 
     ``p`` holds the rounded products, added pairwise. ``e`` holds the rounding error of
     each product and of each addition; ``e`` itself is summed with ordinary rounding.
-    Double precision only. The barrier keeps the compiler from merging a product into the
+    Double precision only. ``x`` may also hold a separate ``(m, r)`` block for every row of
+    ``a``. The barrier keeps the compiler from merging a product into the
     next addition, which would round ``p`` differently from what ``e`` corrects.
     """
-    a, x = a[:, :, None], x[None]
+    a, x = a[:, :, None], x if x.ndim == 3 else x[None]
     p = jax.lax.optimization_barrier(a * x)
     a_high, a_low = _split(a)
     x_high, x_low = _split(x)
@@ -46,30 +49,39 @@ def _compensated_product(a, x):
     return p[:, 0], e
 
 
+def _reduce(lu, order, block):
+    """Apply the elimination of one mode to a stacked block column or right-hand side."""
+    n = lu.shape[1]
+    block = block[order]
+    top = jax.lax.linalg.triangular_solve(
+        lu[:n], block[:n], left_side=True, lower=True, unit_diagonal=True
+    )
+    return top, block[n:] - lu[n:] @ top
+
+
+def _back_substitute(factors, source, x_k, x_below):
+    """``x_{k+1}`` from its reduced source and the two modes below it."""
+    lu, _, to_k, to_below = factors
+    value = source - to_k @ x_k - to_below @ x_below
+    return jax.lax.linalg.triangular_solve(lu[: lu.shape[1]], value, left_side=True, lower=False)
+
+
 def eliminate_upper_mode(relation, row):
     """Remove ``x_{k+1}`` from ``Q x_{k+1} + P x_k = r`` and row ``k`` of the chain.
 
     Rows are exchanged across the two block rows, so no Schur complement is
-    formed. Returns the same relation one mode lower, ``reduce_source``, which
-    applies the elimination to the stacked right-hand sides, and what the back
-    substitution needs: the triangular factor of ``x_{k+1}`` and its couplings to
-    ``x_k`` and ``x_{k-1}``.
+    formed. Returns the same relation one mode lower and the factors: the pivoted LU
+    of ``x_{k+1}``, its row order and the couplings of ``x_{k+1}`` to ``x_k`` and
+    ``x_{k-1}``. :func:`_reduce` applies them to a right-hand side and
+    :func:`_back_substitute` recovers ``x_{k+1}``.
     """
     q, p = relation
     lower, diagonal, upper = row
-    n = q.shape[0]
     lu, _, order = jax.lax.linalg.lu(jnp.concatenate([q, upper]))
-
-    def reduce(block):  # one block column at a time keeps the workspace small
-        block = block[order]
-        top = jax.lax.linalg.triangular_solve(
-            lu[:n], block[:n], left_side=True, lower=True, unit_diagonal=True
-        )
-        return top, block[n:] - lu[n:] @ top
-
-    to_k, q = reduce(jnp.concatenate([p, diagonal]))
-    to_below, p = reduce(jnp.concatenate([jnp.zeros_like(lower), lower]))
-    return (q, p), reduce, (lu[:n], to_k, to_below)
+    # one block column at a time keeps the workspace small
+    to_k, q = _reduce(lu, order, jnp.concatenate([p, diagonal]))
+    to_below, p = _reduce(lu, order, jnp.concatenate([jnp.zeros_like(lower), lower]))
+    return (q, p), (lu, order, to_k, to_below)
 
 
 def _reduced_residual(top, rows, rhs_low, x):
@@ -91,7 +103,7 @@ def _reduced_rms(relation, rows):
     return jnp.linalg.norm(left) / jnp.sqrt(left.size)
 
 
-def pivoted_modes(block_fn, rhs_low, n_blocks):
+def pivoted_modes(block_fn, rhs_low, n_blocks, keep_factors=False):
     """Modes 0, 1 and 2 and their residual by elimination with row pivoting, refined once.
 
     At low collisionality the Schur complements of the block elimination have
@@ -111,43 +123,152 @@ def pivoted_modes(block_fn, rhs_low, n_blocks):
 
     This is a value-only path. Differentiating it would differentiate the refinement
     step operation by operation, with an ordinary residual for the tangent; the solver
-    has its own derivative rule instead.
+    has its own derivative rule instead. For that rule ``keep_factors`` also returns the
+    factors of all modes, as :func:`chain_solver` takes them; memory then grows with
+    ``n_blocks``.
     """
     n = rhs_low.shape[1]
     eye = jnp.eye(n, dtype=rhs_low.dtype)
 
     def tail(relation, k):
-        return eliminate_upper_mode(relation, block_fn(k))[0], None
+        relation, factors = eliminate_upper_mode(relation, block_fn(k))
+        return relation, factors if keep_factors else None
 
     # the mode above the last one is zero
     tail_rows = jnp.arange(n_blocks - 1, 2, -1, dtype=jnp.int32)
-    top, _ = jax.lax.scan(tail, (eye, jnp.zeros_like(eye)), tail_rows)
+    top, tail_factors = jax.lax.scan(tail, (eye, jnp.zeros_like(eye)), tail_rows)
     relation, rows, kept = top, [], []
     for k in (2, 1, 0):
         rows.append(block_fn(jnp.int32(k)))
-        relation, reduce, factors = eliminate_upper_mode(relation, rows[-1])
-        kept.append((reduce, factors))
+        relation, factors = eliminate_upper_mode(relation, rows[-1])
+        kept.append(factors)
     lowest = jax.scipy.linalg.lu_factor(relation[0])
 
     def solve(r, b):
         """Modes 0 to 3 for the source ``r`` of the relation and ``b`` of rows 0 to 2."""
         sources = []
-        for (reduce, _), k in zip(kept, (2, 1, 0), strict=True):
-            source, r = reduce(jnp.concatenate([r, b[k]]))
+        for (lu, order, *_), k in zip(kept, (2, 1, 0), strict=True):
+            source, r = _reduce(lu, order, jnp.concatenate([r, b[k]]))
             sources.append(source)
         x0 = jax.scipy.linalg.lu_solve(lowest, r)
         x = [jnp.zeros_like(x0), x0]  # modes -1 (absent) and 0
-        for (_, (factor, to_k, to_below)), source in zip(
-            reversed(kept), reversed(sources), strict=True
-        ):
-            value = source - to_k @ x[-1] - to_below @ x[-2]
-            x.append(jax.lax.linalg.triangular_solve(factor, value, left_side=True, lower=False))
+        for factors, source in zip(reversed(kept), reversed(sources), strict=True):
+            x.append(_back_substitute(factors, source, x[-1], x[-2]))
         return jnp.stack(x[1:])
 
     rows = rows[::-1]
     x = solve(jnp.zeros_like(rhs_low[0]), rhs_low)
     x = x + solve(*_reduced_residual(top, rows, rhs_low, x))
-    return x[:3], _reduced_rms(*_reduced_residual(top, rows, rhs_low, x))
+    residual = _reduced_rms(*_reduced_residual(top, rows, rhs_low, x))
+    if keep_factors:
+        return x[:3], residual, (tail_factors, kept, lowest)
+    return x[:3], residual
+
+
+def _chain_product(blocks_of_row, x, columns):
+    """``(p, e)`` of the whole chain times ``x``, compensated, row after row.
+
+    ``blocks_of_row(k)`` are the blocks that multiply modes ``k - 1``, ``k`` and ``k + 1``.
+    From row 1 on, row ``i`` of a block is zero outside ``columns[i]``, and only those
+    entries are multiplied. Row 0 can be dense, because it holds the conditions that make
+    the chain regular.
+    """
+    zero = jnp.zeros_like(x[:1])
+    padded = jnp.concatenate([zero, x, zero])
+
+    def row(k):
+        three = jax.lax.dynamic_slice_in_dim(padded, k, 3)
+        entries = [jnp.take_along_axis(block, columns, axis=1) for block in blocks_of_row(k)]
+        return _compensated_product(
+            jnp.concatenate(entries, 1), jnp.concatenate([mode[columns] for mode in three], 1)
+        )
+
+    first = _compensated_product(
+        jnp.concatenate(blocks_of_row(jnp.int32(0)), 1), jnp.concatenate(list(padded[:3]))
+    )
+    rest = jax.lax.map(row, jnp.arange(1, x.shape[0], dtype=jnp.int32))
+    return tuple(jnp.concatenate([a[None], b]) for a, b in zip(first, rest, strict=True))
+
+
+def chain_solver(block_fn, n_blocks, factors, columns):
+    """Solves with the whole chain ``A`` and with its transpose, each refined once.
+
+    ``factors`` are those of :func:`pivoted_modes`. Both solves take ``(n_blocks, n, r)``
+    arrays with a source in every mode, as the derivative of the chain has it. Each does one
+    solve, one compensated residual and one more solve. The transposed one is written out
+    because the transpose of a compensated sum is an ordinary sum. ``columns`` says where the
+    blocks and their transposes can be nonzero, see :func:`_chain_product`.
+    """
+    tail_factors, kept, lowest = factors
+    # the transpose slices the factors again instead of storing the slices of every mode
+    again = functools.partial(jax.checkpoint, prevent_cse=False)
+
+    def plain(b):
+        """One solve with the factors, for modes 0 to ``n_blocks - 1``."""
+
+        def down(r, step):
+            (lu, order, *_), source = step
+            source, r = _reduce(lu, order, jnp.concatenate([r, source]))
+            return r, source
+
+        r, upper_sources = jax.lax.scan(again(down), jnp.zeros_like(b[0]), (tail_factors, b[:2:-1]))
+        sources = []
+        for (lu, order, *_), k in zip(kept, (2, 1, 0), strict=True):
+            source, r = _reduce(lu, order, jnp.concatenate([r, b[k]]))
+            sources.append(source)
+        x0 = _lu_solve(lowest, r)
+        x = [jnp.zeros_like(x0), x0]
+        for step, source in zip(reversed(kept), reversed(sources), strict=True):
+            x.append(_back_substitute(step, source, x[-1], x[-2]))
+
+        def up(modes, step):
+            x_below, x_k = modes
+            x_next = _back_substitute(*step, x_k, x_below)
+            return (x_k, x_next), x_next
+
+        # the last step gives the absent mode n_blocks, which is zero
+        _, upper = jax.lax.scan(
+            again(up), (x[-2], x[-1]), (tail_factors, upper_sources), reverse=True
+        )
+        return jnp.concatenate([jnp.stack(x[1:]), upper[::-1][:-1]])[:n_blocks]
+
+    def transposed_row(k):
+        above, here, below = block_fn(k - 1)[2], block_fn(k)[1], block_fn(k + 1)[0]
+        return above.T, here.T, below.T
+
+    def refined(solve, blocks_of_row):
+        def solve_refined(b):
+            x = solve(b)
+            p, e = _chain_product(blocks_of_row, x, columns)
+            return x + solve((b - p) - e)
+
+        return solve_refined
+
+    def plain_transposed(c):
+        # not linear_transpose, which fails on a scan with constants in JAX 0.4.38
+        return jax.vjp(plain, c)[1](c)[0]
+
+    return refined(plain, block_fn), refined(plain_transposed, transposed_row)
+
+
+def _lu_solve(factors, b):
+    """``lu_solve`` as two triangular solves, which JAX can transpose for given factors."""
+    lu, pivots = factors
+    b = b[jax.lax.linalg.lu_pivots_to_permutation(pivots, lu.shape[0])]
+    b = jax.lax.linalg.triangular_solve(lu, b, left_side=True, lower=True, unit_diagonal=True)
+    return jax.lax.linalg.triangular_solve(lu, b, left_side=True, lower=False)
+
+
+@jax.custom_batching.custom_vmap
+def any_point(flag):
+    """``flag``, or under ``vmap`` whether any point of the batch has it, the same for all."""
+    return flag
+
+
+@any_point.def_vmap
+def _any_point_batched(size, batched, flag):
+    """One unbatched answer, so that a ``cond`` on it stays a ``cond`` under ``vmap``."""
+    return any_point(jnp.any(flag, axis=0)), False
 
 
 def select_by_batch(is_low, pivoted, truncated, args):
