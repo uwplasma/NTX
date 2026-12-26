@@ -219,11 +219,11 @@ def plot_profiles(data: dict[str, np.ndarray | float | bool]) -> None:
             color="#ff7f0e",
             label="NTX+NEOPAX total",
         )
-    axes[1, 1].set_title("Bootstrap current")
+    axes[1, 1].set_title("NEOPAX current proxy")
     axes[1, 1].axvspan(rho[0], np.min(data["table_rho"]), color="0.9", lw=0, zorder=0)
     axes[1, 1].axvspan(np.max(data["table_rho"]), rho[-1], color="0.9", lw=0, zorder=0)
     axes[1, 1].set_xlabel(r"$\rho$  (grey: outside the scan's radii)")
-    axes[1, 1].set_ylabel(r"$j\cdot B$ [$10^6\,\mathrm{A\,m}^{-2}$]")
+    axes[1, 1].set_ylabel(r"$10^{-6}\,\sum_s q_s U_{\parallel,s}$ (NEOPAX code units)")
     axes[1, 1].legend(frameon=False, loc="best")
 
     for ax in axes.flat:
@@ -254,9 +254,9 @@ def write_summary(data: dict[str, np.ndarray | float | bool]) -> None:
         },
         "table_rho_range": [float(np.min(data["table_rho"])), float(np.max(data["table_rho"]))],
         "rho": np.asarray(data["rho"], dtype=float).tolist(),
-        "current_nomom_am2": np.asarray(data["current_nomom"], dtype=float).tolist(),
-        "current_total_am2": np.asarray(data["current_total"], dtype=float).tolist(),
-        "current_correction_am2": np.asarray(data["current_correction"], dtype=float).tolist(),
+        "current_nomom": np.asarray(data["current_nomom"], dtype=float).tolist(),
+        "current_total": np.asarray(data["current_total"], dtype=float).tolist(),
+        "current_correction": np.asarray(data["current_correction"], dtype=float).tolist(),
         "figure_png": figure_png,
         "figure_pdf": figure_pdf,
     }

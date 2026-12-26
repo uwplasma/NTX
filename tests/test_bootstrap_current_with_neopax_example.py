@@ -78,4 +78,4 @@ def test_plot_and_summary_write_artifacts(tmp_path, monkeypatch):
     assert pdf.exists()
     assert payload["use_momentum_correction"] is True
     assert payload["grid"] == {"n_theta": 17, "n_zeta": 25, "n_xi": 32}
-    assert len(payload["current_total_am2"]) == 5
+    assert len(payload["current_total"]) == 5
