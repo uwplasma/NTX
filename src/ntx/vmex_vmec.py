@@ -133,6 +133,9 @@ def _interp_mode_columns(x: np.ndarray, values: np.ndarray, xq: float) -> np.nda
     return np.asarray(_interp_profile(x, values, xq), dtype=np.float64)
 
 
+RADIAL_PROFILE_RULE = "akima"
+
+
 def _interp_profile(x: np.ndarray, values: np.ndarray, xq):
     """Interpolate a radial profile with Akima.
 
@@ -148,5 +151,5 @@ def _interp_profile(x: np.ndarray, values: np.ndarray, xq):
         jnp.asarray(xq, dtype=jnp.float64),
         jnp.asarray(x, dtype=jnp.float64),
         jnp.asarray(values, dtype=jnp.float64),
-        method="akima",
+        method=RADIAL_PROFILE_RULE,
     )

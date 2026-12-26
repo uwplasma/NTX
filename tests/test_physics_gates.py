@@ -119,8 +119,16 @@ def test_evaluate_artifact_gates_reports_pass_fail_and_monitor(tmp_path):
         json.dumps(
             {
                 "bootstrap_current_errors": [
-                    {"grid": [13, 17, 17], "max_relative_error": 0.5},
-                    {"grid": [25, 25, 64], "max_relative_error": 0.01},
+                    {
+                        "grid": [13, 17, 16],
+                        "max_error_over_peak": 0.001,
+                        "max_relative_error_above_tenth_of_peak": 0.001,
+                    },
+                    {
+                        "grid": [25, 25, 63],
+                        "max_error_over_peak": 0.005,
+                        "max_relative_error_above_tenth_of_peak": 0.03,
+                    },
                 ]
             }
         )
@@ -314,7 +322,9 @@ def test_evaluate_artifact_gates_reports_pass_fail_and_monitor(tmp_path):
     assert results["monoenergetic_validation_summary"].status == "pass"
     assert results["monoenergetic_validation_summary"].value == pytest.approx(0.18)
     assert results["w7x_integrated_rebuild_raw"].status == "pass"
-    assert results["w7x_integrated_rebuild_raw"].value == 0.01
+    assert results["w7x_integrated_rebuild_raw"].value == 0.005
+    assert results["w7x_integrated_rebuild_raw_relative"].status == "fail"
+    assert results["w7x_integrated_rebuild_raw_relative"].value == 0.03
     assert results["prepared_derivative_path_consistency"].status == "pass"
     assert results["prepared_derivative_path_consistency"].value == pytest.approx(3.0e-6)
     assert results["geometry_control_derivative_stress"].status == "pass"
@@ -491,13 +501,38 @@ def test_evaluate_artifact_gates_reports_missing_and_convergence_monitor(tmp_pat
     )
 
 
+@pytest.mark.parametrize(
+    ("coarse", "finest", "expected"),
+    [
+        ((0.0, 0.0), (1.0e-2, 2.0e-2), ("pass", "pass")),
+        ((0.0, 0.0), (1.1e-2, 1.0e-3), ("fail", "pass")),
+        ((0.0, 0.0), (1.0e-3, 2.1e-2), ("pass", "fail")),
+        ((0.5, 0.5), None, ("fail", "fail")),
+    ],
+)
+def test_w7x_gates_use_the_finest_grid_only(tmp_path, coarse, finest, expected):
+    keys = ("max_error_over_peak", "max_relative_error_above_tenth_of_peak")
+    rows = [{"grid": [13, 17, 16], **dict(zip(keys, coarse, strict=True))}]
+    if finest is not None:
+        rows.append({"grid": [25, 25, 63], **dict(zip(keys, finest, strict=True))})
+    static_root = tmp_path / "docs" / "_static"
+    static_root.mkdir(parents=True)
+    (static_root / "bootstrap_current_reference_audit_w7x.json").write_text(
+        json.dumps({"bootstrap_current_errors": rows})
+    )
+    results = {result.gate.name: result for result in evaluate_artifact_gates(tmp_path)}
+    names = ("w7x_integrated_rebuild_raw", "w7x_integrated_rebuild_raw_relative")
+    assert tuple(results[name].status for name in names) == expected
+
+
 def test_repository_artifact_gates_match_current_claim_statuses():
     results = {result.gate.name: result for result in evaluate_artifact_gates(ROOT)}
 
     assert results["monoenergetic_validation_summary"].status == "pass"
     assert results["monoenergetic_validation_summary"].value <= 2.5e-1
     assert results["w7x_integrated_rebuild_raw"].status == "pass"
-    assert results["w7x_integrated_rebuild_raw"].value <= 2.0e-2
+    assert results["w7x_integrated_rebuild_raw"].value <= 1.0e-2
+    assert results["w7x_integrated_rebuild_raw_relative"].status == "pass"
     assert results["prepared_derivative_path_consistency"].status == "pass"
     assert results["prepared_derivative_path_consistency"].value <= 1.0e-4
     assert results["geometry_control_derivative_stress"].status == "pass"

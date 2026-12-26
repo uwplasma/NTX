@@ -287,13 +287,26 @@ _GENERAL_ARTIFACT_GATES: tuple[PhysicsGate, ...] = (
     PhysicsGate(
         name="w7x_integrated_rebuild_raw",
         category="transfer",
-        metric="best W7-X imported-workflow max relative error",
+        metric="W7-X finest-grid current error over the peak of the reference",
+        relation="<=",
+        threshold=1.0e-2,
+        source="docs/_static/bootstrap_current_reference_audit_w7x.json",
+        rationale=(
+            "The rebuilt raw-branch integrated workflow must stay aligned with "
+            "the frozen W7-X reference profile. Dividing by the peak keeps the "
+            "measure finite where the reference current changes sign."
+        ),
+    ),
+    PhysicsGate(
+        name="w7x_integrated_rebuild_raw_relative",
+        category="transfer",
+        metric="W7-X finest-grid relative current error where the reference is >= 10% of its peak",
         relation="<=",
         threshold=2.0e-2,
         source="docs/_static/bootstrap_current_reference_audit_w7x.json",
         rationale=(
-            "The rebuilt raw-branch integrated workflow must stay aligned with "
-            "the frozen W7-X reference profile."
+            "Away from its sign changes the rebuilt current must also agree "
+            "with the frozen reference point by point."
         ),
     ),
     PhysicsGate(

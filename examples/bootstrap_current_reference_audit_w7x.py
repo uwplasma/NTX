@@ -24,6 +24,8 @@ from ntx import (  # noqa: E402
     to_neopax_monoenergetic,
 )
 from ntx._checkout_paths import find_neopax_root  # noqa: E402
+from ntx.validation._profile_comparison import compare_profiles  # noqa: E402
+from ntx.vmex_vmec import RADIAL_PROFILE_RULE  # noqa: E402
 
 
 NEOPAX_ROOT = find_neopax_root()
@@ -45,10 +47,6 @@ ER_INDICES = np.array([0, 3, 7, 11], dtype=int)
 
 def _surface_loader(rho_value: float):
     return surface_from_vmex_vmec_wout_file(WOUT_PATH, s=float(rho_value**2))
-
-
-def _max_relative_error(a: np.ndarray, b: np.ndarray) -> float:
-    return float(np.max(np.abs((a - b) / np.maximum(1.0e-12, np.abs(b)))))
 
 
 def _build_species_and_field():
@@ -145,7 +143,7 @@ def main() -> None:
         transport_species,
     )
 
-    convergence_data: list[tuple[GridSpec, np.ndarray, float]] = []
+    convergence_data: list[tuple[GridSpec, np.ndarray, dict]] = []
     for grid in GRID_LEVELS:
         scan = build_ntx_neopax_scan(
             _surface_loader,
@@ -165,7 +163,8 @@ def main() -> None:
             transport_field,
             transport_species,
         )
-        convergence_data.append((grid, current, _max_relative_error(current, reference_current)))
+        errors = compare_profiles(current, reference_current, transport_field.rho_grid)
+        convergence_data.append((grid, current, errors))
 
     figure_scale = np.max(np.abs(reference_current))
     fig, axes = plt.subplots(1, 2, figsize=(11.4, 4.6), constrained_layout=True)
@@ -178,8 +177,9 @@ def main() -> None:
         label="Reference",
     )
     colors = ["#1f77b4", "#ff7f0e", "#2ca02c"]
-    for color, (grid, current, error) in zip(colors, convergence_data, strict=True):
-        label = f"{grid.n_theta}x{grid.n_zeta}x{grid.n_xi + 1}  (err={error:.2e})"
+    for color, (grid, current, errors) in zip(colors, convergence_data, strict=True):
+        name = f"{grid.n_theta}x{grid.n_zeta}x{grid.n_xi}"
+        label = f"{name}  ({errors['max_error_over_peak']:.1e} of peak)"
         axes[0].plot(
             transport_field.rho_grid,
             current / figure_scale,
@@ -194,16 +194,19 @@ def main() -> None:
     axes[0].legend(frameon=False, fontsize=8.3, loc="best")
 
     work = [grid.n_theta * grid.n_zeta * (grid.n_xi + 1) for grid, _, _ in convergence_data]
-    errors = [error for _, _, error in convergence_data]
-    axes[1].loglog(work, errors, "o-", color="#d62728", lw=2.4)
-    axes[1].axhline(1.0e-2, color="0.3", ls="--", lw=1.2)
+    over_peak = [errors["max_error_over_peak"] for _, _, errors in convergence_data]
+    relative = [errors["max_relative_error"] for _, _, errors in convergence_data]
+    axes[1].loglog(work, over_peak, "o-", color="#d62728", lw=2.4, label="over the peak")
+    axes[1].loglog(work, relative, "s--", color="0.45", lw=1.6, label="relative, all radii")
+    axes[1].axhline(1.0e-2, color="#d62728", ls=":", lw=1.2, label="limit, over the peak")
+    axes[1].legend(frameon=False, fontsize=8.3)
     axes[1].set_xlabel(r"$N_\theta N_\zeta (N_\xi+1)$")
-    axes[1].set_ylabel("max relative error")
-    axes[1].set_title("Bootstrap-current convergence")
+    axes[1].set_ylabel("largest error")
+    axes[1].set_title("Difference from the stored table")
     axes[1].grid(alpha=0.25, which="both")
-    for x_value, y_value, (grid, _, _) in zip(work, errors, convergence_data, strict=True):
+    for x_value, y_value, (grid, _, _) in zip(work, over_peak, convergence_data, strict=True):
         axes[1].annotate(
-            f"{grid.n_theta}x{grid.n_zeta}x{grid.n_xi + 1}",
+            f"{grid.n_theta}x{grid.n_zeta}x{grid.n_xi}",
             (x_value, y_value),
             xytext=(4, 5),
             textcoords="offset points",
@@ -219,16 +222,26 @@ def main() -> None:
         "wout": WOUT_PATH.name,
         "boozmn": BOOZMN_PATH.name,
         "reference_database": REFERENCE_PATH.name,
+        "radial_profile_rule": RADIAL_PROFILE_RULE,
         "nu_indices": NU_INDICES.tolist(),
         "er_indices": ER_INDICES.tolist(),
         "bootstrap_current_reference_scale": float(figure_scale),
         "bootstrap_current_errors": [
             {
-                "grid": [grid.n_theta, grid.n_zeta, grid.n_xi + 1],
-                "max_relative_error": float(error),
+                "grid": [grid.n_theta, grid.n_zeta, grid.n_xi],
+                "legendre_modes": grid.n_xi + 1,
+                **errors,
             }
-            for grid, _, error in convergence_data
+            for grid, _, errors in convergence_data
         ],
+        "finest_two_grids_max_difference_over_peak": float(
+            np.max(np.abs(convergence_data[-1][1] - convergence_data[-2][1])) / figure_scale
+        ),
+        "smallest_max_relative_error_of_any_grid": float(min(relative)),
+        "smallest_max_relative_error_within_2e-2": bool(min(relative) <= 2.0e-2),
+        "rho": np.asarray(transport_field.rho_grid).tolist(),
+        "reference_current_over_peak": (reference_current / figure_scale).tolist(),
+        "finest_current_over_peak": (convergence_data[-1][1] / figure_scale).tolist(),
         "figure_png": str(OUTPUT_PREFIX.with_suffix(".png").relative_to(ROOT)),
         "figure_pdf": str(OUTPUT_PREFIX.with_suffix(".pdf").relative_to(ROOT)),
     }

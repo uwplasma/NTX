@@ -7,6 +7,7 @@ evaluation that turns one into a gate result.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 from ._physics_gate import _gate_by_name
@@ -81,6 +82,23 @@ def _evaluate_scalar_gate(
     else:
         status = "monitor"
     return PhysicsGateResult(gate=gate, value=value, status=status, details=details)
+
+
+W7X_FINEST_GRID = [25, 25, 63]
+
+
+def finest_w7x_metric(payload: dict, metric_key: str) -> float:
+    """Read one metric of the finest W7-X grid, which must be present exactly once."""
+    rows = payload["bootstrap_current_errors"]
+    finest = [row for row in rows if row["grid"] == W7X_FINEST_GRID]
+    if len(finest) != 1:
+        raise ValueError(f"expected one row for grid {W7X_FINEST_GRID}, found {len(finest)}")
+    if max(math.prod(row["grid"]) for row in rows) != math.prod(W7X_FINEST_GRID):
+        raise ValueError(f"grid {W7X_FINEST_GRID} is not the finest of the file")
+    value = float(finest[0][metric_key])
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(f"{metric_key} is {value}")
+    return value
 
 
 # --- _physics_gate_artifacts_finite_beta ---
@@ -333,23 +351,28 @@ def evaluate_artifact_gates(root: Path) -> list[PhysicsGateResult]:
             )
         )
 
-    w7x_gate = _gate_by_name("w7x_integrated_rebuild_raw")
     w7x_path = static_root / "bootstrap_current_reference_audit_w7x.json"
-    if w7x_path.exists():
-        payload = json.loads(w7x_path.read_text())
-        best_error = min(
-            float(item["max_relative_error"]) for item in payload["bootstrap_current_errors"]
-        )
-        results.append(_evaluate_scalar_gate(w7x_gate, best_error))
-    else:
-        results.append(
-            PhysicsGateResult(
-                gate=w7x_gate,
-                value=None,
-                status="missing",
-                details=f"missing artifact: {w7x_path}",
-            )
-        )
+    for gate_name, metric_key in (
+        ("w7x_integrated_rebuild_raw", "max_error_over_peak"),
+        ("w7x_integrated_rebuild_raw_relative", "max_relative_error_above_tenth_of_peak"),
+    ):
+        w7x_gate = _gate_by_name(gate_name)
+        if w7x_path.exists():
+            try:
+                value = finest_w7x_metric(json.loads(w7x_path.read_text()), metric_key)
+            except (KeyError, TypeError, ValueError) as error:
+                results.append(
+                    PhysicsGateResult(
+                        gate=w7x_gate,
+                        value=None,
+                        status="fail",
+                        details=f"unusable artifact {w7x_path}: {error!r}",
+                    )
+                )
+            else:
+                results.append(_evaluate_scalar_gate(w7x_gate, value))
+        else:
+            _append_missing_artifact_gate(results, w7x_gate, w7x_path)
 
     derivative_gate = _gate_by_name("prepared_derivative_path_consistency")
     derivative_path = static_root / "derivative_path_benchmark.json"
