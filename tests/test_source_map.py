@@ -16,6 +16,7 @@ INTERNAL_MODULES_REQUIRING_SOURCE_MAP = (
     "src/ntx/_profiles_control.py",
     "src/ntx/_profiles_transport.py",
     "src/ntx/_solver.py",
+    "src/ntx/_solver_pivoted.py",
     "src/ntx/_solver_scan.py",
     "src/ntx/_vmex.py",
     "src/ntx/validation/_benchmark_matrix.py",

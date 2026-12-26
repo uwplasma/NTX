@@ -27,6 +27,7 @@ from solvax import (
     block_thomas_truncated_fn_with_residual,
 )
 
+from ._solver_pivoted import pivoted_modes, select_by_batch
 from .config import enable_x64, geometry_precision_matches
 from .geometry import BoozerSurface, GeometryOnGrid, VmecSurface, geometry_on_grid
 from .grids import GridSpec, flatten_fs
@@ -197,20 +198,13 @@ def _chain_apply(params, mats, x):
     )
 
 
-@partial(jax.custom_jvp, nondiff_argnums=(3,))
-def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
-    """Retained modes and Schur residual of the Legendre chain, differentiated implicitly.
+#: Below this ``nu_hat`` a value in double precision comes from :func:`pivoted_modes`,
+#: because the block elimination loses digits as ``nu_hat`` falls.
+PIVOTED_BELOW_NU = 1e-4
 
-    A value-only call runs the constant-memory truncated elimination. A
-    derivative, forward or reverse, runs the ``custom_jvp`` rule instead:
-    factor the chain once, solve ``A x = b``, then ``dx = A^-1 (db - dA x)``
-    with ``dA x`` the JVP of the matrix-free :func:`_chain_apply`. Reverse mode
-    transposes that linear map, so a gradient costs about one factorization.
-    The residual is a diagnostic and carries a zero derivative. ``lifted`` and
-    ``mats`` hold the same derivative matrices, lifted and one-dimensional; the
-    rule differentiates ``mats`` only. They are arguments rather than closures
-    because a closed-over tracer cannot cross a ``lax.map`` under ``jax.grad``.
-    """
+
+def _truncated_modes(params, lifted, rhs_low, n_blocks):
+    """Modes 0, 1 and 2 and the Schur residual by truncated block elimination."""
     block_fn = _parameterized_block_fn(*lifted)
     return block_thomas_truncated_fn_with_residual(
         lambda k: block_fn(params, k),
@@ -219,6 +213,46 @@ def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
         keep_lowest=rhs_low.shape[0],
         residual_rhs_index=0,
     )
+
+
+def _pivoted_modes(params, lifted, rhs_low, n_blocks):
+    """Modes 0, 1 and 2 and their residual by the sweep with row exchanges."""
+    block_fn = _parameterized_block_fn(*lifted)
+    return pivoted_modes(lambda k: block_fn(params, k), rhs_low, n_blocks)
+
+
+def _modes_by_collisionality(params, lifted, rhs_low, n_blocks):
+    """The pivoted sweep below :data:`PIVOTED_BELOW_NU`, else truncated block elimination.
+
+    Single precision always takes the block elimination.
+    """
+    if rhs_low.dtype != jnp.float64:
+        return _truncated_modes(params, lifted, rhs_low, n_blocks)
+    return select_by_batch(
+        lambda args: args[0]["nu_hat"] < PIVOTED_BELOW_NU,
+        lambda args: _pivoted_modes(*args, n_blocks),
+        lambda args: _truncated_modes(*args, n_blocks),
+        (params, lifted, rhs_low),
+    )
+
+
+@partial(jax.custom_jvp, nondiff_argnums=(3,))
+def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
+    """Retained modes and Schur residual of the Legendre chain, differentiated implicitly.
+
+    A value-only call runs :func:`_modes_by_collisionality`, in constant memory. A
+    derivative, forward or reverse, runs the ``custom_jvp`` rule instead:
+    factor the chain once, solve ``A x = b``, then ``dx = A^-1 (db - dA x)``
+    with ``dA x`` the JVP of the matrix-free :func:`_chain_apply`. Reverse mode
+    transposes that linear map, so a gradient costs about one factorization.
+    The rule factors without row exchanges and does not refine, so below
+    :data:`PIVOTED_BELOW_NU` its value and derivative lose digits that a value-only
+    call keeps. The residual is a diagnostic and carries a zero derivative. ``lifted`` and
+    ``mats`` hold the same derivative matrices, lifted and one-dimensional; the
+    rule differentiates ``mats`` only. They are arguments rather than closures
+    because a closed-over tracer cannot cross a ``lax.map`` under ``jax.grad``.
+    """
+    return _modes_by_collisionality(params, lifted, rhs_low, n_blocks)
 
 
 @_implicit_modes.defjvp

@@ -95,6 +95,7 @@ CORE_FOUNDATION_TESTS: tuple[str, ...] = (
     "tests/test_accuracy_warning.py",
     "tests/test_solver.py",
     "tests/test_solver_derivative_audit.py",
+    "tests/test_low_collisionality.py",
     "tests/test_solver_residuals.py",
     "tests/test_solvax_integration.py",
     "tests/test_vmec.py",
