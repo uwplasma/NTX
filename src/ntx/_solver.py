@@ -202,7 +202,7 @@ def _chain_apply(params, mats, x):
 
 #: Below this ``nu_hat`` a value in double precision comes from :func:`pivoted_modes`,
 #: because the block elimination loses digits as ``nu_hat`` falls.
-PIVOTED_BELOW_NU = 1e-4
+PIVOTED_BELOW_NU = 1e-3
 
 
 def _truncated_modes(params, lifted, rhs_low, n_blocks):
@@ -695,7 +695,7 @@ class TransportResult:
     ``residual_l2`` is retained for API compatibility. In a value-only call it is
     the RMS residual of the tail-eliminated system, not the residual of every
     original Legendre block row. With the default ``adjoint_window=None`` that system
-    has four equations instead of three below ``nu_hat = 1e-4`` in double precision,
+    has four equations instead of three below ``nu_hat = 1e-3`` in double precision,
     and a solve under a derivative returns the RMS residual of the whole chain where
     the block elimination runs, see ``docs/convergence.md``. Use
     ``schur_residual_l2`` for explicit new code and
@@ -905,7 +905,7 @@ def solve_prepared(
     ``adjoint_window`` bounds the reverse pass; see
     :func:`ntx.advise_adjoint_window`. With a window, the value always comes from
     the block elimination without row exchanges. In double precision below
-    ``nu_hat = 1e-4`` that can be less accurate than ``None``, ``D13`` most of all.
+    ``nu_hat = 1e-3`` that can be less accurate than ``None``, ``D13`` most of all.
     """
 
     values = _solve_prepared_arrays(prepared, case, adjoint_window=adjoint_window)
@@ -1325,7 +1325,7 @@ def solve_monoenergetic(
     growing with ``grid.n_xi``; :func:`ntx.advise_adjoint_window` estimates a
     starting value. When ``3 + adjoint_window < n_xi + 1``, the reverse derivative
     omits rows and can be far off. Compare with a larger window. The window does not
-    change the value in double precision at ``nu_hat = 1e-4`` and above. Below, a value
+    change the value in double precision at ``nu_hat = 1e-3`` and above. Below, a value
     with a window can be less accurate, ``D13`` most of all.
     """
 

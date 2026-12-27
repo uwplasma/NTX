@@ -119,11 +119,11 @@ def audit_prepared_coefficient_derivative(
     difference. It evaluates the full primal and algebraic-transpose block
     equations of that separate adjoint.
 
-    Below ``nu_hat = 1e-4`` in double precision the default solve uses another
+    Below ``nu_hat = 1e-3`` in double precision the default solve uses another
     elimination and this audit has no independent adjoint for it. There
     ``independent_adjoint_available`` and ``valid`` are false, whatever the other
     numbers are. ``valid`` is also false for a nu_hat stencil that reaches below
-    ``1e-4`` from above, and so for the default stencil at ``1e-4`` itself.
+    ``1e-3`` from above, and so for the default stencil at ``1e-3`` itself.
     For nu_hat the default step is 1e-4 times the collisionality. Both
     endpoints must be distinct from the center and strictly positive.
     An invalid stencil raises eagerly or marks a traced audit invalid.

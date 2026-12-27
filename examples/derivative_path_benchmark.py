@@ -31,12 +31,12 @@ from ntx._solver import _block_rule_coefficient_vector  # noqa: E402
 from ntx.config import enable_x64  # noqa: E402
 
 GRID = GridSpec(7, 9, 6)
-NU_HAT = 3.0e-4
+NU_HAT = 3.0e-3
 SCAN_SIZES = (1, 2, 4, 8, 16, 32)
 ER_MIN = 1.0e-6
 ER_MAX = 3.0e-3
-NU_MIN = 2.0e-4  # the factor-reusing adjoint is the audit's, for nu_hat of 1e-4 and above
-NU_MAX = 3.0e-3
+NU_MIN = 2.0e-3  # the factor-reusing adjoint is the audit's, for nu_hat of 1e-3 and above
+NU_MAX = 3.0e-2
 REPEATS = 3
 AUDIT_NU_HAT = (1.0e-3, 3.0e-3, 1.0e-2)
 AUDIT_ER_HAT = 1.0e-3

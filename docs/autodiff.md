@@ -7,7 +7,7 @@ be embedded in inverse problems, sensitivity analysis, and profile workflows.
 
 The default differentiates the solve implicitly. With the block elimination it
 factors the block-tridiagonal Legendre chain once and solves for the derivative
-with the same factors. Below `nu_hat = 1e-4` in double precision an elimination
+with the same factors. Below `nu_hat = 1e-3` in double precision an elimination
 with row exchanges runs twice instead, see
 [Resolution and convergence](convergence.md). **Both** AD modes work in either
 case, which the derivative audits need for `jax.jacfwd`. The factors of the block
@@ -237,10 +237,10 @@ if not bool(audit.valid):
 
 The prepared adjoint is a separate solve by block elimination with a derivative
 rule written out by hand. The default solve takes another elimination below
-`nu_hat = 1e-4` in double precision, and the audit has no independent adjoint for
+`nu_hat = 1e-3` in double precision, and the audit has no independent adjoint for
 it. There `independent_adjoint_available` and `valid` are `False`, and the prepared
 adjoint, its error and both residuals are NaN. `valid` is also `False` for a
-`nu_hat` stencil that reaches below `1e-4` from above.
+`nu_hat` stencil that reaches below `1e-3` from above.
 
 The default centered-difference step is
 `eps**(1/3) * max(abs(p), 1)`, which balances second-order truncation error
@@ -258,7 +258,7 @@ keeps the same prepared surface and coefficient derivatives, then compares:
 - direct reverse-mode through `solve_prepared_coefficient_vector(...)`,
 - selective recomputation through `jax.checkpoint(...)`,
 - the audit's factor-reusing adjoint of the block elimination, called "prepared"
-  in the figure, at `nu_hat` above `1e-4`,
+  in the figure, at `nu_hat` above `1e-3`,
 - forward mode,
 - and centered finite differences.
 

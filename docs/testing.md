@@ -188,7 +188,7 @@ within `1e-4` relative mismatch of direct reverse-mode. The benchmark still
 reports speedup and XLA temporary memory, but CI treats agreement as the release
 claim. `tests/test_solver_derivative_audit.py` separately requires independent
 full primal and algebraic-transpose residuals before the public audit marks a
-derivative valid. Below `nu_hat = 1e-4` in double precision the audit has no
+derivative valid. Below `nu_hat = 1e-3` in double precision the audit has no
 independent adjoint and never marks a derivative valid. The committed
 low-collisionality probe demonstrates the opposite case: derivative methods agree,
 but the primal residual rejects the claim.

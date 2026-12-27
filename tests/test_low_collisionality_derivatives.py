@@ -56,7 +56,7 @@ def _differences(f, p, axis):
 
 
 @pytest.mark.parametrize("mode", [jax.jacfwd, jax.jacrev])
-@pytest.mark.parametrize("nu", [3e-7, 2e-5, 3e-3])
+@pytest.mark.parametrize("nu", [3e-7, 2e-5, 3e-4, 3e-3])
 def test_derivatives_match_differences_of_the_values(nu, mode):
     p = _point(nu)
     value = jax.jit(_coefficients)
@@ -65,7 +65,7 @@ def test_derivatives_match_differences_of_the_values(nu, mode):
     assert np.max(abs(got - expected) / _scale(p, np.asarray(value(p)), expected)) < 1e-4
 
 
-@pytest.mark.parametrize("nu", [1e-7, 1e-6, 5e-5, 1e-2])
+@pytest.mark.parametrize("nu", [1e-7, 1e-6, 5e-5, 3e-4, 1e-2])
 def test_forward_and_reverse_agree(nu):
     p = _point(nu)
     forward, reverse = (np.asarray(m(_coefficients)(p)) for m in (jax.jacfwd, jax.jacrev))

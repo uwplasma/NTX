@@ -186,7 +186,7 @@ def test_audit_catches_an_error_in_its_own_adjoint_and_only_there(prepared_syste
     assert same == public and bad.direct_reverse_gradient == good.direct_reverse_gradient
 
 
-@pytest.mark.parametrize("nu", [SWITCH, 1e-3, 1e-1])
+@pytest.mark.parametrize("nu", [SWITCH, 1e-2, 1e-1])
 def test_the_audit_adjoint_agrees_with_the_default_solve_from_the_switch_on(prepared_system, nu):
     case = MonoenergeticCase(jnp.asarray(nu), epsi_hat=jnp.asarray(1e-3))
     default, own = (
@@ -199,8 +199,8 @@ def test_the_audit_adjoint_agrees_with_the_default_solve_from_the_switch_on(prep
 
 @pytest.mark.parametrize("traced", [False, True])
 def test_audit_judges_a_single_precision_nu_in_the_precision_of_the_grid(prepared_system, traced):
-    edge = jnp.float32(SWITCH)  # below 1e-4 once in double precision
-    above = jnp.nextafter(edge, jnp.float32(1))
+    above = jnp.float32(SWITCH)  # above 1e-3 once in double precision
+    edge = jnp.nextafter(above, jnp.float32(0))
     assert float(edge) < SWITCH < float(above)
 
     def by_field(nu):
@@ -230,7 +230,7 @@ def test_audit_rejects_a_single_precision_stencil_that_ends_at_the_switch(prepar
         )
 
     run = jax.jit(by_nu) if traced else by_nu
-    edge = jnp.float32(SWITCH)
+    edge = jnp.nextafter(jnp.float32(SWITCH), jnp.float32(0))  # the last one below 1e-3
     nu = 2 * edge
     for step, valid in ((edge, False), (jnp.float32(0.5) * edge, True)):
         assert nu - step == (edge if not valid else jnp.float32(1.5) * edge)

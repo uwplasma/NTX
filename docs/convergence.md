@@ -17,26 +17,26 @@ factors. It includes the high-mode Schur contribution to row 2 without reconstru
 another mode, and it isn't the full original DKE residual.
 `TransportResult.residual_l2` remains as a compatibility alias.
 
-Below `nu_hat = 1e-4`, with the default `adjoint_window=None`, a value in double
+Below `nu_hat = 1e-3`, with the default `adjoint_window=None`, a value in double
 precision comes from an elimination with row exchanges. It leaves four
 equations: rows 0, 1 and 2, and one relation between modes 2 and 3 that stands
 for the whole tail. `schur_residual_l2` is then the root-mean-square residual
 over these four, for the first source. The elimination scales the relation, so
-don't compare the number with one from above `1e-4`.
+don't compare the number with one from above `1e-3`.
 
 Under a derivative, with the default `adjoint_window=None`, the number below
-`1e-4` in double precision is the same as in a value-only call. Everywhere else
+`1e-3` in double precision is the same as in a value-only call. Everywhere else
 it is the root-mean-square residual of the whole chain, all `n_xi + 1` rows, for
 the first source. In both cases its own derivative is zero.
 
-A gradient below `1e-4` runs that elimination twice and takes several times as
+A gradient below `1e-3` runs that elimination twice and takes several times as
 long as one above. A `vmap` over points on both sides runs both rules for every
 point: eight points on a 9x11x24 grid took about five times as long as eight
-above the limit. Split such a batch at `1e-4`.
+above the limit. Split such a batch at `1e-3`.
 
 In double precision with the default `adjoint_window=None`, a gradient compiled
 with `nu_hat` as an input holds both rules. It can then need more memory than the
-block elimination alone, also when every `nu_hat` is above `1e-4`. In example runs
+block elimination alone, also when every `nu_hat` is above `1e-3`. In example runs
 on two CPU machines with a 25x41x100 grid the peak of the whole process was 1.2
 and 1.5 times as high. Other grids, machines and calls can give other ratios.
 
@@ -48,7 +48,7 @@ production diagnostic.
 
 Run that audit explicitly on a prepared system. Its `full_system_residual_l2`
 belongs to a separate block elimination that keeps all block factors, not to the
-modes of the production solve. Below `nu_hat = 1e-4` in double precision the
+modes of the production solve. Below `nu_hat = 1e-3` in double precision the
 production solve exchanges rows and this one doesn't, so its modes can have larger
 rounding errors there. `retained_mode_max_abs_error` compares the two:
 
