@@ -5,14 +5,16 @@ be embedded in inverse problems, sensitivity analysis, and profile workflows.
 
 ## Bounding the reverse pass
 
-The default differentiates the solve implicitly: it factors the block-tridiagonal
-Legendre chain once and solves for the derivative with the same factors. **Both**
-AD modes work there, which the derivative audits need for `jax.jacfwd`. The
-factors take `(n_xi + 1) * n_fs**2` numbers, with `n_fs = n_theta * n_zeta`:
+The default differentiates the solve implicitly. With the block elimination it
+factors the block-tridiagonal Legendre chain once and solves for the derivative
+with the same factors. Below `nu_hat = 1e-4` in double precision an elimination
+with row exchanges runs twice instead, see
+[Resolution and convergence](convergence.md). **Both** AD modes work in either
+case, which the derivative audits need for `jax.jacfwd`. The factors of the block
+elimination take `(n_xi + 1) * n_fs**2` numbers, with `n_fs = n_theta * n_zeta`:
 397 MB per solve on `GridSpec(15, 37, 160)` in float64. A reverse pass through a
-scan holds them for every point of the scan. `residual_l2` is the residual of the
-retained rows in a value-only call and of all `n_xi + 1` rows under a derivative,
-and has a zero derivative.
+scan holds them for every point of the scan. `residual_l2` has a zero derivative;
+[which rows it covers](convergence.md#residual-semantics) depends on the rule.
 
 Passing a window opts into the bounded reverse pass. It retains
 `3 + adjoint_window` rows, so the reverse pass stops growing with the Legendre

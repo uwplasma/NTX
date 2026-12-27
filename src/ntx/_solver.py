@@ -111,7 +111,7 @@ def _solve_modes_with_tail_residual(
     s3: Array,
     adjoint_window: int | None = None,
 ) -> tuple[Array, Array, Array]:
-    """Return retained modes and the residual of the tail-eliminated system.
+    """Return retained modes and a residual, see :class:`TransportResult` for its rows.
 
     The forward solve eliminates the full tail and keeps only the three retained
     modes. ``adjoint_window`` changes how a derivative of it is taken. It also keeps
@@ -119,9 +119,10 @@ def _solve_modes_with_tail_residual(
     below :data:`PIVOTED_BELOW_NU`.
 
     ``None`` (the default) differentiates implicitly, see
-    :func:`_implicit_modes`: one factorization and one extra solve per
-    derivative direction, in forward or reverse mode, with memory of one
-    factored chain (``n_xi * n_fs**2``).
+    :func:`_implicit_modes`, in forward or reverse mode. With the block elimination
+    that is one factorization and one extra solve per derivative direction, with memory
+    of one factored chain (``n_xi * n_fs**2``). The pivoted sweep runs twice, once for
+    the modes and once for the derivative.
 
     An integer selects the exact-window rule: the rows are regenerated on demand
     and only ``3 + adjoint_window`` of them are retained, so the reverse pass
@@ -239,21 +240,21 @@ def _modes_by_collisionality(params, lifted, rhs_low, n_blocks):
 
 @partial(jax.custom_jvp, nondiff_argnums=(3,))
 def _implicit_modes(params, lifted, rhs_low, n_blocks, mats):
-    """Retained modes and Schur residual of the Legendre chain, differentiated implicitly.
+    """Retained modes and a residual of the Legendre chain, differentiated implicitly.
 
     A value-only call runs :func:`_modes_by_collisionality`, in constant memory. A
     derivative, forward or reverse, runs the ``custom_jvp`` rule instead:
-    factor the chain once, solve ``A x = b``, then ``dx = A^-1 (db - dA x)``
-    with ``dA x`` the JVP of the matrix-free :func:`_chain_apply`. Reverse mode
-    transposes that linear map, so a gradient costs about one factorization.
-    Below :data:`PIVOTED_BELOW_NU` the factors are those of the pivoted sweep, which runs
-    once for ``x`` and once for ``dx``; both are refined once and the value is that of a
-    value-only call, see :func:`_pivoted_derivative`. From there on, and always in single
-    precision, value and derivative come from one block elimination, and the value differs
+    solve ``A x = b``, then ``dx = A^-1 (db - dA x)`` with ``dA x`` the JVP of the
+    matrix-free :func:`_chain_apply`. Reverse mode transposes that linear map.
+    In double precision below :data:`PIVOTED_BELOW_NU` the chain is factored twice, by the
+    pivoted sweep: once for ``x`` and once for ``dx``. Both are refined once and the value
+    is that of a value-only call, see :func:`_pivoted_derivative`. Otherwise the chain is
+    factored once, by block elimination, for value and derivative, and the value differs
     from that of a value-only call by rounding.
-    The residual is a diagnostic and carries a zero derivative. ``lifted`` and
-    ``mats`` hold the same derivative matrices, lifted and one-dimensional; the
-    rule differentiates ``mats`` only. They are arguments rather than closures
+    The residual is a diagnostic and carries a zero derivative. With the block elimination
+    a derivative returns the residual of the whole chain instead, for the first source.
+    ``lifted`` and ``mats`` hold the same derivative matrices, lifted and
+    one-dimensional; the rule differentiates ``mats`` only. They are arguments rather than closures
     because a closed-over tracer cannot cross a ``lax.map`` under ``jax.grad``.
     """
     return _modes_by_collisionality(params, lifted, rhs_low, n_blocks)
@@ -691,11 +692,13 @@ tree_util.register_dataclass(MonoenergeticCase)
 class TransportResult:
     """Monoenergetic coefficients, retained modes, and solver diagnostics.
 
-    ``residual_l2`` is retained for API compatibility. It is the RMS residual
-    of the tail-eliminated system, not the residual of every original Legendre
-    block row. Below ``nu_hat = 1e-4`` in double precision, with the default
-    ``adjoint_window=None``, that system has four equations instead of three, see
-    ``docs/convergence.md``. Use ``schur_residual_l2`` for explicit new code and
+    ``residual_l2`` is retained for API compatibility. In a value-only call it is
+    the RMS residual of the tail-eliminated system, not the residual of every
+    original Legendre block row. With the default ``adjoint_window=None`` that system
+    has four equations instead of three below ``nu_hat = 1e-4`` in double precision,
+    and a solve under a derivative returns the RMS residual of the whole chain where
+    the block elimination runs, see ``docs/convergence.md``. Use
+    ``schur_residual_l2`` for explicit new code and
     :func:`ntx.audit_prepared_residuals` when a full-system residual is needed.
     """
 
@@ -711,7 +714,7 @@ class TransportResult:
 
     @property
     def schur_residual_l2(self) -> Array:
-        """RMS algebraic residual of the complete tail-eliminated system."""
+        """The same number as ``residual_l2``, see the class for what it covers."""
 
         return self.residual_l2
 
