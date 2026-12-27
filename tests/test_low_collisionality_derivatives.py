@@ -219,3 +219,124 @@ def test_a_batch_runs_only_the_rules_it_needs(factors, sweep, elimination, monke
         assert bool(_runs_of("_pivoted_derivative", patch, points)) == sweep
     with monkeypatch.context() as patch:
         assert bool(_runs_of("_eliminated_derivative", patch, points)) == elimination
+
+
+# D11, D31, D13, D33 and their derivatives by nu_hat and epsi_hat at epsi_hat = 1e-3 on a
+# 9x11x24 grid: the whole matrix solved with LAPACK's banded LU and refined with residuals in
+# extended precision. Moving every entry by one rounding unit changes them by less than 1e-6.
+REFERENCE = {
+    3e-7: (
+        [0.005170430311762542, -0.6907578610423492, 1.6261297218838193, 387252.7448995318],
+        [
+            [17187.404844426794, -10.320525787656184],
+            [-12626.68857205035, 1186.8286476580745],
+            [16864.75654461282, -1999.0981174322028],
+            [-1290276924483.6882, 78101388.42432153],
+        ],
+    ),
+    1e-6: (
+        [0.017008717625658098, -0.7041782079835018, 1.6430848411957295, 116422.57269683719],
+        [
+            [16538.35036161372, -33.528653665019725],
+            [-18731.87050567694, 1146.1205636882673],
+            [20931.394922437226, -1986.3299144725902],
+            [-115901322203.29028, 23120735.354324974],
+        ],
+    ),
+    1e-5: (
+        [0.10412429381244208, 0.09373305144151012, 0.12733164915314085, 12655.66022396297],
+        [
+            [4389.2780764892195, -148.01005391450602],
+            [64403.43951618458, -630.2963336780676],
+            [-120816.29452860483, 688.3022949549405],
+            [-1153398808.4045174, 1328306.6248368442],
+        ],
+    ),
+}
+
+
+def _prepared(grid=GRID):
+    return solver.prepare_monoenergetic_system(_surface(), grid)
+
+
+@pytest.mark.parametrize("nu", REFERENCE)
+def test_the_vjp_route_matches_a_dense_reference(nu):
+    values, derivatives = map(np.array, REFERENCE[nu])
+    prepared = _prepared(GridSpec(9, 11, 24))
+
+    def f(nu, epsi):
+        case = MonoenergeticCase(nu_hat=nu, epsi_hat=epsi)
+        return solver.solve_prepared_coefficient_vector_vjp(prepared, case)[:4]
+
+    got, pullback = jax.vjp(f, jnp.asarray(nu), jnp.asarray(1e-3))
+    gradient = np.array([pullback(row) for row in jnp.eye(4)], float)
+    size = abs(values[[0, 0, 0, 3]] * values[[0, 3, 3, 3]]) ** 0.5
+    assert np.max(abs(got - values) / np.maximum(abs(values), 1e-4 * size)) < 2e-7
+    floor = 1e-4 * size[:, None] / np.array([nu, 1e-3])
+    assert np.max(abs(gradient - derivatives) / np.maximum(abs(derivatives), floor)) < 2e-7
+
+
+@pytest.mark.parametrize(
+    ("field", "route"),
+    [
+        ("epsi_hat", "plain"),
+        *((f, r) for f in ("none", "epsi_hat", "er_hat") for r in ("jit", "vmap")),
+    ],
+)
+def test_the_vjp_route_is_the_default_solve(field, route):
+    prepared = _prepared()
+    nus = jnp.array([1e-7, 3e-6, np.nextafter(SWITCH, 0), SWITCH, np.nextafter(SWITCH, 1), 1e-2])
+    if route == "plain":  # compiles anew for every point
+        nus = nus[jnp.array([0, 3])]
+    count = len(nus)
+    cases = MonoenergeticCase(nus, **({} if field == "none" else {field: jnp.full(count, 1e-3)}))
+
+    def through(solve):
+        def both(case):
+            value, pullback = jax.vjp(lambda c: solve(prepared, c), case)
+            return value, jax.vmap(lambda row: pullback(row)[0])(jnp.eye(5))
+
+        if route == "vmap":
+            return jax.vmap(both)(cases)
+        run = jax.jit(both) if route == "jit" else both
+        each = [run(jax.tree.map(lambda v, i=i: v[i], cases)) for i in range(count)]
+        return jax.tree.map(lambda *v: jnp.stack(v), *each)
+
+    got = through(solver.solve_prepared_coefficient_vector_vjp)
+    want = through(solver.solve_prepared_coefficient_vector)
+    assert jax.tree.structure(got) == jax.tree.structure(want)  # no cotangent for a field not given
+    for a, b in zip(jax.tree.leaves(got), jax.tree.leaves(want), strict=True):
+        assert a.shape == b.shape == (count, 5) and np.isfinite(a).all()
+        assert np.max(abs(a - b) / np.maximum(abs(b), 1e-300)) < 1e-12
+
+
+def test_the_vjp_route_scales_the_field_and_has_no_forward_mode():
+    prepared = _prepared()
+    scale = prepared.geometry.transport_psi_scale
+
+    def f(**field):
+        case = MonoenergeticCase(1e-6, **field)
+        return solver.solve_prepared_coefficient_vector_vjp(prepared, case)[0]
+
+    by_er = jax.grad(lambda v: f(er_hat=v))(1e-3)
+    by_epsi = jax.grad(lambda v: f(epsi_hat=v))(1e-3 / scale)
+    assert by_er == pytest.approx(float(by_epsi / scale), rel=1e-9)
+    with pytest.raises(TypeError):
+        jax.jacfwd(lambda v: f(er_hat=v))(1e-3)
+
+
+@pytest.mark.parametrize("nu", [5e-5, 5e-3])
+def test_the_vjp_route_in_single_precision_is_the_default_solve(nu):
+    single = jax.tree.map(
+        lambda v: v.astype(jnp.float32) if v.dtype == jnp.float64 else v,
+        jax.tree.map(jnp.asarray, _surface()),
+    )
+    prepared = solver.prepare_monoenergetic_system(single, replace(GRID, dtype="float32"))
+    case = MonoenergeticCase(jnp.float32(nu), jnp.float32(1e-3))
+    routes = (
+        solver.solve_prepared_coefficient_vector_vjp,
+        solver.solve_prepared_coefficient_vector,
+    )
+    got, want = (jax.value_and_grad(lambda c, f=f: f(prepared, c)[0])(case) for f in routes)
+    for a, b in zip(jax.tree.leaves(got), jax.tree.leaves(want), strict=True):
+        assert a.dtype == jnp.float32 and np.array_equal(a, b)

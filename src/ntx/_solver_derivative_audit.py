@@ -12,14 +12,15 @@ from jax import Array, tree_util
 from ._solver import (
     MonoenergeticCase,
     PreparedMonoenergeticSystem,
+    _block_rule_coefficient_vector,
     _coefficient_mode_pullback,
+    _default_takes_block_elimination,
     _full_mode_relative_residual_norm,
     _full_mode_transpose_relative_residual_norm,
     _operator_context,
     _prepared_implicit_vjp_primal,
     _solve_factorized_adjoint,
     solve_prepared_coefficient_vector,
-    solve_prepared_coefficient_vector_vjp,
 )
 from .operators import source_modes
 
@@ -29,7 +30,12 @@ COEFFICIENT_NAMES = ("D11", "D31", "D13", "D33", "D33_spitzer")
 
 @dataclass(frozen=True)
 class PreparedDerivativeAuditResult:
-    """Residual and independent-gradient evidence for one scalar derivative."""
+    """Residual and independent-gradient evidence for one scalar derivative.
+
+    ``prepared_adjoint_gradient``, its error and both residuals belong to a separate
+    solve by block elimination. Where ``independent_adjoint_available`` is false they
+    are NaN and ``valid`` is false.
+    """
 
     primal_relative_residual: Array
     transpose_relative_residual: Array
@@ -46,6 +52,7 @@ class PreparedDerivativeAuditResult:
     parameter: str
     residual_tolerance: float
     gradient_tolerance: float
+    independent_adjoint_available: Array | bool = True
 
     def as_dict(self) -> dict[str, float | bool | str]:
         """Materialize the audit as JSON-friendly scalar metadata."""
@@ -64,6 +71,7 @@ class PreparedDerivativeAuditResult:
             "finite_difference_relative_error": float(self.finite_difference_relative_error),
             "finite_difference_step": float(self.finite_difference_step),
             "valid": bool(self.valid),
+            "independent_adjoint_available": bool(self.independent_adjoint_available),
             "residual_tolerance": self.residual_tolerance,
             "gradient_tolerance": self.gradient_tolerance,
         }
@@ -83,6 +91,7 @@ tree_util.register_dataclass(
         "finite_difference_relative_error",
         "finite_difference_step",
         "valid",
+        "independent_adjoint_available",
     ),
     meta_fields=(
         "coefficient",
@@ -105,9 +114,16 @@ def audit_prepared_coefficient_derivative(
 ) -> PreparedDerivativeAuditResult:
     """Audit one prepared coefficient derivative before accepting it as valid.
 
-    The audit compares direct reverse mode, forward mode, the factor-reusing
-    prepared adjoint, and a centered finite difference. It independently
-    evaluates the full primal and algebraic-transpose block equations.
+    The audit compares direct reverse mode, forward mode, an adjoint written out
+    by hand on stored factors of the block elimination, and a centered finite
+    difference. It evaluates the full primal and algebraic-transpose block
+    equations of that separate adjoint.
+
+    Below ``nu_hat = 1e-4`` in double precision the default solve uses another
+    elimination and this audit has no independent adjoint for it. There
+    ``independent_adjoint_available`` and ``valid`` are false, whatever the other
+    numbers are. ``valid`` is also false for a nu_hat stencil that reaches below
+    ``1e-4`` from above, and so for the default stencil at ``1e-4`` itself.
     For nu_hat the default step is 1e-4 times the collisionality. Both
     endpoints must be distinct from the center and strictly positive.
     An invalid stencil raises eagerly or marks a traced audit invalid.
@@ -133,7 +149,7 @@ def audit_prepared_coefficient_derivative(
 
     def adjoint_objective(parameter_value):
         varied = _case_with_parameter(case, parameter, parameter_value)
-        return solve_prepared_coefficient_vector_vjp(prepared, varied)[coefficient_index]
+        return _block_rule_coefficient_vector(prepared, varied)[coefficient_index]
 
     direct_reverse = jax.grad(direct_objective)(value)
     prepared_adjoint = jax.grad(adjoint_objective)(value)
@@ -146,6 +162,13 @@ def audit_prepared_coefficient_derivative(
         prepared,
         case,
         coefficient_index,
+    )
+    available = _default_takes_block_elimination(prepared, case.nu_hat)
+    lowest = value - step if parameter == "nu_hat" else case.nu_hat
+    one_rule = available & _default_takes_block_elimination(prepared, lowest)
+    prepared_adjoint, primal_residual, transpose_residual = (
+        jnp.where(available, v, jnp.nan)
+        for v in (prepared_adjoint, primal_residual, transpose_residual)
     )
     adjoint_error = _relative_scalar_error(prepared_adjoint, direct_reverse)
     forward_error = _relative_scalar_error(forward, direct_reverse)
@@ -162,6 +185,7 @@ def audit_prepared_coefficient_derivative(
     )
     valid = (
         stencil_ok
+        & one_rule
         & jnp.all(jnp.isfinite(values))
         & (primal_residual <= residual_tolerance)
         & (transpose_residual <= residual_tolerance)
@@ -185,6 +209,7 @@ def audit_prepared_coefficient_derivative(
         parameter=parameter,
         residual_tolerance=residual_tolerance,
         gradient_tolerance=gradient_tolerance,
+        independent_adjoint_available=available,
     )
 
 

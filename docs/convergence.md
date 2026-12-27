@@ -47,8 +47,10 @@ residuals to reach roundoff. Full-mode reconstruction scales as
 production diagnostic.
 
 Run that audit explicitly on a prepared system. Its `full_system_residual_l2`
-belongs to a separate solve that keeps all block factors, not to the modes of
-the production solve. `retained_mode_max_abs_error` compares the two:
+belongs to a separate block elimination that keeps all block factors, not to the
+modes of the production solve. Below `nu_hat = 1e-4` in double precision the
+production solve exchanges rows and this one doesn't, so its modes can have larger
+rounding errors there. `retained_mode_max_abs_error` compares the two:
 
 ```python
 from ntx import audit_prepared_residuals

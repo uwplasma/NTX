@@ -988,9 +988,49 @@ def solve_prepared_coefficient_vector_vjp(
     prepared: PreparedMonoenergeticSystem,
     case: MonoenergeticCase,
 ) -> Array:
-    """Coefficient-vector solve with an explicit custom-VJP contract point."""
+    """:func:`solve_prepared_coefficient_vector` for reverse mode in ``case`` only.
+
+    Value and gradient are those of :func:`solve_prepared_coefficient_vector`. Forward
+    mode through it raises, and ``prepared`` is held fixed.
+    """
 
     return solve_prepared_coefficient_vector(prepared, case)
+
+
+def _coefficient_vector_vjp_fwd(prepared, case):
+    """The default solve and its pullback in ``case``."""
+    return jax.vjp(lambda varied: solve_prepared_coefficient_vector(prepared, varied), case)
+
+
+def _coefficient_vector_vjp_bwd(prepared, pullback, coefficient_bar):
+    """Cotangent of ``case`` from the pullback of the default solve."""
+    del prepared
+    return pullback(coefficient_bar)
+
+
+solve_prepared_coefficient_vector_vjp.defvjp(
+    _coefficient_vector_vjp_fwd, _coefficient_vector_vjp_bwd
+)
+
+
+@partial(jax.custom_vjp, nondiff_argnums=(0,))
+def _block_rule_coefficient_vector(
+    prepared: PreparedMonoenergeticSystem,
+    case: MonoenergeticCase,
+) -> Array:
+    """The coefficients with an adjoint written out by hand, for the derivative audit only.
+
+    Value and gradient come from stored factors of the block elimination and share no
+    derivative rule with the default solve. They lose digits at low ``nu_hat``, so the
+    audit uses them only where the default solve takes the block elimination too.
+    """
+    return _block_rule_fwd(prepared, case)[0]
+
+
+def _default_takes_block_elimination(prepared: PreparedMonoenergeticSystem, nu_hat) -> Array:
+    """Whether the default solve at ``nu_hat`` is the block elimination."""
+    geometry_dtype = prepared.geometry.b.dtype  # that of the sources, which decides
+    return jnp.logical_or(geometry_dtype != jnp.float64, jnp.asarray(nu_hat) >= PIVOTED_BELOW_NU)
 
 
 def compile_prepared_solver(
@@ -1015,7 +1055,7 @@ def compile_prepared_solver(
     return solve
 
 
-def _solve_prepared_coefficient_vector_vjp_fwd(
+def _block_rule_fwd(
     prepared: PreparedMonoenergeticSystem,
     case: MonoenergeticCase,
 ) -> tuple[
@@ -1047,7 +1087,7 @@ def _solve_prepared_coefficient_vector_vjp_fwd(
     )
 
 
-def _solve_prepared_coefficient_vector_vjp_bwd(
+def _block_rule_bwd(
     prepared: PreparedMonoenergeticSystem,
     residuals: tuple[
         Array,
@@ -1119,10 +1159,7 @@ def _solve_prepared_coefficient_vector_vjp_bwd(
     return (MonoenergeticCase(nu_hat=nu_bar, epsi_hat=None, er_hat=None),)
 
 
-solve_prepared_coefficient_vector_vjp.defvjp(
-    _solve_prepared_coefficient_vector_vjp_fwd,
-    _solve_prepared_coefficient_vector_vjp_bwd,
-)
+_block_rule_coefficient_vector.defvjp(_block_rule_fwd, _block_rule_bwd)
 
 
 def _solve_prepared_coefficient_vector_raw(
@@ -1337,7 +1374,8 @@ def advise_adjoint_window(
     while the streaming coupling grows only like ``l``, so the chain contracts
     faster the higher one climbs, and the row where it starts contracting moves
     outward as collisions weaken. Use the value as a starting point and widen
-    it until the gradient stops moving.
+    it until the gradient stops moving. A solve with a window uses the block
+    elimination at every ``nu_hat``, and the estimate is about that one.
     """
 
     return solvax.localization_crossover_window(

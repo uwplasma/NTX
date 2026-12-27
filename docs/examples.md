@@ -553,8 +553,8 @@ gradients of the dense solve against centered finite differences for:
 - `D11` and `D33` sensitivities to a Boozer harmonic amplitude
 - `D11` and `D33` sensitivities to the radial electric field
 
-This is the validation baseline for the current prepared implicit-adjoint
-derivative implementation.
+The radial-field gradients use `solve_prepared_coefficient_vector_vjp(...)`, whose
+value and gradient are those of the default solve.
 
 ## 18. Prepared-Derivative Benchmark
 
@@ -566,8 +566,8 @@ This writes `docs/_static/derivative_path_benchmark.{png,pdf}` and compares:
 
 - direct reverse-mode through `solve_prepared_coefficient_vector(...)`
 - selective recomputation through `jax.checkpoint(...)`
-- the prepared custom-VJP path through
-  `solve_prepared_coefficient_vector_vjp(...)`
+- the derivative audit's factor-reusing adjoint of the block elimination, called
+  "prepared" in the figure. It isn't a public solve
 - forward mode and centered finite differences
 
 The artifact reports synchronized runtime, XLA temporary memory, independent

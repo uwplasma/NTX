@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark direct reverse-mode and prepared custom-VJP derivative paths."""
+"""Compare direct reverse mode with the derivative audit's factor-reusing adjoint."""
 
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ from ntx import (  # noqa: E402
     example_surface,
     prepare_monoenergetic_system,
     solve_prepared_coefficient_vector,
-    solve_prepared_coefficient_vector_vjp,
 )
 from ntx._checkout_paths import portable_path  # noqa: E402
+from ntx._solver import _block_rule_coefficient_vector  # noqa: E402
 from ntx.config import enable_x64  # noqa: E402
 
 GRID = GridSpec(7, 9, 6)
@@ -35,7 +35,7 @@ NU_HAT = 3.0e-4
 SCAN_SIZES = (1, 2, 4, 8, 16, 32)
 ER_MIN = 1.0e-6
 ER_MAX = 3.0e-3
-NU_MIN = 3.0e-5
+NU_MIN = 2.0e-4  # the factor-reusing adjoint is the audit's, for nu_hat of 1e-4 and above
 NU_MAX = 3.0e-3
 REPEATS = 3
 AUDIT_NU_HAT = (1.0e-3, 3.0e-3, 1.0e-2)
@@ -115,7 +115,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         )[3]
 
     def custom_scalar(er_hat):
-        return solve_prepared_coefficient_vector_vjp(
+        return _block_rule_coefficient_vector(
             prepared,
             MonoenergeticCase(nu_hat=NU_HAT, er_hat=er_hat),
         )[3]
@@ -127,7 +127,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         )[0]
 
     def custom_nu_scalar(nu_hat):
-        return solve_prepared_coefficient_vector_vjp(
+        return _block_rule_coefficient_vector(
             prepared,
             MonoenergeticCase(nu_hat=nu_hat, er_hat=ER_MIN),
         )[0]
@@ -278,7 +278,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         lw=2.3,
         marker="s",
         ms=5,
-        label="Prepared custom VJP",
+        label="Factor-reusing audit adjoint",
     )
     runtime_ax.set_xlabel("Scan size")
     runtime_ax.set_ylabel("Best-of-3 wall time [s]")

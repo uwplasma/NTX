@@ -153,11 +153,11 @@ from ntx import (
 )
 ```
 
-That is the contract point for the prepared implicit-adjoint derivative path:
-the forward solve remains the same, while the backward rule stays isolated from
-user-facing optimization scripts.
+`solve_prepared_coefficient_vector_vjp` returns the value and the gradient of
+`solve_prepared_coefficient_vector` at every `nu_hat`. It differentiates in the
+case only and in reverse mode only; forward mode through it raises.
 
-The low-level operator derivative used by this path is now test-gated directly:
+The low-level operator derivative used by the audit below is test-gated directly:
 `tests/test_operators.py` requires the hand-coded `dD_k/dnu_hat` and
 `dD_k/depsi_hat` blocks to match JAX differentiation of the assembled
 Legendre-space operator. This keeps the collisionality and radial-electric-field
@@ -195,8 +195,8 @@ the tangent equation is
 A f_p = s_p-A_p f.
 ```
 
-For a scalar coefficient or objective `J(f,p)`, NTX instead reuses the primal
-block factors to solve
+For a scalar coefficient or objective `J(f,p)`, the validity audit reuses the
+primal factors of the block elimination to solve
 
 ```{math}
 A^T\lambda=J_f,
@@ -228,11 +228,19 @@ if not bool(audit.valid):
 
 `valid` requires all of the following:
 
+- an independent adjoint, see below;
 - finite primal, adjoint, and derivative values;
 - full-system `||Af-s||/||s||` and `||A^T lambda-g||/||g||` below the requested
   residual tolerance;
 - prepared-adjoint, forward-mode, and centered-finite-difference gradients
   within the requested tolerance of direct reverse mode.
+
+The prepared adjoint is a separate solve by block elimination with a derivative
+rule written out by hand. The default solve takes another elimination below
+`nu_hat = 1e-4` in double precision, and the audit has no independent adjoint for
+it. There `independent_adjoint_available` and `valid` are `False`, and the prepared
+adjoint, its error and both residuals are NaN. `valid` is also `False` for a
+`nu_hat` stencil that reaches below `1e-4` from above.
 
 The default centered-difference step is
 `eps**(1/3) * max(abs(p), 1)`, which balances second-order truncation error
@@ -249,8 +257,8 @@ keeps the same prepared surface and coefficient derivatives, then compares:
 
 - direct reverse-mode through `solve_prepared_coefficient_vector(...)`,
 - selective recomputation through `jax.checkpoint(...)`,
-- the factor-reusing custom VJP through
-  `solve_prepared_coefficient_vector_vjp(...)`,
+- the audit's factor-reusing adjoint of the block elimination, called "prepared"
+  in the figure, at `nu_hat` above `1e-4`,
 - forward mode,
 - and centered finite differences.
 
