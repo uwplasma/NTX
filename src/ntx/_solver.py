@@ -1030,7 +1030,8 @@ def _block_rule_coefficient_vector(
 def _default_takes_block_elimination(prepared: PreparedMonoenergeticSystem, nu_hat) -> Array:
     """Whether the default solve at ``nu_hat`` is the block elimination."""
     geometry_dtype = prepared.geometry.b.dtype  # that of the sources, which decides
-    return jnp.logical_or(geometry_dtype != jnp.float64, jnp.asarray(nu_hat) >= PIVOTED_BELOW_NU)
+    nu_hat = jnp.asarray(nu_hat, dtype=prepared.grid.jax_dtype)  # as the solve compares it
+    return jnp.logical_or(geometry_dtype != jnp.float64, nu_hat >= PIVOTED_BELOW_NU)
 
 
 def compile_prepared_solver(

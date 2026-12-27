@@ -195,3 +195,44 @@ def test_the_audit_adjoint_agrees_with_the_default_solve_from_the_switch_on(prep
     )
     for a, b in ((default.nu_hat, own.nu_hat), (default.epsi_hat, own.epsi_hat)):
         assert (abs(a - b) <= 1e-8 * abs(a)).all()  # D33_spitzer has no epsi_hat: 0 and 0
+
+
+@pytest.mark.parametrize("traced", [False, True])
+def test_audit_judges_a_single_precision_nu_in_the_precision_of_the_grid(prepared_system, traced):
+    edge = jnp.float32(SWITCH)  # below 1e-4 once in double precision
+    above = jnp.nextafter(edge, jnp.float32(1))
+    assert float(edge) < SWITCH < float(above)
+
+    def by_field(nu):
+        case = MonoenergeticCase(nu, epsi_hat=1e-3)
+        return audit_prepared_coefficient_derivative(
+            prepared_system, case, parameter="epsi_hat", **LOOSE
+        )
+
+    run = jax.jit(by_field) if traced else by_field
+    low, high = run(edge), run(above)
+    assert not bool(low.independent_adjoint_available) and not bool(low.valid)
+    assert np.isnan([low.prepared_adjoint_gradient, low.primal_relative_residual]).all()
+    assert bool(high.independent_adjoint_available) and bool(high.valid)
+
+
+@pytest.mark.parametrize("traced", [False, True])
+def test_audit_rejects_a_single_precision_stencil_that_ends_at_the_switch(prepared_system, traced):
+    def by_nu(nu, step):
+        case = MonoenergeticCase(nu, epsi_hat=1e-3)
+        return audit_prepared_coefficient_derivative(
+            prepared_system,
+            case,
+            parameter="nu_hat",
+            finite_difference_step=step,
+            residual_tolerance=1.0,
+            gradient_tolerance=1.0,
+        )
+
+    run = jax.jit(by_nu) if traced else by_nu
+    edge = jnp.float32(SWITCH)
+    nu = 2 * edge
+    for step, valid in ((edge, False), (jnp.float32(0.5) * edge, True)):
+        assert nu - step == (edge if not valid else jnp.float32(1.5) * edge)
+        result = run(nu, step)
+        assert bool(result.independent_adjoint_available) and bool(result.valid) == valid
