@@ -1,7 +1,7 @@
 {
   "git": {
-    "commit": "f051fcda953eda1790760975555c2eaf97b1b518",
-    "branch": "regen/finite-beta-sfincs-artifacts"
+    "commit": "82702433524940e9cd594cadb80418ea40b805b3",
+    "branch": "docs/w7x-audit-current-numbers"
   },
   "environment": {
     "python": "3.13.16",
@@ -88,31 +88,226 @@
       "ntx_neopax_d33_mode": "spitzer"
     },
     "validation": {
-      "bootstrap_current_reference_scale": 31386372.43497639,
+      "bootstrap_current_reference_scale": 4583452.282737132,
       "bootstrap_current_errors": [
         {
           "grid": [
             13,
             17,
-            17
+            16
           ],
-          "max_relative_error": 103.79730848200063
+          "legendre_modes": 17,
+          "max_error_over_peak": 3.016894455523172,
+          "max_error_over_peak_rho": 0.8,
+          "max_relative_error": 158.5517951036995,
+          "max_relative_error_rho": 0.14,
+          "max_relative_error_reference_over_peak": -0.0030813057380728857,
+          "max_relative_error_above_tenth_of_peak": 5.751683443017936,
+          "small_current_relative_errors": [
+            {
+              "rho": 0.02,
+              "reference_over_peak": -0.027836778474196713,
+              "relative_error": 2.845003301524421
+            },
+            {
+              "rho": 0.04,
+              "reference_over_peak": -0.0510778548813421,
+              "relative_error": 3.072988918529578
+            },
+            {
+              "rho": 0.06,
+              "reference_over_peak": -0.06599841623199111,
+              "relative_error": 3.515833271560686
+            },
+            {
+              "rho": 0.08,
+              "reference_over_peak": -0.0698673926930954,
+              "relative_error": 4.342431876417092
+            },
+            {
+              "rho": 0.1,
+              "reference_over_peak": -0.06097225916061243,
+              "relative_error": 6.072297062863347
+            },
+            {
+              "rho": 0.12,
+              "reference_over_peak": -0.03861660396993467,
+              "relative_error": 11.188302006823845
+            },
+            {
+              "rho": 0.14,
+              "reference_over_peak": -0.0030813057380728857,
+              "relative_error": 158.5517951036995
+            },
+            {
+              "rho": 0.16,
+              "reference_over_peak": 0.044417021821001476,
+              "relative_error": 12.149789988997764
+            },
+            {
+              "rho": 1.0,
+              "reference_over_peak": 0.05027544033245889,
+              "relative_error": 1.3618562559589287
+            }
+          ],
+          "opposite_sign_rho": [
+            0.02,
+            0.04,
+            0.06,
+            0.08,
+            0.1,
+            0.12,
+            0.14,
+            0.56,
+            0.58,
+            0.6,
+            0.62,
+            0.64,
+            0.66,
+            0.68,
+            0.7000000000000001,
+            0.72,
+            0.74,
+            0.76,
+            0.78,
+            0.8,
+            0.8200000000000001,
+            0.84,
+            0.86,
+            0.88,
+            0.9,
+            0.92,
+            0.9400000000000001,
+            0.96,
+            0.98,
+            1.0
+          ],
+          "sign_change_brackets": [
+            [
+              0.54,
+              0.56
+            ]
+          ],
+          "reference_sign_change_brackets": [
+            [
+              0.14,
+              0.16
+            ]
+          ],
+          "max_error_over_peak_inside_table": 3.016894455523172
         },
         {
           "grid": [
             17,
             25,
-            33
+            32
           ],
-          "max_relative_error": 29.65084550836358
+          "legendre_modes": 33,
+          "max_error_over_peak": 0.46516710551474416,
+          "max_error_over_peak_rho": 0.76,
+          "max_relative_error": 47.42445825633208,
+          "max_relative_error_rho": 0.14,
+          "max_relative_error_reference_over_peak": -0.0030813057380728857,
+          "max_relative_error_above_tenth_of_peak": 1.170742284867714,
+          "small_current_relative_errors": [
+            {
+              "rho": 0.02,
+              "reference_over_peak": -0.027836778474196713,
+              "relative_error": 1.3600716370719224
+            },
+            {
+              "rho": 0.04,
+              "reference_over_peak": -0.0510778548813421,
+              "relative_error": 1.4281257659915563
+            },
+            {
+              "rho": 0.06,
+              "reference_over_peak": -0.06599841623199111,
+              "relative_error": 1.559994215789478
+            },
+            {
+              "rho": 0.08,
+              "reference_over_peak": -0.0698673926930954,
+              "relative_error": 1.805590948743286
+            },
+            {
+              "rho": 0.1,
+              "reference_over_peak": -0.06097225916061243,
+              "relative_error": 2.318579441106832
+            },
+            {
+              "rho": 0.12,
+              "reference_over_peak": -0.03861660396993467,
+              "relative_error": 3.8334054967510407
+            },
+            {
+              "rho": 0.14,
+              "reference_over_peak": -0.0030813057380728857,
+              "relative_error": 47.42445825633208
+            },
+            {
+              "rho": 0.16,
+              "reference_over_peak": 0.044417021821001476,
+              "relative_error": 3.0658720896522325
+            },
+            {
+              "rho": 1.0,
+              "reference_over_peak": 0.05027544033245889,
+              "relative_error": 0.11151788985841629
+            }
+          ],
+          "opposite_sign_rho": [
+            0.02,
+            0.04,
+            0.06,
+            0.08,
+            0.1,
+            0.12,
+            0.14
+          ],
+          "sign_change_brackets": [],
+          "reference_sign_change_brackets": [
+            [
+              0.14,
+              0.16
+            ]
+          ],
+          "max_error_over_peak_inside_table": 0.46516710551474416
         },
         {
           "grid": [
             25,
             25,
-            64
+            63
           ],
-          "max_relative_error": 0.018297079828848713
+          "legendre_modes": 64,
+          "max_error_over_peak": 0.0004086127467212063,
+          "max_error_over_peak_rho": 0.12,
+          "max_relative_error": 0.12782260372594179,
+          "max_relative_error_rho": 0.14,
+          "max_relative_error_reference_over_peak": -0.0030813057380728857,
+          "max_relative_error_above_tenth_of_peak": 0.002891671653379054,
+          "small_current_relative_errors": [
+            {
+              "rho": 0.14,
+              "reference_over_peak": -0.0030813057380728857,
+              "relative_error": 0.12782260372594179
+            }
+          ],
+          "opposite_sign_rho": [],
+          "sign_change_brackets": [
+            [
+              0.14,
+              0.16
+            ]
+          ],
+          "reference_sign_change_brackets": [
+            [
+              0.14,
+              0.16
+            ]
+          ],
+          "max_error_over_peak_inside_table": 0.0003938605223161611
         }
       ]
     },
@@ -9090,7 +9285,41 @@
     "precise_qs_ntx_neopax_max_interior_relative_error": 0.09954426865591719,
     "precise_qs_ntx_neopax_n_order": 2,
     "precise_qs_ntx_neopax_d33_mode": "spitzer",
-    "w7x_fine_grid_max_relative_error": 0.018297079828848713,
+    "w7x_fine_grid": {
+      "grid": [
+        25,
+        25,
+        63
+      ],
+      "legendre_modes": 64,
+      "max_error_over_peak": 0.0004086127467212063,
+      "max_error_over_peak_rho": 0.12,
+      "max_relative_error": 0.12782260372594179,
+      "max_relative_error_rho": 0.14,
+      "max_relative_error_reference_over_peak": -0.0030813057380728857,
+      "max_relative_error_above_tenth_of_peak": 0.002891671653379054,
+      "small_current_relative_errors": [
+        {
+          "rho": 0.14,
+          "reference_over_peak": -0.0030813057380728857,
+          "relative_error": 0.12782260372594179
+        }
+      ],
+      "opposite_sign_rho": [],
+      "sign_change_brackets": [
+        [
+          0.14,
+          0.16
+        ]
+      ],
+      "reference_sign_change_brackets": [
+        [
+          0.14,
+          0.16
+        ]
+      ],
+      "max_error_over_peak_inside_table": 0.0003938605223161611
+    },
     "derivative_max_relative_mismatch": 7.450705533816983e-07,
     "best_prepared_derivative_speedup": 2.556365498626675,
     "geometry_control_derivative_max_relative_mismatch": 0.00013455280378993353,

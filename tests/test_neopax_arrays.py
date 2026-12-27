@@ -397,6 +397,20 @@ def test_build_ntx_neopax_scan_from_surfaces_validates_shape_mismatches():
         )
 
 
+def test_database_takes_its_minor_radius_from_the_field():
+    """NEOPAX looks up at ``rho * a_b``: another minor radius reads the wrong surface."""
+    scan = load_neopax_reference_scan(ROOT / "tests" / "fixtures" / "sample_neopax_scan.h5")
+    field = SimpleNamespace(a_b=0.512)
+    mapped = scan_to_neopax_arrays(scan, field=field)
+
+    assert float(mapped.a_b) == field.a_b
+    assert jnp.allclose(mapped.Er_list, scan_to_neopax_arrays(scan, a_b=0.512).Er_list)
+    with pytest.raises(ValueError, match="either"):
+        scan_to_neopax_arrays(scan, a_b=1.0, field=field)
+    with pytest.raises(ValueError, match="either"):
+        scan_to_neopax_arrays(scan)
+
+
 def test_scan_to_neopax_arrays_matches_expected_scalings():
     surfaces = (example_surface(), example_surface())
     rho = jnp.asarray([0.25, 0.5])

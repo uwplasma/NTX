@@ -194,7 +194,7 @@ def build_payload() -> dict:
     fixed_field_ntx_neopax_error = max(
         float(errors["NTX+NEOPAX"]) for errors in fixed_field_case_errors.values()
     )
-    fine_w7x_error = w7x["bootstrap_current_errors"][-1]["max_relative_error"]
+    fine_w7x = w7x["bootstrap_current_errors"][-1]
     cpu_best = max(
         row["multiprocess_speedup_vs_serial"] for row in cpu["results"]
     )
@@ -518,7 +518,7 @@ def build_payload() -> dict:
             ),
             "precise_qs_ntx_neopax_n_order": fixed_field.get("ntx_neopax_n_order"),
             "precise_qs_ntx_neopax_d33_mode": fixed_field.get("ntx_neopax_d33_mode"),
-            "w7x_fine_grid_max_relative_error": fine_w7x_error,
+            "w7x_fine_grid": fine_w7x,
             "derivative_max_relative_mismatch": max(derivative["max_relative_mismatch"]),
             "best_prepared_derivative_speedup": max(derivative["speedup_prepared_vs_direct"]),
             "geometry_control_derivative_max_relative_mismatch": geometry_derivative[
@@ -1525,12 +1525,15 @@ def build_markdown(payload: dict) -> str:
         "",
         "## Validation",
         "",
-        "| Grid `(N_theta, N_zeta, N_xi)` | Max relative error |",
-        "| --- | ---: |",
+        "| Grid `(N_theta, N_zeta, N_xi)` | Largest error over the peak | Max relative error |",
+        "| --- | ---: | ---: |",
     ]
     for row in validation_rows:
         grid = tuple(row["grid"])
-        lines.append(f"| `{grid}` | {_format_float(row['max_relative_error'], scientific=True)} |")
+        lines.append(
+            f"| `{grid}` | {_format_float(row['max_error_over_peak'], scientific=True)} "
+            f"| {_format_float(row['max_relative_error'], scientific=True)} |"
+        )
 
     lines.extend(
         [
@@ -2218,10 +2221,17 @@ def build_claims_markdown(payload: dict) -> str:
                 "while species-current parity remains out of scope."
             ),
             (
-                "- W7-X imported-workflow bootstrap-current convergence reaches "
-                "a maximum relative error of "
-                f"`{claims['w7x_fine_grid_max_relative_error']:.3e}` on the fine "
-                "`25 x 25 x 64` grid."
+                "- On the finest grid, "
+                f"`{' x '.join(map(str, claims['w7x_fine_grid']['grid']))}`, the W7-X "
+                "imported-workflow bootstrap current differs from the stored table's by "
+                f"at most `{claims['w7x_fine_grid']['max_error_over_peak']:.1e}` of the "
+                "profile's peak. The largest relative error is "
+                f"`{claims['w7x_fine_grid']['max_relative_error']:.2f}` at "
+                f"`rho = {claims['w7x_fine_grid']['max_relative_error_rho']:.2f}`, where the "
+                "reference is "
+                f"`{abs(claims['w7x_fine_grid']['max_relative_error_reference_over_peak']):.1e}` "
+                "of its peak. This is agreement with the table at the same grid, not "
+                "convergence."
             ),
             (
                 "- The prepared implicit-adjoint derivative path matches direct "

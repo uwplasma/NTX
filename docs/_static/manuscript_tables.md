@@ -2,11 +2,11 @@
 
 ## Validation
 
-| Grid `(N_theta, N_zeta, N_xi)` | Max relative error |
-| --- | ---: |
-| `(13, 17, 17)` | 1.038e+02 |
-| `(17, 25, 33)` | 2.965e+01 |
-| `(25, 25, 64)` | 1.830e-02 |
+| Grid `(N_theta, N_zeta, N_xi)` | Largest error over the peak | Max relative error |
+| --- | ---: | ---: |
+| `(13, 17, 16)` | 3.017e+00 | 1.586e+02 |
+| `(17, 25, 32)` | 4.652e-01 | 4.742e+01 |
+| `(25, 25, 63)` | 4.086e-04 | 1.278e-01 |
 
 ## Monoenergetic Validation Summary
 
@@ -256,8 +256,8 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `f051fcda953eda1790760975555c2eaf97b1b518` |
-| Branch | `regen/finite-beta-sfincs-artifacts` |
+| Commit | `82702433524940e9cd594cadb80418ea40b805b3` |
+| Branch | `docs/w7x-audit-current-numbers` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |
 | NumPy | `2.5.5` |

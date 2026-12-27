@@ -274,8 +274,10 @@ The active acceptance target is:
   This is a warning-level stress gate; two successive refinements remain the
   research acceptance rule. The committed audit predates the correction of the
   VMEC mode labels (see the changelog) and has not been recomputed.
-- **W7-X rebuilt raw branch:** best observed maximum relative error
-  `<= 2e-2` against the frozen reference profile.
+- **W7-X rebuilt raw branch:** on the finest grid, the largest difference from
+  the stored table's current must stay `<= 1e-2` of the profile's peak, and the
+  largest relative error `<= 2e-2` where the current exceeds a tenth of the peak.
+  Both compare with the table at the same grid; they are no test of convergence.
 
 This gate is important because it validates the full path:
 
@@ -305,7 +307,8 @@ The current compact closure report records:
 - Redl fixed-field QA/QH maximum interior errors of `6.86e-2` and `4.06e-2`
 - NTX+NEOPAX fixed-field QA/QH total-current stress errors of `8.30e-2`
   and `9.95e-2`
-- rebuilt W7-X raw-branch integrated transfer error of `1.83e-2`
+- rebuilt W7-X raw-branch integrated transfer error of `4.1e-4` of the peak
+  current, `2.9e-3` relative where the current exceeds a tenth of the peak
 
 Those numbers are intentionally interpreted together. The fixed-field stress
 case compares a reduced momentum-restoring closure built from monoenergetic

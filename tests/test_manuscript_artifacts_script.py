@@ -207,7 +207,7 @@ def test_build_manuscript_artifacts_script_writes_outputs(tmp_path):
     assert "| Commit |" in markdown
     assert "monoenergetic validation-summary gate" in claims
     assert "fixed-field precise-QS benchmark" in claims
-    assert "W7-X imported-workflow bootstrap-current convergence" in claims
+    assert "agreement with the table at the same grid, not convergence" in claims
     assert "three-harmonic geometry-control derivative stress benchmark" in claims
     assert "file-backed Boozer and VMEC geometry-control derivative stress benchmark" in claims
     assert "boundary-projected `vmex -> booz_xform_jax -> NTX`" in claims

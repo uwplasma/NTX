@@ -43,7 +43,7 @@ def test_build_closure_validation_report_writes_outputs(tmp_path):
     )
     assert payload["precise_qs"]["qa"]["Redl"] <= 1.0e-1
     assert payload["fixed_field_diagnostics"]["qa"]["current_total"] <= 1.0e-1
-    assert payload["w7x_transfer"]["raw_branch_error"] <= 2.0e-2
+    assert payload["w7x_transfer"]["raw_branch_error_over_peak"] <= 1.0e-2
     assert "Closure Validation Report" in markdown
     assert "W7-X integrated transfer" in markdown
     assert "Fixed-field closure diagnostics" in markdown

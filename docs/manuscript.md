@@ -213,7 +213,7 @@ examples.
 33. `bootstrap_current_from_vmec_or_boozmn.{png,pdf}`
    - NTX-only reduced bootstrap-current response profile from VMEC/Boozer input
 34. `bootstrap_current_reference_audit_w7x.{png,pdf}`
-   - W7-X imported-workflow bootstrap-current convergence audit
+   - W7-X imported-workflow bootstrap current against the stored table
 35. `performance_scaling_smoke.{png,pdf,json}`
    - CPU/GPU scaling on the repository smoke grid
 36. `performance_scaling_heavy.{png,pdf,json}`
@@ -285,7 +285,7 @@ Together these figures cover:
 - a low-dimensional multi-parameter version of that optimization
 - a self-consistent transport-relaxation view of the same closure
 - a primitive-profile transport view with positive density and temperature updates
-- a W7-X imported-workflow convergence figure
+- a W7-X imported-workflow figure against the stored table
 - practical performance guidance
 - prepared-geometry and compiled-solver reuse guidance for optimization workloads
 
@@ -304,7 +304,7 @@ docs/_static/manuscript_claims.md
 ```
 
 These artifacts collect the current NTX commit, software environment, the
-validated W7-X convergence numbers, derivative benchmark summaries,
+W7-X differences from the stored table, derivative benchmark summaries,
 production-grid CPU/GPU performance and strong-scaling tables,
 geometry-control derivative stress metrics,
 finite-beta bootstrap-current stress and closure-localization metrics,
@@ -526,7 +526,7 @@ derived monoenergetic forces rather than a noisy iteration trace.
 
 ![Primitive profile transport](_static/primitive_profile_transport.png)
 
-## W7-X Bootstrap-Current Convergence Figure
+## W7-X Bootstrap-Current Audit Figure
 
 ```bash
 python examples/bootstrap_current_reference_audit_w7x.py
@@ -541,9 +541,14 @@ docs/_static/bootstrap_current_reference_audit_w7x.json
 ```
 
 Use this figure when the paper needs an explicit W7-X imported-workflow
-bootstrap-current convergence panel alongside the NTX-only methods figures.
+bootstrap-current panel alongside the NTX-only methods figures. The figure shows agreement with the stored table at the same grid, not convergence.
+On `25x25x63` (highest Legendre degree 63) the current differs from the table's by at
+most `4.1e-4` of the profile's peak. The two finest grids still differ by `0.47` of the
+peak, and at `nu/v = 1e-5` single `D13` values change by a factor of 14 to 43, or change
+sign, on grids up to `41x41x127`. The largest relative error, `0.13`, is at `rho = 0.14`,
+where the table's current is `-0.3 %` of its peak and close to its sign change.
 
-![W7-X bootstrap-current convergence](_static/bootstrap_current_reference_audit_w7x.png)
+![W7-X bootstrap current against the stored table](_static/bootstrap_current_reference_audit_w7x.png)
 
 ## Angular Oversampling Figure
 
