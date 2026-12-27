@@ -39,6 +39,7 @@ from jax import Array
 from jax.scipy.special import erf
 
 from ._interp import interp1d
+from .geometry import VmecSurface
 from .grids import GridSpec
 from .solver import solve_monoenergetic_scan
 from .vmex_backend import surfaces_from_vmex_state
@@ -184,7 +185,7 @@ def _axisymmetric(surface) -> bool:
     nonaxi = np.asarray(surface.n) != 0
     try:
         amp = np.abs(np.asarray(surface.b_cos))
-        if surface.b_sin is not None:
+        if getattr(surface, "b_sin", None) is not None:  # a VMEC surface has none
             amp = np.maximum(amp, np.abs(np.asarray(surface.b_sin)))
     except jax.errors.TracerArrayConversionError:
         return not nonaxi.any()
@@ -300,7 +301,10 @@ class ElectronRoot:
         return self.tables_from_surfaces(surfaces)
 
     def tables_from_surfaces(self, surfaces) -> Array:
-        """``log10 D11`` over ``(surface, species, energy node, field)``, a surface per ``rho``."""
+        """``log10 D11`` over ``(surface, species, energy node, field)``, a surface per ``rho``.
+
+        A surface is a Boozer surface with this object's ``psi_p`` or a VMEC surface.
+        """
         tables = []
         for surface, ax in zip(surfaces, self.axes, strict=True):
             try:
@@ -314,6 +318,8 @@ class ElectronRoot:
             except jax.errors.TracerArrayConversionError:
                 pass
             eh = jnp.asarray(ax.e_hat).reshape(-1, len(ax.er))
+            if isinstance(surface, VmecSurface):
+                eh = eh * self.psi_p  # its radial coordinate is s, not the toroidal flux
             nu = jnp.broadcast_to(jnp.asarray(ax.nu_hat).reshape(-1, 1), eh.shape)
             d11 = solve_monoenergetic_scan(surface, self.grid, nu, epsi_hat=eh)["D11"]
             tables.append(jnp.log10(jnp.maximum(d11, 1.0e-300)).reshape(ax.e_hat.shape))
