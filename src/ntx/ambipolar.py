@@ -210,12 +210,13 @@ class ElectronRoot:
     search ``[-e_max, e_max]`` are ``-dPhi/ds`` in volts; ``e_max`` also sets
     the field axis of the ``D11`` tables.
 
-    The default grid ``GridSpec(9, 9, 40)`` is coarse: a component of the root
-    gradient can reverse sign under grid refinement. In one QI case the
-    derivative of the root with respect to the boundary coefficient
-    ``RBC(n=1, m=1)`` is +1480 kV per metre there, -104 on ``(15, 15, 40)`` and
-    -115 on ``(21, 21, 40)``. Check the gradient itself on finer grids;
-    :meth:`convergence_check` compares roots only.
+    The default grid ``GridSpec(9, 9, 40)`` is the fast choice inside an
+    optimization. Check root gradients on finer grids, because a component can
+    reverse sign. In one QI case the derivative of the root with respect to the
+    boundary coefficient ``RBC(n=1, m=1)`` is +1480 kV per metre on the default
+    grid, -104 on ``(15, 15, 40)`` and -115 on ``(21, 21, 40)``.
+    :meth:`convergence_check` compares roots only. ``docs/profiles.md`` lists
+    the error of ``D11`` on W7-X for four grids.
     """
 
     def __init__(
