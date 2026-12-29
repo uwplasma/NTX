@@ -7,13 +7,17 @@ scan driver that repeats this over a parameter sweep lives in _solver_scan.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import warnings
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, cast
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import solvax
 from jax import Array, core, tree_util
 from solvax import (
@@ -25,7 +29,7 @@ from solvax import (
 
 from .config import enable_x64, geometry_precision_matches
 from .geometry import BoozerSurface, GeometryOnGrid, VmecSurface, geometry_on_grid
-from .grids import GridSpec
+from .grids import GridSpec, flatten_fs
 from .operators import (
     OperatorContext,
     apply_nullspace_condition,
@@ -244,6 +248,90 @@ def _implicit_modes_jvp(n_blocks, primals, tangents):
     )
     keep = rhs_low.shape[0]
     return (x[:keep], residual), (dx[:keep], jnp.zeros_like(residual))
+
+
+# --- _solver_accuracy: Telling the user when a solve lost too many digits. ---
+
+#: Largest accepted estimate of the relative error of a coefficient.
+ERROR_LIMIT = 1e-3
+
+_held_errors: ContextVar[list[tuple[Any, Any]] | None] = ContextVar("held_errors", default=None)
+
+
+def _estimated_error(
+    ctx: OperatorContext, f1_modes: Array, f3_modes: Array, rhs_low: Array, coefficients: Array
+) -> Array:
+    """Estimate the largest relative error among ``D11, D31, D13, D33``.
+
+    The error of a coefficient is the residual of the solve weighted with the
+    adjoint solution. That solution is the computed one with the sign of the odd
+    Legendre modes turned, exactly at zero electric field and approximately at a
+    finite one. Rows 0 and 1 are used, the ones the three retained modes determine.
+    Each error is divided by ``max(|D|, 1e-4 sqrt(D11 D33))``. Close to a zero of
+    ``D13`` or ``D31`` the estimate is therefore no bound on the error relative to
+    the coefficient itself. Rounding in the assembled matrix and sources and the
+    error of the grid are left out.
+    """
+    geom, grid = ctx.geometry, ctx.geometry.grid
+    params, modes, rhs, values = jax.lax.stop_gradient(
+        (block_parameters(ctx), jnp.stack((f1_modes, f3_modes), axis=-1), rhs_low, coefficients)
+    )
+    mats = (grid.dtheta_matrix, grid.dzeta_matrix)
+    residual = _chain_apply(params, mats, modes)[:2] - rhs[:2]
+    average = geom.jacobian / geom.volume_prime * grid.dtheta * grid.dzeta
+    weight = flatten_fs(jnp.broadcast_to(average, geom.b.shape))
+    signs = jnp.asarray([2.0, -2.0 / 3.0], dtype=modes.dtype)  # (-1)^k 2 / (2 k + 1)
+    error = jnp.einsum("k,kni,knj,n->ij", signs, modes[:2], residual, weight)
+    scale = jnp.stack([1.0 / jnp.asarray(geom.coefficient_psi_scale), 1.0 / jnp.asarray(geom.b0)])
+    error = jnp.abs(jax.lax.stop_gradient(error * scale[:, None] * scale[None, :]))
+    error = jnp.stack([error[0, 0], error[1, 0], error[0, 1], error[1, 1]])
+    floor = 1e-4 * jnp.sqrt(jnp.abs(values[0])) * jnp.sqrt(jnp.abs(values[3]))
+    size = jnp.maximum(jnp.abs(values[:4]), floor)
+    return jnp.max(jnp.where(error == 0.0, 0.0, error / size))
+
+
+@contextmanager
+def _hold_errors() -> Iterator[list[tuple[Any, Any]]]:
+    """Collect the estimates of the solves inside, so that one call gives one warning."""
+    held: list[tuple[Any, Any]] = []
+    token = _held_errors.set(held)
+    try:
+        yield held
+    finally:
+        _held_errors.reset(token)
+
+
+def _warn_if_inaccurate(nu_hat, error) -> None:
+    """Warn once for this call if any point is above :data:`ERROR_LIMIT` or not finite.
+
+    Under a transformation the comparison runs on the host. A user's own ``vmap``
+    of a single solve then warns per point.
+    """
+    held = _held_errors.get()
+    if held is not None:
+        held.append((nu_hat, error))
+    elif isinstance(nu_hat, core.Tracer) or isinstance(error, core.Tracer):
+        jax.debug.callback(_report_accuracy, nu_hat, error)
+    else:
+        _report_accuracy(nu_hat, error)
+
+
+def _report_accuracy(nu_hat, error) -> None:
+    """Compare on the host and warn with the number of bad points and the worst one."""
+    error = np.asarray(error)
+    nu = np.broadcast_to(np.asarray(nu_hat), error.shape).ravel()
+    error = error.ravel()
+    bad = ~(error <= ERROR_LIMIT)  # not finite counts as bad
+    if bad.any():
+        worst = int(np.argmax(np.where(np.isnan(error), np.inf, error)))
+        warnings.warn(
+            f"NTX coefficients may be wrong at {bad.sum()} of {bad.size} points: the estimated "
+            f"relative error reaches {error[worst]:.1e} at nu_hat = {nu[worst]:.3g} "
+            f"(limit {ERROR_LIMIT:.0e}). Rounding errors grow as nu_hat falls. "
+            "Check these points before you use them.",
+            RuntimeWarning,
+            stacklevel=3,
+        )
 
 
 def _factorize_prepared_modes(
@@ -679,9 +767,9 @@ def solve_prepared(
     :func:`ntx.advise_adjoint_window`. It has no effect on a forward solve.
     """
 
-    return transport_result_from_arrays(
-        _solve_prepared_arrays(prepared, case, adjoint_window=adjoint_window)
-    )
+    values = _solve_prepared_arrays(prepared, case, adjoint_window=adjoint_window)
+    _warn_if_inaccurate(case.nu_hat, values[11])
+    return transport_result_from_arrays(values)
 
 
 def solve_prepared_internal(
@@ -691,6 +779,7 @@ def solve_prepared_internal(
     """Solve one prepared monoenergetic case and return `(Dij, f, s)` low-order arrays."""
 
     values = _solve_prepared_arrays(prepared, case)
+    _warn_if_inaccurate(case.nu_hat, values[11])
     result = transport_result_from_arrays(values)
     dij = _monoenergetic_matrix(result.D11, result.D31, result.D13, result.D33)
     return dij, values[9], values[10]
@@ -741,11 +830,13 @@ def solve_prepared_coefficient_vector(
 ) -> Array:
     """Return the coefficient vector `[D11, D31, D13, D33, D33_spitzer]`."""
 
-    return _solve_prepared_coefficient_vector_raw(
+    values = _solve_prepared_coefficient_vector_raw(
         prepared,
         case.nu_hat,
         case.resolved_epsi_hat(prepared.geometry.transport_psi_scale),
     )
+    _warn_if_inaccurate(case.nu_hat, values[5])
+    return values[:5]
 
 
 @partial(jax.custom_vjp, nondiff_argnums=(0,))
@@ -773,7 +864,9 @@ def compile_prepared_solver(
 
     def solve(case: MonoenergeticCase) -> TransportResult:
         epsi_hat = case.resolved_epsi_hat(prepared.geometry.transport_psi_scale)
-        return transport_result_from_arrays(compiled(case.nu_hat, epsi_hat))
+        values = compiled(case.nu_hat, epsi_hat)
+        _warn_if_inaccurate(case.nu_hat, values[11])
+        return transport_result_from_arrays(values)
 
     return solve
 
@@ -895,7 +988,7 @@ def _solve_prepared_coefficient_vector_raw(
     *,
     adjoint_window: int | None = None,
 ) -> Array:
-    """Solve and return the coefficients stacked as one array.
+    """Solve and return the coefficients and their estimated error stacked as one array.
 
     A single array output is what custom_vjp requires; the named unpacking
     happens above this level.
@@ -903,7 +996,7 @@ def _solve_prepared_coefficient_vector_raw(
     values = _solve_prepared_arrays_from_values(
         prepared, nu_hat, epsi_hat, adjoint_window=adjoint_window
     )
-    return jnp.stack(values[:5])
+    return jnp.stack((*values[:5], values[11]))
 
 
 def _solve_prepared_arrays(
@@ -958,6 +1051,8 @@ def _solve_prepared_arrays_from_values(
         adjoint_window,
     )
     d11, d31, d13, d33, d33_spitzer = coefficients_from_modes(geom, f1_modes, f3_modes, ctx.nu_hat)
+    rhs_low = jnp.stack((s1[:3], s3[:3]), axis=-1)
+    coefficients = jnp.stack((d11, d31, d13, d33))
     return (
         d11,
         d31,
@@ -970,6 +1065,7 @@ def _solve_prepared_arrays_from_values(
         onsager_error(d31, d13),
         _stack_internal_systems(f1_modes, f3_modes),
         _stack_internal_systems(s1[:3], s3[:3]),
+        _estimated_error(ctx, f1_modes, f3_modes, rhs_low, coefficients),
     )
 
 

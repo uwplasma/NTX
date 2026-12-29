@@ -270,9 +270,8 @@ collisionality. NTX therefore follows the same practical logic:
 
 The block elimination does not exchange rows between Legendre modes, so rounding
 errors grow as `nu_hat` falls and as the grid is refined. `D13` loses digits first,
-then `D31`, while `D33` and `D11` degrade later. No message is printed when this happens. The table gives
-the largest error found in double precision, against an elimination with pivoting
-on the same grid:
+then `D31`, while `D33` and `D11` degrade later. The table gives the largest
+difference from an elimination with pivoting on the same grid, in double precision:
 
 | `nu_hat` | 13x15x48 | 17x25x64 | 25x25x63 | 25x41x100 |
 | --- | --- | --- | --- | --- |
@@ -281,17 +280,22 @@ on the same grid:
 | 1e-6 to 1e-5 | 8e-3 | above 1 | 6e-6 | above 1 |
 | 1e-7 to 1e-6 | 2e-2 | above 1 | 2e-4 | above 1 |
 
-Each error is divided by the larger of `|D|` and `1e-4 sqrt(|D11 D33|)`.
+Each difference is divided by the larger of `|D|` and `1e-4 sqrt(|D11 D33|)`.
 Grids are `n_theta` x `n_zeta` x `n_xi`. The numbers come from 650 points at zero
 and finite electric field, on analytic Boozer surfaces and a few VMEC surfaces. The
 25x25x63 column holds VMEC surfaces at zero field only. Another surface can do
 better or worse.
 
-- At `nu_hat` of 1e-4 and above, rounding errors were at most 4e-6 at every tested point.
+- At `nu_hat` of 1e-4 and above, the difference was at most 4e-6 at every tested point.
 - Between 1e-5 and 1e-4, check `D13` and `D31` on fine grids.
 - Below 1e-5, do not use `D13` or `D31` from a fine grid without a check.
 
-Two checks help at low `nu_hat`:
+Every solve and scan estimates these errors and warns once per call when a
+coefficient may be off by more than `1e-3`, with the same scale as in the table.
+The estimate covers the solve only. It leaves out rounding in the assembled matrix
+and sources, and the error of a coarse grid.
+
+Two more checks help at low `nu_hat`:
 
 1. At zero electric field `D31 = -D13` holds on every surface, sign included. A
    large `|D13 + D31|` there, returned as `onsager_residual`, means that the values are
