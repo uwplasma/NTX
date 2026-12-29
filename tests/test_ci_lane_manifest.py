@@ -43,7 +43,6 @@ def test_new_benchmark_examples_are_not_in_core_lane():
 
     benchmark_examples = {
         "tests/test_boundary_forward_mode_current_derivative_benchmark_example.py",
-        "tests/test_explicit_relaxed_boundary_current_derivative_benchmark_example.py",
         "tests/test_file_backed_geometry_control_derivative_benchmark_example.py",
         "tests/test_geometry_control_derivative_benchmark_example.py",
     }

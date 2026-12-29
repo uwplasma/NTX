@@ -51,11 +51,9 @@ test name, and then every test in it must be listed.
 
 ## Opt-In Tests
 
-The two boundary-gradient tests need checkouts of VMEX, `booz_xform_jax` and NEOPAX next to
+The boundary-gradient test needs checkouts of VMEX, `booz_xform_jax` and NEOPAX next to
 NTX, or named in `VMEX_ROOT`, `BOOZ_XFORM_JAX_ROOT` and `NEOPAX_ROOT`. NEOPAX must have the
-interface it had until March 2026. The explicit-relaxed test also needs a VMEX that still has
-the explicit relaxation, and does not run with the current one. Run them after a change of the
-boundary or adjoint code:
+interface it had until March 2026. Run it after a change of the boundary or adjoint code:
 
 ```bash
 NTX_RUN_HEAVY_BOUNDARY_EXAMPLES=1 \

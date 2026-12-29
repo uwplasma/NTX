@@ -208,7 +208,6 @@ The scripts live in [`examples/`](../examples) and are described in [examples](e
 - `cross_code_conversion.py`
 - `derivative_audit.py`
 - `derivative_path_benchmark.py`
-- `explicit_relaxed_boundary_current_derivative_benchmark.py`
 - `file_backed_geometry_control_derivative_benchmark.py`
 - `geometry_control_derivative_benchmark.py`
 - `neopax_autodiff_profiles.py`

@@ -95,7 +95,7 @@ The tests compare the solver with identities, finer grids, other routes and publ
 | --- | --- |
 | NEO-2, W7-X coefficients at zero electric field | `D11*` within 7 %, `D33*` within 1.6 % |
 | DKES, HELIAS reactor at `cmul >= 1e-3` | `D33*` within 0.3 %, `D11*` within 6.7 % in the median and 19.3 % at worst |
-| Finer grid at `nu_hat = 1e-4` | all coefficients within 0.65 % |
+| `27x31x200` against the plotted `21x25x140`, `nu_hat = 1e-4` | all coefficients within 0.65 % |
 
 Details are in [validation](docs/validation.md).
 

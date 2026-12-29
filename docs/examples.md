@@ -47,8 +47,8 @@ For many cases on one surface use `compile_prepared_scan_solver(...)`, see
 python examples/validation_summary.py
 ```
 
-Coefficients over collisionality, the Onsager difference and the convergence in Legendre
-modes, on a DKES-style and a VMEC surface. The picture is on the
+Coefficients over collisionality, the Onsager difference and the error against the number of
+Legendre modes, on a DKES-style surface and a VMEX equilibrium. It takes about one minute. The picture is on the
 [validation](validation.md) page.
 
 ## 5. Bootstrap Current From VMEC Or Boozer Files
@@ -91,13 +91,12 @@ The first recovers a Boozer harmonic from transport data. The others compare JAX
 derivatives with central differences and with the prepared adjoint. They are explained on the
 [autodiff](autodiff.md) page.
 
-Two more scripts differentiate from the plasma boundary to the current. They need checkouts
+One more script differentiates from the plasma boundary to the current. It needs checkouts
 of VMEX, `booz_xform_jax` and NEOPAX in the versions named under
 [opt-in tests](testing.md#opt-in-tests):
 
 ```bash
 python examples/boundary_forward_mode_current_derivative_benchmark.py
-python examples/explicit_relaxed_boundary_current_derivative_benchmark.py
 ```
 
 ## 8. Profile Fits And Uncertainty

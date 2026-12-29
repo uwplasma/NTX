@@ -45,7 +45,6 @@ HEAVY_EXAMPLES_DERIVATIVES: tuple[str, ...] = (
 
 HEAVY_EXAMPLES_BOUNDARY: tuple[str, ...] = (
     "tests/test_boundary_forward_mode_current_derivative_benchmark_example.py",
-    "tests/test_explicit_relaxed_boundary_current_derivative_benchmark_example.py",
 )
 
 HEAVY_EXAMPLES_PUBLICATION: tuple[str, ...] = (

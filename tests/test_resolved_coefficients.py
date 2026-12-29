@@ -35,3 +35,5 @@ def test_low_collisionality_coefficients_are_converged_to_one_percent(name):
     for key, reference in zip(("D11", "D13", "D31", "D33"), REFERENCE[name], strict=True):
         error = abs(float(getattr(result, key)) / reference - 1.0)
         assert error < 1.0e-2, (key, error)  # NaN fails
+    onsager = abs(float(result.D13) + float(result.D31)) / abs(float(result.D13))
+    assert onsager < 1.0e-4  # NaN fails

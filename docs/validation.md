@@ -27,7 +27,16 @@ python examples/validation_summary.py
 ```
 
 The figure shows `D11`, `D13` and `D33` over collisionality, the Onsager difference and the
-convergence in the number of Legendre modes, on a DKES-style and a VMEC surface.
+error against the number of Legendre modes, on a DKES-style surface and on a VMEX
+equilibrium. The plotted grid is `21x25x140` and the field is `er_hat = 1e-3`. Against
+`27x31x200` at `nu_hat = 1e-4` its error is `0.65 %` on the DKES-style surface and `0.37 %`
+on the VMEC surface. `tests/test_resolved_coefficients.py` repeats this on both surfaces and
+allows `1 %`. A separate run on the finer grid gave less than `0.14 %` at the other nine
+collisionalities.
+
+The two surfaces use different radial coordinates, `r` for DKES and `s` for VMEC, so the
+sizes of `D11` and `D13` in panels (a) and (b) can't be compared. The VMEC surface is
+`s = 2.5/12` of `tests/fixtures/wout_vmex_seed_nfp2_ns13.nc`.
 
 ![Monoenergetic validation summary](_static/validation_summary.png)
 

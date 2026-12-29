@@ -23,6 +23,7 @@ from ntx import (
 )
 
 VACUUM_WOUT = Path(__file__).parent / "fixtures" / "wout_vmex_seed_nfp2_ns13.nc"
+FORCE_TOLERANCE = 1.0e-12  # FTOL_ARRAY of the input below
 FINITE_BETA_INPUT = """&INDATA
   DELT = 0.9
   TCON0 = 2.0
@@ -60,6 +61,9 @@ def _finite_beta_wout(directory: Path) -> Path:
     wout = vmex.wout_from_result(inp=vmec_input, result=vmex.solve_multigrid(vmec_input))
     output = directory / "wout_finite_beta.nc"
     vmex.write_wout(output, wout)
+    with Dataset(output) as handle:
+        residuals = {name: float(handle[name][...]) for name in ("fsqr", "fsqz", "fsql")}
+    assert all(value <= FORCE_TOLERANCE for value in residuals.values()), residuals  # NaN fails
     return output
 
 

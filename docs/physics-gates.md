@@ -25,6 +25,7 @@ uses stored numbers, and it says so.
 `test_resolved_coefficients.py` solves two surfaces at `nu_hat = 1e-4` and `er_hat = 1e-3`
 on a `21 x 25 x 140` grid. All four coefficients must stay within 1 % of the values from a
 `27 x 31 x 200` grid. The measured differences are at most 0.65 %.
+The relative Onsager difference must stay below `1e-4`.
 
 ## Geometry Routes
 
@@ -44,10 +45,9 @@ on a `21 x 25 x 140` grid. All four coefficients must stay within 1 % of the val
 | Certified adjoint window bounds the real gradient error | the chosen `rtol` | `test_certified_adjoint_window.py` |
 | Optimization of the weighted bootstrap response gains at least the baseline | `>= 1` | `test_bootstrap_current_optimization_example.py` |
 | Boundary to current, forward mode | `1e-5` | `test_boundary_forward_mode_current_derivative_benchmark_example.py` |
-| Boundary to current with relaxed equilibria | `1e-4` | `test_explicit_relaxed_boundary_current_derivative_benchmark_example.py` |
 
-The two boundary tests need checkouts of VMEX, `booz_xform_jax` and NEOPAX and are not run
-in CI. The explicit-relaxed one does not run with the current VMEX. See [testing](testing.md#opt-in-tests).
+The boundary test needs checkouts of VMEX, `booz_xform_jax` and NEOPAX and is not run in CI.
+See [testing](testing.md#opt-in-tests).
 
 ## Other Codes
 
