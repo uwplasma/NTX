@@ -16,7 +16,7 @@ case, which the derivative audits need for `jax.jacfwd`. With
 three times as many. On `GridSpec(15, 37, 160)` in float64 that is 0.4 and 1.2 GB per
 solve. A gradient compiled with `nu_hat` as an input reserves the larger amount, see
 [Resolution and convergence](convergence.md#residual-semantics). A reverse pass through
-a scan holds the factors of the block elimination for every point of the scan.
+a scan reserves this for every point of the scan.
 `residual_l2` has a zero derivative. Which rows it covers depends on the rule.
 
 Passing a window opts into the bounded reverse pass. It retains

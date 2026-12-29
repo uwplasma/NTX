@@ -118,7 +118,7 @@ def test_the_switch_is_exact(nu, monkeypatch):
 
 @pytest.mark.parametrize("window", [None, 5])
 def test_a_window_keeps_the_block_elimination(window, monkeypatch):
-    """With a window the switch changes nothing; without one it does."""
+    """With a window the switch changes nothing. Without one it does."""
     prepared = prepare_monoenergetic_system(_surface(), GRID)
     case = MonoenergeticCase(nu_hat=1e-7, epsi_hat=1e-4)
 
