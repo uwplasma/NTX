@@ -86,15 +86,15 @@ pitch angle produces the block-tridiagonal system.
 
 ## Validation
 
-The tests compare the solver with identities, finer grids, other routes and published values. [Physics gates](docs/physics-gates.md) lists the checks, their limits
-and what is not covered. Runtime code does not use fitted bridge constants.
+The tests compare the solver with identities, finer grids, other routes and published values.
+[Physics gates](docs/physics-gates.md) lists the checks, their limits and what is not covered. Runtime code does not use fitted bridge constants.
 
 ![Monoenergetic validation summary](docs/_static/validation_summary.png)
 
 | Compared with | Result |
 | --- | --- |
 | NEO-2, W7-X coefficients at zero electric field | `D11*` within 7 %, `D33*` within 1.6 % |
-| DKES, HELIAS reactor at `cmul >= 1e-3` | `D33*` within 0.3 %, median of `D11*` within 6.7 % |
+| DKES, HELIAS reactor at `cmul >= 1e-3` | `D33*` within 0.3 %, `D11*` within 6.7 % in the median and 19.3 % at worst |
 | Finer grid at `nu_hat = 1e-4` | all coefficients within 0.65 % |
 
 Details are in [validation](docs/validation.md).
