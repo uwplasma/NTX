@@ -235,7 +235,7 @@ def _build_payload(*, fd_step: float, grid: GridSpec) -> dict[str, object]:
                 "relative_mismatch": mismatch.tolist(),
             }
         )
-        summary_max = max(summary_max, float(np.max(mismatch)))
+        summary_max = float(np.maximum(summary_max, np.max(mismatch)))  # keeps NaN
         summary_median_samples.extend(float(x) for x in mismatch.ravel())
 
     return {

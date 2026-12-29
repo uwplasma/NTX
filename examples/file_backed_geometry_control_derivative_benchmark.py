@@ -298,7 +298,7 @@ def run_benchmark(
         )
         for case in CASE_SPECS
     )
-    max_mismatch = max(case["summary_metrics"]["max_relative_mismatch"] for case in cases)
+    max_mismatch = np.max([case["summary_metrics"]["max_relative_mismatch"] for case in cases])
     median_mismatch = float(
         np.median(
             [

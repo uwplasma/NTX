@@ -176,7 +176,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
             np.abs(direct_nu_values - custom_nu_values)
             / np.maximum(np.abs(direct_nu_values), 1.0e-30)
         )
-        mismatch = max(er_mismatch, nu_mismatch)
+        mismatch = np.maximum(er_mismatch, nu_mismatch)  # keeps NaN
 
         counts.append(count)
         direct_times.append(min(direct_measurements))

@@ -328,7 +328,7 @@ def _build_case_payload(
                 "relative_mismatch": mismatch.tolist(),
             }
         )
-        case_max = max(case_max, float(np.max(mismatch)))
+        case_max = float(np.maximum(case_max, np.max(mismatch)))  # keeps NaN
         case_samples.extend(float(value) for value in mismatch.ravel())
         objective_summaries.append(
             {
@@ -370,14 +370,14 @@ def _build_payload(*, fd_step: float, grid: GridSpec) -> dict[str, object]:
         _build_case_payload(case_spec, fd_step=fd_step, grid=grid, vmex=vmex, NEOPAX=NEOPAX)
         for case_spec in DEFAULT_CASE_SPECS
     ]
-    summary_max = max(
-        case["summary_metrics"]["max_relative_mismatch"] for case in case_payloads
+    summary_max = np.max(
+        [case["summary_metrics"]["max_relative_mismatch"] for case in case_payloads]
     )
     summary_samples = [
         case["summary_metrics"]["median_relative_mismatch"] for case in case_payloads
     ]
-    max_volume_difference = max(
-        case["volume_metrics"]["ordinary_explicit_relative_difference"] for case in case_payloads
+    max_volume_difference = np.max(
+        [case["volume_metrics"]["ordinary_explicit_relative_difference"] for case in case_payloads]
     )
 
     return {
