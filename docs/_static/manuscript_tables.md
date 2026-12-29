@@ -14,9 +14,9 @@
 | --- | ---: |
 | Grid | `(11, 13, 10)` |
 | DKES-style finest plotted `N_xi` error | `1.671e-01` |
-| VMEC finest plotted `N_xi` error | `2.204e-01` |
+| VMEC finest plotted `N_xi` error | `1.969e-01` |
 | DKES-style max Onsager residual | `2.785e-06` |
-| VMEC monitored max Onsager residual | `9.372e-01` |
+| VMEC monitored max Onsager residual | `1.782e+00` |
 
 ## Fixed-Field Precise-QS Benchmark
 
@@ -256,7 +256,7 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `6fe38b8b9536cee9d5e544a45f45d630e9736ab4` |
+| Commit | `d0bfc18486b25699d7acdd41e6b82355e5dc1772` |
 | Branch | `docs/refresh-stored-results` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |

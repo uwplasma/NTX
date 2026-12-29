@@ -1,6 +1,6 @@
 {
   "git": {
-    "commit": "6fe38b8b9536cee9d5e544a45f45d630e9736ab4",
+    "commit": "d0bfc18486b25699d7acdd41e6b82355e5dc1772",
     "branch": "docs/refresh-stored-results"
   },
   "environment": {
@@ -41,10 +41,10 @@
         0.001
       ],
       "summary_metrics": {
-        "dkes_max_onsager_relative": 2.7849517066812012e-06,
-        "vmec_max_onsager_relative": 0.9371860717842279,
-        "dkes_finest_plotted_error": 0.16706053040432536,
-        "vmec_finest_plotted_error": 0.2204230904128367
+        "dkes_max_onsager_relative": 2.7849123600158333e-06,
+        "vmec_max_onsager_relative": 1.7822742232237592,
+        "dkes_finest_plotted_error": 0.16706053040465338,
+        "vmec_finest_plotted_error": 0.19691053652460563
       },
       "literature_anchors": [
         {
@@ -58,14 +58,14 @@
       ],
       "tail_loglog_slopes": {
         "dkes_surface": {
-          "D11": -0.13337394591011018,
-          "D13": -1.0458687975142047,
-          "D33": -0.9221790788190751
+          "D11": -0.13337394591011276,
+          "D13": -1.0458687975142533,
+          "D33": -0.922179078819092
         },
         "vmec_surface": {
-          "D11": 0.4534212826322656,
-          "D13": -2.6523200203741153,
-          "D33": -0.9781502718375314
+          "D11": 0.4689524799641192,
+          "D13": -1.892153637225156,
+          "D33": -0.9821691314235848
         }
       }
     },
@@ -9277,10 +9277,10 @@
     }
   },
   "claims": {
-    "monoenergetic_dkes_finest_plotted_error": 0.16706053040432536,
-    "monoenergetic_vmec_finest_plotted_error": 0.2204230904128367,
-    "monoenergetic_dkes_max_onsager_relative": 2.7849517066812012e-06,
-    "monoenergetic_vmec_max_onsager_relative": 0.9371860717842279,
+    "monoenergetic_dkes_finest_plotted_error": 0.16706053040465338,
+    "monoenergetic_vmec_finest_plotted_error": 0.19691053652460563,
+    "monoenergetic_dkes_max_onsager_relative": 2.7849123600158333e-06,
+    "monoenergetic_vmec_max_onsager_relative": 1.7822742232237592,
     "precise_qs_redl_max_interior_relative_error": 0.06857472132654796,
     "precise_qs_ntx_neopax_max_interior_relative_error": 0.09954426865591719,
     "precise_qs_ntx_neopax_n_order": 2,

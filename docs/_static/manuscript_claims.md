@@ -3,7 +3,7 @@
 These are the current paper-facing technical claims derived directly from the
 validated NTX artifacts.
 
-- The monoenergetic validation-summary gate keeps the committed DKES-style and VMEC finest plotted `N_xi` convergence errors at `1.671e-01` and `2.204e-01`; the DKES-style max Onsager residual is `2.785e-06`, while the VMEC Onsager residual is retained as a monitored finite-resolution stress metric at `9.372e-01`.
+- The monoenergetic validation-summary gate keeps the committed DKES-style and VMEC finest plotted `N_xi` convergence errors at `1.671e-01` and `1.969e-01`; the DKES-style max Onsager residual is `2.785e-06`, while the VMEC Onsager residual is retained as a monitored finite-resolution stress metric at `1.782e+00`.
 - The fixed-field precise-QS benchmark keeps the Redl/SFINCS interior maximum relative error at `6.857e-02`; the corresponding `NTX+NEOPAX` total-current closure stress comparison uses `d33_mode=spitzer` and `n_order=2`, reaching `9.954e-02`, while species-current parity remains out of scope.
 - On the finest grid, `25 x 25 x 63`, the W7-X imported-workflow bootstrap current differs from the stored table's by at most `4.1e-04` of the profile's peak. The largest relative error is `0.13` at `rho = 0.14`, where the reference is `3.1e-03` of its peak. This is agreement with the table at the same grid, not convergence.
 - The prepared implicit-adjoint derivative path matches direct reverse-mode with a maximum relative mismatch of `7.451e-07` on the committed derivative benchmark.
