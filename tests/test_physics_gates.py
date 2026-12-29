@@ -79,7 +79,7 @@ def test_constant_field_symmetric_limit_has_no_radial_transport():
     assert result.D11 == pytest.approx(0.0, abs=1.0e-12)
     assert result.D31 == pytest.approx(0.0, abs=1.0e-12)
     assert result.D13 == pytest.approx(0.0, abs=1.0e-12)
-    assert result.D33 > 0.0
+    assert 0.0 < result.D33 < jnp.inf
     assert result.D33 == pytest.approx(float(result.D33_spitzer), rel=1.0e-10, abs=1.0e-12)
 
 
@@ -132,6 +132,7 @@ def test_constant_field_transport_is_invariant_under_radial_electric_field():
         assert result.D11 == pytest.approx(0.0, abs=1.0e-12)
         assert result.D31 == pytest.approx(0.0, abs=1.0e-12)
         assert result.D13 == pytest.approx(0.0, abs=1.0e-12)
+        assert jnp.isfinite(result.D33)
         assert result.D33 == pytest.approx(float(result.D33_spitzer), rel=1.0e-10)
         assert result.D33 == pytest.approx(float(reference.D33), rel=1.0e-10)
 
@@ -150,8 +151,10 @@ def test_even_angular_grids_keep_the_coefficients_even_in_the_field(shape):
     def coefficients(epsi_hat):
         case = MonoenergeticCase(nu_hat=1.0e-3, epsi_hat=epsi_hat)
         r = solve_monoenergetic(surface, GridSpec(*shape, 12), case)
-        assert r.residual_l2 < 1.0e-11
-        return jnp.array([r.D11, r.D31, r.D13, r.D33])
+        assert 0.0 <= r.residual_l2 < 1.0e-11
+        values = jnp.array([r.D11, r.D31, r.D13, r.D33])
+        assert jnp.all(jnp.isfinite(values))
+        return values
 
     assert jnp.allclose(coefficients(1.0e-3), coefficients(-1.0e-3), rtol=1.0e-9, atol=0.0)
 
@@ -162,4 +165,5 @@ def test_even_grid_without_stellarator_symmetry_agrees_with_the_next_odd_grid():
     )
     case = MonoenergeticCase(nu_hat=1.0e-3, epsi_hat=0.0)
     even, odd = (solve_monoenergetic(surface, GridSpec(n, 11, 12), case) for n in (10, 11))
+    assert jnp.isfinite(even.D11)
     assert even.D11 == pytest.approx(float(odd.D11), rel=0.03)

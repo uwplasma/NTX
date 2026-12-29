@@ -63,7 +63,8 @@ def _finite_beta_wout(directory: Path) -> Path:
     vmex.write_wout(output, wout)
     with Dataset(output) as handle:
         residuals = {name: float(handle[name][...]) for name in ("fsqr", "fsqz", "fsql")}
-    assert all(value <= FORCE_TOLERANCE for value in residuals.values()), residuals  # NaN fails
+    # NaN, inf and negative values fail.
+    assert all(0.0 <= value <= FORCE_TOLERANCE for value in residuals.values()), residuals
     return output
 
 

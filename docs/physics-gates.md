@@ -2,8 +2,13 @@
 
 A physics gate is a test that runs the solver, or one of its building blocks, and
 compares the result with an identity, a reference or another route to the same number.
-All limits below are set in `tests/`. A NaN fails every one of them. Only the SFINCS row
-uses stored numbers, and it says so.
+All limits below are set in `tests/`. Every check listed here fails if a coefficient,
+derivative or residual that it compares is NaN or infinite. This holds for the assertions
+behind the rows below, not for every test in those files.
+
+Three checks compare with stored references. The convergence check uses NTX values from a
+finer grid, and the two W7-X rows use published values in a CSV file. In these the solver
+still runs. Only the SFINCS row has stored numbers on both sides.
 
 ## Analytical Identities
 
