@@ -256,7 +256,7 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `bd98340a3d4f3574e09f6c370568bc68983de5bf` |
+| Commit | `e706034afea3055f826520e9f7e6c0abcb016fc3` |
 | Branch | `docs/readme-figure-real-equilibrium` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |
