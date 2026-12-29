@@ -256,7 +256,7 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `b963ccf126823a7f903485686f2d1186718c06df` |
+| Commit | `289468c48a87ebbebfd33ae37740ea537c45cc25` |
 | Branch | `docs/refresh-stored-results` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |
