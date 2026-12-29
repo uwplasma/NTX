@@ -11,6 +11,7 @@ import ntx
 from .fixture_data import FIXTURES
 
 pytest.importorskip("booz_xform_jax")
+pytest.importorskip("vmex")
 
 WOUT = FIXTURES / "wout_vmex_seed_nfp2_ns13.nc"
 BOOZMN = FIXTURES / "boozmn_vmex_seed_nfp2_ns13.nc"
@@ -19,11 +20,10 @@ NU = jnp.array([3.0e-3, 1.0e-2, 1.0e-1])
 NAMES = ("D11", "D31", "D13", "D33")
 
 
-def _vmec_loader(name):
-    if name == "vmex":
-        pytest.importorskip("vmex")
-        return lambda s: ntx.surface_from_vmex_vmec_wout_file(WOUT, s=s)
-    return lambda s: ntx.load_vmec_surface(WOUT, psi_n=s)
+LOADERS = {
+    "load_vmec_surface": lambda s: ntx.load_vmec_surface(WOUT, psi_n=s),
+    "surface_from_vmex_vmec_wout_file": lambda s: ntx.surface_from_vmex_vmec_wout_file(WOUT, s=s),
+}
 
 
 def _per_radius(values, surface, dr):
@@ -33,11 +33,11 @@ def _per_radius(values, surface, dr):
     return np.stack([np.asarray(values[k]) * f for k, f in zip(NAMES, factors, strict=True)])
 
 
-@pytest.mark.parametrize("loader", ["netcdf", "vmex"])
+@pytest.mark.parametrize("loader", LOADERS)
 @pytest.mark.parametrize("half_surface", [3, 6, 10])
 def test_er_hat_is_the_same_field_on_vmec_and_boozer_surfaces(loader, half_surface):
     s = (half_surface - 0.5) / 12
-    vmec = _vmec_loader(loader)(s)
+    vmec = LOADERS[loader](s)
     psi_edge = abs(vmec.phi_edge) / (2.0 * np.pi)
     ds_dr = 2.0 * np.sqrt(s) / vmec.aminor_p
     boozer = ntx.load_boozmn_surface(BOOZMN, s=s, psi_p=psi_edge * ds_dr).surface
