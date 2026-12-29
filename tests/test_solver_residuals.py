@@ -1,5 +1,7 @@
 """Independent residual gates for retained and full Legendre systems."""
 
+import math
+
 import jax.numpy as jnp
 import pytest
 
@@ -103,7 +105,7 @@ def test_full_residual_detects_a_perturbed_tail_mode():
         source,
         perturbed,
     )
-    assert float(residual) > 1.0e-7
+    assert 1.0e-7 < float(residual) < math.inf
 
 
 def test_full_residual_requires_the_complete_legendre_tail():
@@ -151,4 +153,4 @@ def test_transpose_residual_reaches_roundoff_and_detects_perturbation():
         adjoint.at[-1, 0].add(1.0e-4),
     )
     assert 0.0 <= float(residual) < 1.0e-11
-    assert float(perturbed) > 1.0e-7
+    assert 1.0e-7 < float(perturbed) < math.inf

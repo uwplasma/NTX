@@ -56,7 +56,7 @@ def test_er_hat_is_the_same_field_on_vmec_and_boozer_surfaces(loader, half_surfa
     for factor in (psi_edge, 1.0 / psi_edge):
         wrong = _per_radius(solve(vmec, factor * er_hat), vmec, 1.0 / ds_dr)
         assert np.all(np.isfinite(wrong))
-        assert np.max(np.abs(wrong / expected - 1.0)) > 1.0e-2
+        assert 1.0e-2 < np.max(np.abs(wrong / expected - 1.0)) < np.inf
 
 
 def test_scan_builder_uses_the_same_field():

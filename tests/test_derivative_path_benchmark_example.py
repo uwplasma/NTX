@@ -29,6 +29,7 @@ def test_derivative_path_benchmark_example_writes_outputs(tmp_path):
     assert payload["scan_sizes"][-1] == 32
     assert sorted(payload["gradient_channels"]) == ["dD11_dnu", "dD33_dEr"]
     assert np.max(payload["max_relative_mismatch"]) <= 1.0e-4  # NaN fails
+    assert np.all(np.isfinite(payload["speedup_prepared_vs_direct"]))
     assert min(payload["speedup_prepared_vs_direct"]) > 0.0
     assert payload["derivative_memory"]["scan_size"] == 32
     assert payload["derivative_memory"]["direct_reverse"]["temp_size_in_bytes"] >= 0

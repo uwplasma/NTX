@@ -48,6 +48,7 @@ def test_owned_surface_coefficient_convergence_and_onsager_gate():
         )
 
     coarser_error, finer_error = relative_errors
+    assert jnp.all(jnp.isfinite(coarser_error))
     assert jnp.all(finer_error < coarser_error)
     assert float(jnp.max(finer_error)) < 2.5e-1
 

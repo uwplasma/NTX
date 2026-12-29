@@ -99,7 +99,7 @@ stored = (
     scan.fac_sfincs_to_dkes_33,
 )
 for (name, value), factor in zip(inline.items(), stored, strict=True):
-    assert abs(value - float(factor[0])) <= 1e-12 * abs(value), name
+    assert np.isfinite(value) and abs(value - float(factor[0])) <= 1e-12 * abs(value), name
 live = solve_monoenergetic(surface, GRID, MonoenergeticCase(nu_hat=1e-3, er_hat=0.0))
 
 # SFINCS decks: NTX D (stored when the ladder was run) against the SFINCS transportMatrix.
