@@ -37,7 +37,7 @@ ER_MIN = 1.0e-6
 ER_MAX = 3.0e-3
 NU_MIN = 2.0e-3  # the factor-reusing adjoint is the audit's, for nu_hat of 1e-3 and above
 NU_MAX = 3.0e-2
-REPEATS = 3
+REPEATS = 20
 AUDIT_NU_HAT = (1.0e-3, 3.0e-3, 1.0e-2)
 AUDIT_ER_HAT = 1.0e-3
 RESOLUTION_GRIDS = ((9, 11, 8), (11, 13, 10), (13, 15, 12))
@@ -281,11 +281,11 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         label="Factor-reusing audit adjoint",
     )
     runtime_ax.set_xlabel("Scan size")
-    runtime_ax.set_ylabel("Best-of-3 wall time [s]")
+    runtime_ax.set_ylabel(f"Best-of-{REPEATS} wall time [s]")
     runtime_ax.set_title(r"Two prepared parameter derivatives")
     runtime_ax.legend(loc="upper left")
     runtime_ax.text(
-        0.03,
+        0.97,
         0.04,
         (
             rf"$N_\theta={GRID.n_theta}$, $N_\zeta={GRID.n_zeta}$, $N_\xi={GRID.n_xi}$"
@@ -297,13 +297,13 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
             f"{prepared_profile['temp_size_in_bytes'] / 2**20:.1f} MiB"
         ),
         transform=runtime_ax.transAxes,
-        ha="left",
+        ha="right",
         va="bottom",
         fontsize=9,
         bbox={"boxstyle": "round,pad=0.22", "fc": "white", "ec": "#d1d5db", "alpha": 0.96},
     )
 
-    memory_labels = ("Direct", "Rematerialized", "Prepared adjoint")
+    memory_labels = ("Direct", "Rematerialized", "Audit adjoint")
     memory_profiles = (
         direct_profile,
         rematerialized_profile,
@@ -352,7 +352,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     path_ax.set_xlabel("Scan size")
     path_ax.set_ylabel("Speedup / relative mismatch")
     path_ax.set_title("Efficiency and direct-adjoint agreement")
-    path_ax.legend(loc="best")
+    path_ax.legend(loc="lower right", bbox_to_anchor=(1.0, 0.18))
 
     audit_nu = np.asarray(AUDIT_NU_HAT)
     primal_residuals = np.asarray(
@@ -386,7 +386,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     for key, label, style in (
         (
             "prepared_adjoint_relative_error",
-            "Prepared adjoint",
+            "Audit adjoint",
             {"color": "#D55E00", "marker": "s"},
         ),
         ("forward_relative_error", "Forward mode", {"color": "#009E73", "marker": "D"}),

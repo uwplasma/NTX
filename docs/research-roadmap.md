@@ -25,7 +25,7 @@ provenance.
 
 | Direction | Current supported scope | Promotion requirement |
 | --- | --- | --- |
-| Optimization-grade derivatives | Direct AD, prepared adjoints, geometry controls, and explicit-relaxed boundary sensitivities | AD, centered finite difference, and prepared-adjoint agreement on reusable geometry families with bounded memory |
+| Optimization-grade derivatives | Direct AD, the audit's factor-reusing adjoint, geometry controls, and explicit-relaxed boundary sensitivities | AD, centered finite difference, and audit-adjoint agreement on reusable geometry families with bounded memory |
 | Implicit-equilibrium derivatives | Non-shipping diagnostic | Contracted equilibrium residual plus Boozer and NTX transport tangent agreement, not equilibrium-volume agreement alone |
 | Profile, UQ, and design workflows | Differentiable reduced profile/current examples | Broader profile bases, uncertainty models, robust objectives, and independent physics checks before stellarator-design claims |
 | Geometry-family validation | Owned analytic, finite-beta, QA/QH, and selected file-backed stress families | Production radial, electric-field, collisionality, angular, and Legendre ladders with independent references |

@@ -107,8 +107,8 @@ These are hard structural checks:
   must keep density and temperature finite and positive. The update uses
   exponential relaxation plus a small floor, so large transport mismatches
   cannot create unphysical negative thermodynamic state variables.
-- **Prepared derivative-path consistency:** the committed derivative-path
-  benchmark must keep the prepared custom-VJP electric-field derivative within
+- **Consistency of the audit's adjoint:** the committed derivative-path
+  benchmark must keep the audit's factor-reusing adjoint within
   `1e-4` relative mismatch of direct reverse-mode on the same prepared surface.
   The speedup remains reported, but agreement is the release gate.
 - **Exact `P=2` recovery:** the generated Sonine/Hankel projection must recover
@@ -258,7 +258,7 @@ The active acceptance target is:
 
 - **Monoenergetic validation summary:** committed validation-summary finest
   plotted coefficient error `<= 2.5e-1` on both the DKES-style and VMEC surfaces.
-- **Prepared derivative path:** maximum prepared-vs-direct derivative mismatch
+- **Adjoint of the derivative audit:** maximum mismatch with direct reverse mode
   `<= 1e-4` on the committed derivative-path benchmark.
 - **Differentiable geometry path:** the promoted finite-difference agreement
   gates above must pass for the analytic, file-backed, boundary-projected, and

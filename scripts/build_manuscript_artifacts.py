@@ -1599,7 +1599,8 @@ def build_markdown(payload: dict) -> str:
             f"| `nu_hat` | `{derivatives['nu_hat']:.3e}` |",
             f"| `E_r` scan | `{derivatives['er_min']:.3e}` to `{derivatives['er_max']:.3e}` |",
             f"| Max relative mismatch | `{derivatives['max_relative_mismatch']:.3e}` |",
-            f"| Best prepared speedup | `{derivatives['best_prepared_speedup']:.3f}x` |",
+            "| Best speedup of the audit's adjoint over direct reverse mode "
+            f"| `{derivatives['best_prepared_speedup']:.3f}x` |",
             "",
             "## Geometry-Control Derivatives",
             "",
@@ -2234,15 +2235,15 @@ def build_claims_markdown(payload: dict) -> str:
                 "convergence."
             ),
             (
-                "- The prepared implicit-adjoint derivative path matches direct "
+                "- The derivative audit's factor-reusing adjoint matches direct "
                 "reverse-mode with a maximum relative mismatch of "
                 f"`{claims['derivative_max_relative_mismatch']:.3e}` on the "
                 "committed derivative benchmark."
             ),
             (
-                "- The prepared derivative path reaches a best observed speedup "
-                "of "
-                f"`{claims['best_prepared_derivative_speedup']:.3f}x` on the "
+                "- That adjoint, which is not a public solve, is at best "
+                f"`{claims['best_prepared_derivative_speedup']:.3f}` times as fast as "
+                "direct reverse mode on the "
                 "benchmarked electric-field scan."
             ),
             (

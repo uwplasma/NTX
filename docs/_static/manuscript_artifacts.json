@@ -1,7 +1,7 @@
 {
   "git": {
-    "commit": "82702433524940e9cd594cadb80418ea40b805b3",
-    "branch": "docs/w7x-audit-current-numbers"
+    "commit": "cc8a398b9d8f6a793233d7b7cf67a35cab465c0c",
+    "branch": "laneb-low-nu-joint"
   },
   "environment": {
     "python": "3.13.16",
@@ -317,11 +317,11 @@
         "n_zeta": 9,
         "n_xi": 6
       },
-      "nu_hat": 0.0003,
+      "nu_hat": 0.003,
       "er_min": 1e-06,
       "er_max": 0.003,
-      "max_relative_mismatch": 7.450705533816983e-07,
-      "best_prepared_speedup": 2.556365498626675
+      "max_relative_mismatch": 7.220584794951256e-10,
+      "best_prepared_speedup": 1.1068026401217081
     },
     "geometry_control_derivatives": {
       "grid": {
@@ -9320,8 +9320,8 @@
       ],
       "max_error_over_peak_inside_table": 0.0003938605223161611
     },
-    "derivative_max_relative_mismatch": 7.450705533816983e-07,
-    "best_prepared_derivative_speedup": 2.556365498626675,
+    "derivative_max_relative_mismatch": 7.220584794951256e-10,
+    "best_prepared_derivative_speedup": 1.1068026401217081,
     "geometry_control_derivative_max_relative_mismatch": 0.00013455280378993353,
     "geometry_control_derivative_median_relative_mismatch": 3.66015266443814e-06,
     "file_backed_geometry_control_derivative_max_relative_mismatch": 0.0003087991250071381,
@@ -10124,8 +10124,8 @@
           "id": "prepared_derivative_path",
           "lane": "autodiff",
           "maturity": "positive-gate",
-          "title": "Prepared implicit-adjoint derivative path",
-          "claim_scope": "Prepared derivatives agree with direct reverse-mode and give a measured speedup on the committed electric-field scan.",
+          "title": "Factor-reusing adjoint of the derivative audit",
+          "claim_scope": "The derivative audit's own adjoint, which reuses the factors of the block elimination, agrees with direct reverse-mode at nu_hat of 1e-3 and above. It is not a public solve.",
           "literature_anchors": [
             "Paul et al. 2019 adjoint neoclassical optimization",
             "McGreivy 2024 differentiable programming for plasma workflows"

@@ -388,7 +388,7 @@ def evaluate_artifact_gates(root: Path) -> list[PhysicsGateResult]:
                 if max_mismatch <= float(derivative_gate.threshold or 0.0)
                 else "fail",
                 details=(
-                    "prepared derivative path compared with direct reverse-mode; "
+                    "the audit's factor-reusing adjoint compared with direct reverse-mode; "
                     f"minimum reported speedup={min(speedups):.3g}"
                 ),
             )

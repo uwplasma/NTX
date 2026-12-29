@@ -37,10 +37,11 @@ def autodiff_derivative_benchmark_entries() -> tuple[BenchmarkEntry, ...]:
             id="prepared_derivative_path",
             lane="autodiff",
             maturity="positive-gate",
-            title="Prepared implicit-adjoint derivative path",
+            title="Factor-reusing adjoint of the derivative audit",
             claim_scope=(
-                "Prepared derivatives agree with direct reverse-mode and give a "
-                "measured speedup on the committed electric-field scan."
+                "The derivative audit's own adjoint, which reuses the factors of the "
+                "block elimination, agrees with direct reverse-mode at nu_hat of 1e-3 "
+                "and above. It is not a public solve."
             ),
             literature_anchors=(
                 "Paul et al. 2019 adjoint neoclassical optimization",

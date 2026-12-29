@@ -312,14 +312,14 @@ _GENERAL_ARTIFACT_GATES: tuple[PhysicsGate, ...] = (
     PhysicsGate(
         name="prepared_derivative_path_consistency",
         category="analytical",
-        metric="max relative prepared-vs-direct derivative mismatch",
+        metric="max relative audit-adjoint-vs-direct derivative mismatch",
         relation="<=",
         threshold=1.0e-4,
         source="docs/_static/derivative_path_benchmark.json",
         rationale=(
-            "The prepared custom-VJP derivative path supports sensitivity, "
-            "inverse-design, and uncertainty workflows, so it must agree with "
-            "direct JAX differentiation on the committed scalar benchmark."
+            "The derivative audit checks direct JAX differentiation against its own "
+            "adjoint, which reuses the factors of the block elimination. Both must "
+            "agree on the committed scalar benchmark."
         ),
     ),
     PhysicsGate(

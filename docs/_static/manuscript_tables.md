@@ -64,10 +64,10 @@
 | Quantity | Value |
 | --- | ---: |
 | Grid | `(7, 9, 6)` |
-| `nu_hat` | `3.000e-04` |
+| `nu_hat` | `3.000e-03` |
 | `E_r` scan | `1.000e-06` to `3.000e-03` |
-| Max relative mismatch | `7.451e-07` |
-| Best prepared speedup | `2.556x` |
+| Max relative mismatch | `7.221e-10` |
+| Best speedup of the audit's adjoint over direct reverse mode | `1.107x` |
 
 ## Geometry-Control Derivatives
 
@@ -256,8 +256,8 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `82702433524940e9cd594cadb80418ea40b805b3` |
-| Branch | `docs/w7x-audit-current-numbers` |
+| Commit | `cc8a398b9d8f6a793233d7b7cf67a35cab465c0c` |
+| Branch | `laneb-low-nu-joint` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |
 | NumPy | `2.5.5` |

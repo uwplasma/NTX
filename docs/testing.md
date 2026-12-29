@@ -47,8 +47,8 @@ Near-term high-value gates are:
   literature cases,
 - optional public VMEC family transport ladders that stay artifact-backed
   rather than running inside normal pull-request shards,
-- derivative audits that compare direct AD, prepared implicit-adjoint
-  derivatives, forward-mode geometry controls, and centered finite differences
+- derivative audits that compare direct AD, the audit's factor-reusing
+  adjoint, forward-mode geometry controls, and centered finite differences
   on the same scalar outputs,
 - profile and bootstrap-current workflow tests that are run only after the
   underlying coefficient and derivative gates are already green,

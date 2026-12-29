@@ -257,8 +257,8 @@ keeps the same prepared surface and coefficient derivatives, then compares:
 
 - direct reverse-mode through `solve_prepared_coefficient_vector(...)`,
 - selective recomputation through `jax.checkpoint(...)`,
-- the audit's factor-reusing adjoint of the block elimination, called "prepared"
-  in the figure, at `nu_hat` above `1e-3`,
+- the audit's factor-reusing adjoint of the block elimination, called "audit
+  adjoint" in the figure, at `nu_hat` above `1e-3`,
 - forward mode,
 - and centered finite differences.
 
@@ -280,17 +280,18 @@ docs/_static/derivative_path_benchmark.pdf
 
 It shows:
 
-- best-of-three wall times versus scan size,
-- speedup and direct/prepared agreement,
+- best-of-20 wall times versus scan size,
+- speedup and agreement of the audit's adjoint and direct reverse mode,
 - independent primal and transpose residuals across collisionality,
-- and direct-reverse, prepared-adjoint, forward, and finite-difference
-  agreement.
+- and agreement of direct reverse mode, the audit's adjoint, forward mode, and
+  finite differences.
 
-On the committed CPU artifact at scan size 32, the prepared adjoint reduces
-XLA temporary memory from about `49.2 MiB` to `13.2 MiB` and is about `2.6x`
-faster than direct reverse mode. Selective recomputation does not reduce memory
-for this block solve, so it is measured but not enabled. These timings are
-machine-specific evidence, not release gates.
+On the committed CPU artifact at scan size 32, the audit's adjoint needs
+`12.8 MiB` of XLA temporary memory and direct reverse mode `14.2 MiB`. Both take
+about the same time: over the scan sizes the adjoint is `0.91` to `1.11` times as
+fast. Selective recomputation needs more memory, `23.4 MiB`, and twice the time,
+so it is not enabled. These timings are machine-specific evidence, not release
+gates.
 
 The lowest-collisionality audit point is intentionally marked invalid: its
 gradient methods agree, but its independently reconstructed primal residual is
@@ -303,7 +304,7 @@ convergence.
 
 The JSON sidecar is now checked by the physics-gate registry. The promoted
 release claim is derivative agreement, not benchmark-machine timing: the maximum
-prepared-vs-direct relative mismatch must remain below `1e-4`; the reported
+relative mismatch of the two must remain below `1e-4`; the reported
 speedup is retained as performance evidence.
 
 ![Prepared derivative benchmark](_static/derivative_path_benchmark.png)

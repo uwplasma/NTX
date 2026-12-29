@@ -567,7 +567,7 @@ This writes `docs/_static/derivative_path_benchmark.{png,pdf}` and compares:
 - direct reverse-mode through `solve_prepared_coefficient_vector(...)`
 - selective recomputation through `jax.checkpoint(...)`
 - the derivative audit's factor-reusing adjoint of the block elimination, called
-  "prepared" in the figure. It isn't a public solve
+  "audit adjoint" in the figure. It isn't a public solve
 - forward mode and centered finite differences
 
 The artifact reports synchronized runtime, XLA temporary memory, independent
