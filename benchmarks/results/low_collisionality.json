@@ -1,0 +1,44 @@
+{
+  "jax": "0.12.2",
+  "machine": "Darwin arm64",
+  "memory_grid": [
+    25,
+    41,
+    100
+  ],
+  "planned_megabytes": {
+    "default": {
+      "value": 320.0,
+      "value, batch of 8": 1314.0,
+      "gradient": 2890.2,
+      "gradient, batch of 8": 22904.5
+    },
+    "block elimination alone": {
+      "value": 110.7,
+      "value, batch of 8": 574.3,
+      "gradient": 1701.8,
+      "gradient, batch of 8": 13613.7
+    }
+  },
+  "ratio": {
+    "value": 2.89,
+    "value, batch of 8": 2.29,
+    "gradient": 1.7,
+    "gradient, batch of 8": 1.68
+  },
+  "time_grid": [
+    9,
+    11,
+    24
+  ],
+  "eight_gradients_milliseconds": {
+    "above": 19.1,
+    "mixed": 120.6,
+    "below": 102.2
+  },
+  "time_over_above": {
+    "above": 1.0,
+    "mixed": 6.3,
+    "below": 5.4
+  }
+}

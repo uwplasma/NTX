@@ -59,7 +59,7 @@ def test_parameter_extraction_reproduces_the_block_coefficients():
 
 @pytest.mark.parametrize("n_xi", [16, 48])
 def test_transport_coefficients_are_unchanged_by_the_window(n_xi):
-    """A window bounds the reverse pass; it must not touch the forward answer."""
+    """At this ``nu_hat``, above 1e-3, a window must not touch the forward answer."""
     grid = GridSpec(5, 5, n_xi)
     case = MonoenergeticCase(NU, er_hat=EPSI)
     reference = solve_monoenergetic(example_surface(), grid, case)

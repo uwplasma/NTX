@@ -10,11 +10,14 @@ factors the block-tridiagonal Legendre chain once and solves for the derivative
 with the same factors. Below `nu_hat = 1e-3` in double precision an elimination
 with row exchanges runs twice instead, see
 [Resolution and convergence](convergence.md). **Both** AD modes work in either
-case, which the derivative audits need for `jax.jacfwd`. The factors of the block
-elimination take `(n_xi + 1) * n_fs**2` numbers, with `n_fs = n_theta * n_zeta`:
-397 MB per solve on `GridSpec(15, 37, 160)` in float64. A reverse pass through a
-scan holds them for every point of the scan. `residual_l2` has a zero derivative;
-[which rows it covers](convergence.md#residual-semantics) depends on the rule.
+case, which the derivative audits need for `jax.jacfwd`. With
+`n_fs = n_theta * n_zeta`, the factors of the block elimination take
+`(n_xi + 1) * n_fs**2` numbers, and those of the elimination with row exchanges about
+three times as many. On `GridSpec(15, 37, 160)` in float64 that is 0.4 and 1.2 GB per
+solve. A gradient compiled with `nu_hat` as an input reserves the larger amount, see
+[Resolution and convergence](convergence.md#residual-semantics). A reverse pass through
+a scan holds the factors of the block elimination for every point of the scan.
+`residual_l2` has a zero derivative. Which rows it covers depends on the rule.
 
 Passing a window opts into the bounded reverse pass. It retains
 `3 + adjoint_window` rows, so the reverse pass stops growing with the Legendre
@@ -75,8 +78,11 @@ One restriction comes with the window, and it is not negotiable: the exact-windo
 rule is a `custom_vjp`, so it is **reverse-mode only**. `jax.jacfwd` and
 `jax.jvp` through a windowed solve raise. Leave `adjoint_window` at `None` where
 forward mode is needed. `adjoint_window = n_xi + 1` retains every row and is
-exact, matching the taped gradient to rounding while still costing less than the
-tape.
+the exact derivative of the block elimination, matching the taped gradient to
+rounding while still costing less than the tape. Below `nu_hat = 1e-3` in double
+precision the default solve uses another elimination. A window, also a full one,
+then gives the value and gradient of the block elimination, with its
+[rounding errors](numerics.md#rounding-errors-at-low-collisionality).
 
 Treat the advised value as an initializer and widen it until the gradient stops
 moving. On the example surface at `nu_hat = 1e-2`, `m = 81`, against reverse mode
@@ -93,8 +99,10 @@ The full-window gradient agrees with the taped one to between 1.3e-14 and
 4.1e-14; the advised window costs 6.1e-07 and its memory is flat. Regenerate the
 table with `benchmarks/bench_exact_window_adjoint.py`.
 
-The forward solve is untouched in every case, and so are the transport
-coefficients: a window bounds the derivative, not the answer.
+At this `nu_hat` the window leaves the transport coefficients unchanged. That holds
+in double precision at `1e-3` and above. Below, any window, also a full one, switches
+the forward solve to the block elimination, so the coefficients can differ from the
+default.
 
 
 ## Inverse Problem Example
@@ -153,9 +161,9 @@ from ntx import (
 )
 ```
 
-`solve_prepared_coefficient_vector_vjp` returns the value and the gradient of
-`solve_prepared_coefficient_vector` at every `nu_hat`. It differentiates in the
-case only and in reverse mode only; forward mode through it raises.
+`solve_prepared_coefficient_vector_vjp` is the same function as
+`solve_prepared_coefficient_vector`, kept for existing callers. Both can be
+differentiated in the case and in the surface, in forward and in reverse mode.
 
 The low-level operator derivative used by the audit below is test-gated directly:
 `tests/test_operators.py` requires the hand-coded `dD_k/dnu_hat` and
@@ -228,7 +236,7 @@ if not bool(audit.valid):
 
 `valid` requires all of the following:
 
-- an independent adjoint, see below;
+- an independent adjoint, see below,
 - finite primal, adjoint, and derivative values;
 - full-system `||Af-s||/||s||` and `||A^T lambda-g||/||g||` below the requested
   residual tolerance;
@@ -304,7 +312,7 @@ convergence.
 
 The JSON sidecar is now checked by the physics-gate registry. The promoted
 release claim is derivative agreement, not benchmark-machine timing: the maximum
-relative mismatch of the two must remain below `1e-4`; the reported
+relative mismatch of the two must remain below `1e-4`. The reported
 speedup is retained as performance evidence.
 
 ![Prepared derivative benchmark](_static/derivative_path_benchmark.png)

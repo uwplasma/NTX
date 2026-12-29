@@ -221,6 +221,25 @@ def test_a_batch_runs_only_the_rules_it_needs(factors, sweep, elimination, monke
         assert bool(_runs_of("_eliminated_derivative", patch, points)) == elimination
 
 
+@pytest.mark.parametrize("low", [0, 4])
+def test_one_low_point_in_a_batch_and_nested_batches(low):
+    """Every point keeps the value and gradient that it has in a batch of its own side."""
+    run = jax.jit(jax.vmap(jax.value_and_grad(lambda p: _coefficients(p)[2])))
+    nested = jax.jit(jax.vmap(jax.vmap(jax.value_and_grad(lambda p: _coefficients(p)[2]))))
+    high = jnp.stack([_point(f * SWITCH) for f in (1, 1.5, 3, 5, 8)])
+    below = jnp.stack([_point(f * SWITCH) for f in (0.001, 0.01, 0.1, 0.5, 0.9)])
+    mixed = high.at[low].set(below[low])
+    want = [
+        np.where(np.arange(5).reshape(-1, *(1,) * (a.ndim - 1)) == low, b, a)
+        for a, b in zip(run(high), run(below), strict=True)
+    ]
+    for got, expected in zip(run(mixed), want, strict=True):
+        np.testing.assert_allclose(got, expected, rtol=1e-9)
+    for got, expected in zip(nested(jnp.stack([mixed, mixed[::-1]])), want, strict=True):
+        np.testing.assert_allclose(got[0], expected, rtol=1e-9)
+        np.testing.assert_allclose(got[1], expected[::-1], rtol=1e-9)
+
+
 # D11, D31, D13, D33 and their derivatives by nu_hat and epsi_hat at epsi_hat = 1e-3 on a
 # 9x11x24 grid: the whole matrix solved with LAPACK's banded LU and refined with residuals in
 # extended precision. Moving every entry by one rounding unit changes them by less than 1e-6.
@@ -310,7 +329,7 @@ def test_the_vjp_route_is_the_default_solve(field, route):
         assert np.max(abs(a - b) / np.maximum(abs(b), 1e-300)) < 1e-12
 
 
-def test_the_vjp_route_scales_the_field_and_has_no_forward_mode():
+def test_the_vjp_route_scales_the_field_and_has_forward_mode():
     prepared = _prepared()
     scale = prepared.geometry.transport_psi_scale
 
@@ -321,8 +340,25 @@ def test_the_vjp_route_scales_the_field_and_has_no_forward_mode():
     by_er = jax.grad(lambda v: f(er_hat=v))(1e-3)
     by_epsi = jax.grad(lambda v: f(epsi_hat=v))(1e-3 / scale)
     assert by_er == pytest.approx(float(by_epsi / scale), rel=1e-9)
-    with pytest.raises(TypeError):
-        jax.jacfwd(lambda v: f(er_hat=v))(1e-3)
+    assert jax.jacfwd(lambda v: f(er_hat=v))(1e-3) == pytest.approx(float(by_er), rel=1e-9)
+
+
+@pytest.mark.parametrize("nu", [1e-6, 1e-2])
+def test_the_vjp_route_differentiates_the_surface(nu):
+    """The surface reaches the solve through the prepared geometry."""
+
+    def slope(solve):
+        def f(b_cos):
+            surface = replace(_surface(), b_cos=b_cos)
+            prepared = solver.prepare_monoenergetic_system(surface, GRID)
+            return solve(prepared, MonoenergeticCase(nu, epsi_hat=1e-3))[0]
+
+        return jax.grad(f)(_surface().b_cos)
+
+    got = slope(solver.solve_prepared_coefficient_vector_vjp)
+    want = slope(solver.solve_prepared_coefficient_vector)
+    assert np.isfinite(got).all() and np.any(got != 0.0)
+    np.testing.assert_allclose(got, want, rtol=1e-12)
 
 
 @pytest.mark.parametrize("nu", [5e-5, 5e-3])

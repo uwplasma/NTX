@@ -220,3 +220,15 @@ def test_compensated_product_keeps_digits_that_cancel(shape, transposed, route):
         result = jax.lax.scan(lambda c, args: (c, product(*args)), 0, batch)[1][0]
     size = np.abs(a) @ np.abs(np.asarray(x))  # a plain product is off by about 1e-16 of this
     assert np.max(np.abs(np.asarray(result) - exact) / size) < 1e-24
+
+
+@pytest.mark.parametrize("rows", [7, 16, 45])
+def test_compensated_product_with_a_block_for_every_row(rows):
+    """The rows are taken 16 at a time, so 45 leave a remainder."""
+    rng = np.random.default_rng(1)
+    a, x = rng.standard_normal((rows, 9)), rng.standard_normal((rows, 9, 2))
+    p, e = _compensated_product(jnp.asarray(a), jnp.asarray(x))
+    for i in range(rows):
+        alone = _compensated_product(jnp.asarray(a[i : i + 1]), jnp.asarray(x[i]))
+        np.testing.assert_array_equal(p[i], alone[0][0])
+        np.testing.assert_array_equal(e[i], alone[1][0])

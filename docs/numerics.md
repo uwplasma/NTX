@@ -291,8 +291,8 @@ The precision of the surface decides, not the `dtype` of the `GridSpec`.
 The residual and the gradients that belong to each are described in
 [Resolution and convergence](convergence.md#residual-semantics).
 
-The table gives the largest error found for the block elimination in double
-precision, against an elimination with pivoting on the same grid. Below `1e-3` it
+The table gives the largest difference found between the block elimination in double
+precision and an elimination with pivoting on the same grid. Below `1e-3` it
 applies to solves with an `adjoint_window`, not to the default:
 
 | `nu_hat` | 13x15x48 | 17x25x64 | 25x25x63 | 25x41x100 |
@@ -302,7 +302,7 @@ applies to solves with an `adjoint_window`, not to the default:
 | 1e-6 <= nu_hat < 1e-5 | 8e-3 | above 1 | 6e-6 | above 1 |
 | 1e-7 <= nu_hat < 1e-6 | 2e-2 | above 1 | 2e-4 | above 1 |
 
-Each error is divided by the larger of `|D|` and `1e-4 sqrt(|D11 D33|)`.
+Each difference is divided by the larger of `|D|` and `1e-4 sqrt(|D11 D33|)`.
 Grids are `n_theta` x `n_zeta` x `n_xi`. The numbers come from 650 points at zero
 and finite electric field, on analytic Boozer surfaces and a few VMEC surfaces. The
 25x25x63 column holds VMEC surfaces at zero field only. Another surface can do
@@ -317,8 +317,8 @@ Every solve and scan estimates its rounding errors and warns once per call when 
 coefficient may be off by more than `1e-3`, with the same scale as in the table.
 The estimate covers the solve only. It leaves out rounding in the assembled matrix
 and sources, and the error of a coarse grid. For the elimination with row exchanges
-it can therefore be too small, by up to about 12 times in a test on one surface with
-a 9x11x24 grid. No warning is no proof that the values are right.
+that part matters, so the estimate can be too small there. No warning is no proof that
+the values are right.
 
 ### Grid errors at low collisionality
 
@@ -330,16 +330,14 @@ Two checks help at low `nu_hat`:
    large `|D13 + D31|` there, returned as `onsager_residual`, means that the values are
    wrong. In the default solve with a surface in double precision, suspect the grid
    first. A small one is no proof that they are right.
-2. Solve again on finer grids, refined in `n_theta`, `n_zeta` and `n_xi`. A change
-   between two grids shows that the coarser one is not converged. Two grids that agree
-   do not prove convergence, so compare a third as well. If the disagreement grows
-   with the finer grid in a solve with an `adjoint_window` or with a surface in
-   single precision, suspect rounding.
+2. Solve again on finer grids, refined in `n_theta`, `n_zeta` and `n_xi`. Look at
+   the change from one grid to the next. Two grids can agree by chance, so compare a
+   third as well. If the change grows with the finer grid in a solve with an
+   `adjoint_window` or with a surface in single precision, suspect rounding.
 
-Values between 1e-7 and 1e-6 are not converged with the grid in the cases tested. On
-three analytic surfaces, with pivoting on both grids, going from 17x25x64 to
-25x41x100 changes `D11` by 2 to 24 percent. `D13` and `D31` mostly change by more than
-their own size, up to a factor of about 20.
+On three analytic surfaces at `nu_hat` between 1e-7 and 1e-6, with pivoting on both
+grids, going from 17x25x64 to 25x41x100 changes `D11` by 2 to 24 percent. `D13` and
+`D31` mostly change by more than their own size, up to a factor of about 20.
 
 Example for a grid that is too coarse: the W7-X standard configuration at
 `rho = 0.875`, `nu_hat = 3e-7` on 25x25x63 gives `D31 = -1.05e3` and

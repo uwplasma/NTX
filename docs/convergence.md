@@ -29,16 +29,25 @@ Under a derivative, with the default `adjoint_window=None`, the number below
 it is the root-mean-square residual of the whole chain, all `n_xi + 1` rows, for
 the first source. In both cases its own derivative is zero.
 
-A gradient below `1e-3` runs that elimination twice and takes several times as
-long as one above. A `vmap` over points on both sides runs both rules for every
-point: eight points on a 9x11x24 grid took about five times as long as eight
-above the limit. Split such a batch at `1e-3`.
+A gradient below `1e-3` runs that elimination twice. A `vmap` over points on both
+sides runs both rules for every point. On a 9x11x24 grid, eight gradients took 5.4
+times as long below the limit as above it, and 6.3 times when half of the points were
+below. Split such a batch at `1e-3`.
 
-In double precision with the default `adjoint_window=None`, a gradient compiled
-with `nu_hat` as an input holds both rules. It can then need more memory than the
-block elimination alone, also when every `nu_hat` is above `1e-3`. In example runs
-on two CPU machines with a 25x41x100 grid the peak of the whole process was 1.2
-and 1.5 times as high. Other grids, machines and calls can give other ratios.
+In double precision with the default `adjoint_window=None`, a solve compiled with
+`nu_hat` as an input holds both eliminations. XLA plans memory for the larger one,
+also when every `nu_hat` is above `1e-3`. Planned temporary memory on a 25x41x100
+grid, on a CPU:
+
+| | default | block elimination alone | ratio |
+| --- | --- | --- | --- |
+| value | 0.32 GB | 0.11 GB | 2.9 |
+| value, batch of 8 | 1.31 GB | 0.57 GB | 2.3 |
+| gradient | 2.89 GB | 1.70 GB | 1.7 |
+| gradient, batch of 8 | 22.9 GB | 13.6 GB | 1.7 |
+
+A CPU process can be seen to use less, because it doesn't touch all of it. A GPU was
+not measured. The numbers come from `benchmarks/bench_low_collisionality.py`.
 
 The test suite also factors and reconstructs every Legendre mode on a small
 system, applies every original block row independently, and requires both

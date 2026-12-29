@@ -14,7 +14,7 @@ import jax.numpy as jnp
 
 
 def _split(a):
-    """``a`` as the sum of two doubles with at most 26 significant bits each."""
+    """``a`` as the sum of a high and a low double, by Veltkamp's splitting."""
     c = 134217729.0 * a  # 2**27 + 1
     high = c - (c - a)
     return high, a - high
@@ -24,12 +24,22 @@ def _compensated_product(a, x):
     """``a @ x`` as a compensated sum ``p + e``, more accurate than the plain product.
 
     ``p`` holds the rounded products, added pairwise. ``e`` holds the rounding error of
-    each product and of each addition; ``e`` itself is summed with ordinary rounding.
+    each product and of each addition, and is itself summed with ordinary rounding.
     Double precision only. ``x`` may also hold a separate ``(m, r)`` block for every row of
-    ``a``. The barrier keeps the compiler from merging a product into the
-    next addition, which would round ``p`` differently from what ``e`` corrects.
+    ``a``. A few rows at a time keep the workspace small.
     """
-    a, x = a[:, :, None], x if x.ndim == 3 else x[None]
+    if x.ndim == 3:
+        return jax.lax.map(lambda row: _compensated_row(*row), (a, x), batch_size=16)
+    return jax.lax.map(lambda row: _compensated_row(row, x), a, batch_size=16)
+
+
+def _compensated_row(row, x):
+    """:func:`_compensated_product` for one row.
+
+    The barrier keeps the compiler from merging a product into the next addition,
+    which would round ``p`` differently from what ``e`` corrects.
+    """
+    a, x = row[None, :, None], x[None]
     p = jax.lax.optimization_barrier(a * x)
     a_high, a_low = _split(a)
     x_high, x_low = _split(x)
@@ -46,7 +56,7 @@ def _compensated_product(a, x):
         e = e + ((u - (total - z)) + (v - z)).sum(1)
         p = total
         count //= 2
-    return p[:, 0], e
+    return p[0, 0], e[0]
 
 
 def _reduce(lu, order, block):
@@ -64,6 +74,22 @@ def _back_substitute(factors, source, x_k, x_below):
     lu, _, to_k, to_below = factors
     value = source - to_k @ x_k - to_below @ x_below
     return jax.lax.linalg.triangular_solve(lu[: lu.shape[1]], value, left_side=True, lower=False)
+
+
+def _solve_lowest_modes(kept, lowest, r, b):
+    """The absent mode -1 and modes 0 to 3 from the factors of rows 2, 1 and 0.
+
+    ``r`` is the source of the relation between modes 3 and 2, ``b`` that of rows 0 to 2.
+    """
+    sources = []
+    for (lu, order, *_), k in zip(kept, (2, 1, 0), strict=True):
+        source, r = _reduce(lu, order, jnp.concatenate([r, b[k]]))
+        sources.append(source)
+    x0 = _lu_solve(lowest, r)
+    x = [jnp.zeros_like(x0), x0]
+    for factors, source in zip(reversed(kept), reversed(sources), strict=True):
+        x.append(_back_substitute(factors, source, x[-1], x[-2]))
+    return x
 
 
 def eliminate_upper_mode(relation, row):
@@ -122,17 +148,18 @@ def pivoted_modes(block_fn, rhs_low, n_blocks, keep_factors=False):
     three blocks there is no mode 3, and the relation just says that it is zero.
 
     This is a value-only path. Differentiating it would differentiate the refinement
-    step operation by operation, with an ordinary residual for the tangent; the solver
+    step operation by operation, with an ordinary residual for the tangent. The solver
     has its own derivative rule instead. For that rule ``keep_factors`` also returns the
-    factors of all modes, as :func:`chain_solver` takes them; memory then grows with
-    ``n_blocks``.
+    factors of all modes, as :func:`chain_solver` takes them. Memory then grows with
+    ``n_blocks``. The coupling of ``x_{k+1}`` to ``x_{k-1}`` is
+    not kept above mode 3, since the LU and the block of row ``k`` give it.
     """
     n = rhs_low.shape[1]
     eye = jnp.eye(n, dtype=rhs_low.dtype)
 
     def tail(relation, k):
         relation, factors = eliminate_upper_mode(relation, block_fn(k))
-        return relation, factors if keep_factors else None
+        return relation, factors[:3] if keep_factors else None
 
     # the mode above the last one is zero
     tail_rows = jnp.arange(n_blocks - 1, 2, -1, dtype=jnp.int32)
@@ -145,16 +172,7 @@ def pivoted_modes(block_fn, rhs_low, n_blocks, keep_factors=False):
     lowest = jax.scipy.linalg.lu_factor(relation[0])
 
     def solve(r, b):
-        """Modes 0 to 3 for the source ``r`` of the relation and ``b`` of rows 0 to 2."""
-        sources = []
-        for (lu, order, *_), k in zip(kept, (2, 1, 0), strict=True):
-            source, r = _reduce(lu, order, jnp.concatenate([r, b[k]]))
-            sources.append(source)
-        x0 = jax.scipy.linalg.lu_solve(lowest, r)
-        x = [jnp.zeros_like(x0), x0]  # modes -1 (absent) and 0
-        for factors, source in zip(reversed(kept), reversed(sources), strict=True):
-            x.append(_back_substitute(factors, source, x[-1], x[-2]))
-        return jnp.stack(x[1:])
+        return jnp.stack(_solve_lowest_modes(kept, lowest, r, b)[1:])
 
     rows = rows[::-1]
     x = solve(jnp.zeros_like(rhs_low[0]), rhs_low)
@@ -200,6 +218,7 @@ def chain_solver(block_fn, n_blocks, factors, columns):
     blocks and their transposes can be nonzero, see :func:`_chain_product`.
     """
     tail_factors, kept, lowest = factors
+    tail_rows = jnp.arange(n_blocks - 1, 2, -1, dtype=jnp.int32)
     # the transpose slices the factors again instead of storing the slices of every mode
     again = functools.partial(jax.checkpoint, prevent_cse=False)
 
@@ -207,28 +226,30 @@ def chain_solver(block_fn, n_blocks, factors, columns):
         """One solve with the factors, for modes 0 to ``n_blocks - 1``."""
 
         def down(r, step):
-            (lu, order, *_), source = step
+            (lu, order, _), source = step
             source, r = _reduce(lu, order, jnp.concatenate([r, source]))
             return r, source
 
         r, upper_sources = jax.lax.scan(again(down), jnp.zeros_like(b[0]), (tail_factors, b[:2:-1]))
-        sources = []
-        for (lu, order, *_), k in zip(kept, (2, 1, 0), strict=True):
-            source, r = _reduce(lu, order, jnp.concatenate([r, b[k]]))
-            sources.append(source)
-        x0 = _lu_solve(lowest, r)
-        x = [jnp.zeros_like(x0), x0]
-        for step, source in zip(reversed(kept), reversed(sources), strict=True):
-            x.append(_back_substitute(step, source, x[-1], x[-2]))
+        x = _solve_lowest_modes(kept, lowest, r, b)
 
         def up(modes, step):
+            """``x_{k+1}``, with its coupling to ``x_{k-1}`` applied through the LU."""
             x_below, x_k = modes
-            x_next = _back_substitute(*step, x_k, x_below)
+            k, (lu, order, to_k), source = step
+            below = jnp.concatenate([jnp.zeros_like(x_below), block_fn(k)[0] @ x_below])
+            value = source - to_k @ x_k - _reduce(lu, order, below)[0]
+            x_next = jax.lax.linalg.triangular_solve(
+                lu[: lu.shape[1]], value, left_side=True, lower=False
+            )
             return (x_k, x_next), x_next
 
         # the last step gives the absent mode n_blocks, which is zero
         _, upper = jax.lax.scan(
-            again(up), (x[-2], x[-1]), (tail_factors, upper_sources), reverse=True
+            again(up),
+            (x[-2], x[-1]),
+            (tail_rows, tail_factors, upper_sources),
+            reverse=True,
         )
         return jnp.concatenate([jnp.stack(x[1:]), upper[::-1][:-1]])[:n_blocks]
 
@@ -271,6 +292,26 @@ def _any_point_batched(size, batched, flag):
     return any_point(jnp.any(flag, axis=0)), False
 
 
+def on_each_side(low, below, above):
+    """``below()`` where ``low`` holds, else ``above()``.
+
+    A batched ``lax.cond`` would run both for every point. Here a batch runs a side only
+    if one of its points needs it, and then for all of them. The second side takes the
+    result of the first, so a gradient holds the factors of one side at a time.
+    """
+    tree_map = jax.tree_util.tree_map
+    shapes = jax.eval_shape(above)
+    out = jax.lax.cond(
+        any_point(low), below, lambda: tree_map(lambda v: jnp.zeros(v.shape, v.dtype), shapes)
+    )
+    return jax.lax.cond(
+        any_point(~low),
+        lambda out: tree_map(lambda b, a: jnp.where(low, b, a), out, above()),
+        lambda out: out,
+        out,
+    )
+
+
 def select_by_batch(is_low, pivoted, truncated, args):
     """``pivoted(args)`` where ``is_low(args)`` holds, else ``truncated(args)``.
 
@@ -282,7 +323,7 @@ def select_by_batch(is_low, pivoted, truncated, args):
     tree_map = jax.tree_util.tree_map
 
     def batch_solver(batched, size):
-        """Solver for ``size`` points; ``batched`` tells which leaves have a leading axis."""
+        """Solver for ``size`` points. ``batched`` tells which leaves have a leading axis."""
         axes = tree_map(lambda b: 0 if b else None, batched)
 
         @jax.custom_batching.custom_vmap
