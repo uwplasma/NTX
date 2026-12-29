@@ -74,6 +74,9 @@ without stellarator symmetry (ten columns per harmonic) are rejected.
 
 ## VMEC `wout` Files
 
+The harmonics of a `wout` file are per unit `s`, so the solve uses `s` as radius and `er_hat = E_r / v`
+becomes `epsi_hat = er_hat dr/ds` ([physics](physics.md)).
+
 `load_vmec_surface(...)` in [`src/ntx/vmec.py`](../src/ntx/vmec.py) reads
 VMEC equilibria through `vmex` and extracts a single surface.
 
