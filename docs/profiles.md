@@ -704,21 +704,27 @@ Model and numerics:
 - Roots come from sign changes on `er_grid`. An unstable and an electron root
   closer than one grid spacing give no sign change, so the top root drops to
   the ion root slightly before the true fold.
-- The defaults (`GridSpec(9, 9, 40)`, `n_field = 6`) are for speed inside an
-  optimization and are not converged. A root-gradient component can
-  reverse sign under grid refinement. In one QI case (rho = 0.6,
+- The defaults (`GridSpec(9, 9, 40)`, `n_field = 6`) are the fast choice inside
+  an optimization. Omitting `grid` gives a warning.
+- Check the roots you report with
+  `root.convergence_check(surfaces, GridSpec(15, 37, 160))`. It returns the top
+  roots at both resolutions.
+- Check root gradients on finer grids too. In one QI case (rho = 0.6,
   `e_max = 3e4`) the derivative of the root with respect to the VMEX boundary
   coefficient `RBC(n=1, m=1)` is +1480 kV per metre on the default grid, -104 on
-  `GridSpec(15, 15, 40)` and -115 on `GridSpec(21, 21, 40)`. 40 Legendre modes
-  are not converged there either: at 15x15 the root is 16.74 kV with 40 and
-  14.60 kV with 100. Omitting `grid` gives a warning; check the gradient itself
-  on finer grids. On the W7-X standard configuration at
-  rho = 0.5 their `D11` differs from that of `GridSpec(21, 41, 160)` by up to
-  14% for `nu_hat` from `3e-6` to `3e-4` and by 32% at `3e-7`.
-  `GridSpec(15, 37, 160)` with `n_field = 12` is within 5% and 8% on the same
-  points. Check the roots you report with
-  `root.convergence_check(surfaces, GridSpec(15, 37, 160))`, which returns the
-  top roots at both resolutions.
+  `GridSpec(15, 15, 40)` and -115 on `GridSpec(21, 21, 40)`. At 15x15 the root is
+  16.74 kV with 40 Legendre modes and 14.60 kV with 100.
+- Error of `D11` on W7-X at rho = 0.5 and zero electric field
+  (`tests/fixtures/w7x_standard_rho05.ddkes2.data`). The reference is
+  `GridSpec(31, 45, 260)`, and `GridSpec(21, 45, 260)` at `nu_hat = 3e-4`.
+
+  | grid | `nu_hat = 3e-4` | `3e-5` | `3e-6` | `3e-7` |
+  | --- | --- | --- | --- | --- |
+  | `GridSpec(9, 9, 40)` | -1% | +15% | +24% | +25% |
+  | `GridSpec(15, 37, 160)` | +1% | +4% | +6% | +7% |
+  | `GridSpec(11, 45, 260)` | 0% | -3% | -9% | -11% |
+  | `GridSpec(21, 45, 260)` | reference | 0% | -2% | -2% |
+
 - A surface is treated as axisymmetric, with a warning, when no `n != 0`
   harmonic of `|B|` exceeds `1e-10` of the largest one, including `n != 0`
   modes that are present with zero amplitude.
