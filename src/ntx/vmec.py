@@ -170,7 +170,7 @@ def load_vmec_surface(
         dr_hat_dpsi_hat=float(1.0 / dpsi_hat_dr_hat),
         aminor_p=aminor_p,
         psi_p=None,
-        transport_psi_scale=dpsi_hat_dr_hat,
+        transport_psi_scale=2.0 * r_n / aminor_p,  # ds/dr: the harmonics are per unit s
     )
 
 
