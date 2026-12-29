@@ -12,7 +12,11 @@ import numpy as np
 import pytest
 
 import ntx.ambipolar as amb
-from ntx import example_surface, load_magnetic_configuration_surface
+from ntx import (
+    example_surface,
+    load_magnetic_configuration_surface,
+    solve_monoenergetic_scan,
+)
 from ntx.geometry import VmecSurface
 from ntx.grids import GridSpec
 
@@ -204,6 +208,42 @@ def test_root_and_hinge_derivatives_through_ntx_match_finite_differences():
     fd = (outputs(1.0 + h) - outputs(1.0 - h)) / (2.0 * h)
     np.testing.assert_allclose(jax.jacfwd(outputs)(1.0), fd, rtol=1.0e-5)
     np.testing.assert_allclose(jax.jacrev(outputs)(1.0), fd, rtol=1.0e-5)
+
+
+def test_the_reverse_pass_does_not_keep_the_solves():
+    """What a reverse pass of the tables keeps must not grow with the number of modes."""
+    surface = load_magnetic_configuration_surface(SAMPLE)
+
+    def kept(n_xi):
+        root = _small_root()
+        root.grid = GridSpec(5, 5, n_xi)
+        _, pull = jax.vjp(
+            lambda b_cos: root.tables_from_surfaces([replace(surface, b_cos=b_cos)]), surface.b_cos
+        )
+        return sum(x.nbytes for x in jax.tree.leaves(pull) if hasattr(x, "nbytes"))
+
+    assert kept(24) == kept(4) > 0
+
+
+def test_the_tables_match_the_scan_in_value_and_derivative():
+    """The solve's own derivative rule must miss no input of the surface, nor the two inputs."""
+    surface, grid = load_magnetic_configuration_surface(SAMPLE), GridSpec(5, 5, 6)
+    nu, field = jnp.array([[1.0e-3], [1.0e-2]]), jnp.array([[0.0], [2.0e-4]])
+    names = ("b_cos", "iota", "psi_p", "b_theta", "b_zeta")
+    at = (*(jnp.asarray(getattr(surface, name), float) for name in names), nu, field)
+
+    def through(table):
+        def total(*x):
+            changed = replace(surface, **dict(zip(names, x, strict=False)))
+            return jnp.vdot(jnp.array([[1.0], [3.0]]), table(changed, grid, *x[-2:]))
+
+        return jax.value_and_grad(total, argnums=tuple(range(len(at))))(*at)
+
+    ours = through(amb._d11_table)
+    scan = through(lambda s, g, nu, eh: solve_monoenergetic_scan(s, g, nu, epsi_hat=eh)["D11"])
+    for a, b in zip(jax.tree.leaves(ours), jax.tree.leaves(scan), strict=True):
+        assert np.any(np.asarray(b) != 0.0)
+        np.testing.assert_allclose(a, b, rtol=1.0e-9, atol=1.0e-12 * np.abs(b).max())
 
 
 def test_root_on_a_grid_node_and_a_flux_free_hinge():
