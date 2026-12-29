@@ -109,8 +109,8 @@ def test_evaluate_artifact_gates_reports_pass_fail_and_monitor(tmp_path):
         json.dumps(
             {
                 "summary_metrics": {
-                    "dkes_finest_plotted_error": 0.12,
-                    "vmec_finest_plotted_error": 0.18,
+                    "dkes_finest_plotted_error": 0.004,
+                    "vmec_finest_plotted_error": 0.006,
                 }
             }
         )
@@ -320,7 +320,7 @@ def test_evaluate_artifact_gates_reports_pass_fail_and_monitor(tmp_path):
     results = {result.gate.name: result for result in evaluate_artifact_gates(tmp_path)}
 
     assert results["monoenergetic_validation_summary"].status == "pass"
-    assert results["monoenergetic_validation_summary"].value == pytest.approx(0.18)
+    assert results["monoenergetic_validation_summary"].value == pytest.approx(0.006)
     assert results["w7x_integrated_rebuild_raw"].status == "pass"
     assert results["w7x_integrated_rebuild_raw"].value == 0.005
     assert results["w7x_integrated_rebuild_raw_relative"].status == "fail"
@@ -529,7 +529,7 @@ def test_repository_artifact_gates_match_current_claim_statuses():
     results = {result.gate.name: result for result in evaluate_artifact_gates(ROOT)}
 
     assert results["monoenergetic_validation_summary"].status == "pass"
-    assert results["monoenergetic_validation_summary"].value <= 2.5e-1
+    assert results["monoenergetic_validation_summary"].value <= 1.0e-2
     assert results["w7x_integrated_rebuild_raw"].status == "pass"
     assert results["w7x_integrated_rebuild_raw"].value <= 1.0e-2
     assert results["w7x_integrated_rebuild_raw_relative"].status == "pass"

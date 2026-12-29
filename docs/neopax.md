@@ -104,8 +104,7 @@ For end-to-end examples, see:
   for generating a NEOPAX-style HDF5 coefficient database directly from
   VMEC/Boozer files and a user-provided `rho`, `nu_v`, and `Er_tilde` grid
 - [`examples/boozmn_backend_validation_audit.py`](../examples/boozmn_backend_validation_audit.py)
-  for dumping the direct Boozer-file geometry, radial-drift source, operator
-  channels, and transport coefficients against the validated VMEC-harmonic path
+  for comparing the Boozer-file route with the VMEC route on the same surface
 - [`examples/boozmn_same_coordinate_roundtrip_audit.py`](../examples/boozmn_same_coordinate_roundtrip_audit.py)
   for the same-coordinate VMEC half-grid Boozer-file round-trip gate that
   validates direct `boozmn` loading before representation-comparison claims
@@ -269,13 +268,14 @@ python examples/boozmn_backend_validation_audit.py \
   --epsi-hat 0.0
 ```
 
-The audit writes JSON plus PNG/PDF panels with the surface metadata, geometry
-statistics, `s1/s3` source norms, `k=1` operator-channel norms, signed
-`D11/D31/D13/D33` values, and relative differences against the VMEC-harmonic
-path. Direct Boozer-file output should stay in audit mode unless both the
-transport-coefficient and radial-drift source differences pass on owned
-same-coordinate cases. A failing audit localizes a convention or interpolation
-gap; it is not a reason to introduce fitted closure constants.
+The audit compares surface averages, the extrema of |B| and the coefficients. The two
+routes use different angles, so fields can't be compared point by point. Without options
+it uses the VMEX equilibrium in `tests/fixtures` at `nu_hat = 1e-2` and zero field. The
+largest difference is `0.30 %`, below its limit of `1 %`. It comes from `B00`, which is
+`0.15 %` larger in Boozer angles.
+
+Give `load_boozmn_surface` the edge flux `phi(edge)/(2 pi)` of the `wout` file as `psi_p`
+to get the coefficients of the VMEC route.
 
 When converting NEOPAX parallel-flow output into current, use one charge
 conversion only. If the workflow uses `species.charge`, that array already

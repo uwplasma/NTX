@@ -12,11 +12,11 @@
 
 | Quantity | Value |
 | --- | ---: |
-| Grid | `(11, 13, 10)` |
-| DKES-style finest plotted `N_xi` error | `1.671e-01` |
-| VMEC finest plotted `N_xi` error | `1.969e-01` |
-| DKES-style max Onsager residual | `2.785e-06` |
-| VMEC monitored max Onsager residual | `1.782e+00` |
+| Grid | `(21, 25, 140)` |
+| DKES-style error of the plotted grid | `6.496e-03` |
+| VMEC error of the plotted grid | `3.747e-03` |
+| DKES-style max Onsager residual | `5.354e-05` |
+| VMEC max Onsager residual | `4.694e-05` |
 
 ## Fixed-Field Precise-QS Benchmark
 
@@ -256,8 +256,8 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `b963ccf126823a7f903485686f2d1186718c06df` |
-| Branch | `docs/refresh-stored-results` |
+| Commit | `39bd0ccc672601fc87ee0579a840afcfdcdb33e6` |
+| Branch | `docs/readme-figure-real-equilibrium` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |
 | NumPy | `2.5.5` |

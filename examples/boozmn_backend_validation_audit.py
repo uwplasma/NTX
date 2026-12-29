@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Audit direct Boozer-file geometry against the validated VMEC-harmonic path.
+"""Compare the Boozer-file and the VMEC route on one flux surface.
 
-This script is intentionally diagnostic.  It does not apply a correction or a
-fitted bridge.  It dumps the surface metadata, grid geometry, drift source,
-operator-channel coefficients, and monoenergetic transport coefficients needed
-to decide whether a direct Boozer-file backend is using the same physical and
-numerical convention as the VMEC-backed validation path.
+Both files describe the same equilibrium. The two routes use different angles, so
+the script compares only quantities that do not depend on them: surface averages,
+the extrema of |B| and the transport coefficients.
 """
 
 from __future__ import annotations
@@ -41,8 +39,10 @@ from ntx._checkout_paths import portable_path  # noqa: E402
 from ntx.operators import OperatorContext, coefficients_for_k, source_modes  # noqa: E402
 
 OUTPUT_PREFIX = ROOT / "docs" / "_static" / "boozmn_backend_validation_audit"
-FIXTURE_WOUT = ROOT / "tests" / "fixtures" / "sample_wout.nc"
-FIXTURE_BOOZMN = ROOT / "tests" / "fixtures" / "sample_boozmn.nc"
+FIXTURE_WOUT = ROOT / "tests" / "fixtures" / "wout_vmex_seed_nfp2_ns13.nc"
+FIXTURE_BOOZMN = ROOT / "tests" / "fixtures" / "boozmn_vmex_seed_nfp2_ns13.nc"
+FIXTURE_RHO = (2.5 / 12.0) ** 0.5  # a half-mesh surface of the files
+LIMIT = 1.0e-2
 
 
 def _array(value: Any) -> np.ndarray:
@@ -65,13 +65,6 @@ def _jsonify(value: Any) -> Any:
     if isinstance(value, list | tuple):
         return [_jsonify(item) for item in value]
     return value
-
-
-def _relative_l2(reference: Any, candidate: Any) -> float:
-    ref = _array(reference)
-    cand = _array(candidate)
-    denom = max(float(np.linalg.norm(ref)), float(np.linalg.norm(cand)), 1.0e-300)
-    return float(np.linalg.norm(ref - cand) / denom)
 
 
 def _relative_abs(reference: Any, candidate: Any) -> float:
@@ -149,6 +142,8 @@ def _prepared_payload(
     lower, diagonal, upper = coefficients_for_k(ctx, 1)
     result = solve_prepared(prepared, MonoenergeticCase(nu_hat=nu_hat, epsi_hat=epsi_hat))
 
+    weight = jnp.abs(geom.jacobian) / jnp.sum(jnp.abs(geom.jacobian))
+    drift_rms = jnp.sqrt(jnp.sum(weight * geom.radial_drift_spatial**2))
     drift_numerator = geom.b_sub_theta * geom.d_b_dzeta - geom.b_sub_zeta * geom.d_b_dtheta
 
     return {
@@ -166,6 +161,7 @@ def _prepared_payload(
             "radial_drift_spatial": _field_stats(geom.radial_drift_spatial),
             "volume_prime": _scalar(geom.volume_prime),
             "b2_mean": _scalar(geom.b2_mean),
+            "radial_drift_rms": _scalar(drift_rms / jnp.abs(geom.coefficient_psi_scale)),
             "b0": _scalar(geom.b0),
             "coefficient_psi_scale": _scalar(geom.coefficient_psi_scale),
             "transport_psi_scale": _scalar(geom.transport_psi_scale),
@@ -188,64 +184,30 @@ def _prepared_payload(
             "upper_zeta": _field_stats(upper[1]),
             "upper_value": _field_stats(upper[2]),
         },
-        "arrays": {
-            "b": _array(geom.b),
-            "jacobian": _array(geom.jacobian),
-            "b_sub_theta": _array(geom.b_sub_theta),
-            "b_sub_zeta": _array(geom.b_sub_zeta),
-            "b_sup_theta": _array(geom.b_sup_theta),
-            "b_sup_zeta": _array(geom.b_sup_zeta),
-            "radial_drift_spatial": _array(geom.radial_drift_spatial),
-            "s1": _array(s1),
-            "s3": _array(s3),
-            "operator_lower": _array(lower),
-            "operator_diagonal": _array(diagonal),
-            "operator_upper": _array(upper),
-        },
         "transport": result.as_dict(),
     }
 
 
 def _comparison(reference: dict[str, Any], candidate: dict[str, Any]) -> dict[str, Any]:
-    ref_arrays = reference["arrays"]
-    cand_arrays = candidate["arrays"]
-    field_names = (
-        "b",
-        "jacobian",
-        "b_sub_theta",
-        "b_sub_zeta",
-        "b_sup_theta",
-        "b_sup_zeta",
-        "radial_drift_spatial",
-        "s1",
-        "s3",
-        "operator_lower",
-        "operator_diagonal",
-        "operator_upper",
-    )
-    field_relative_l2 = {
-        name: _relative_l2(ref_arrays[name], cand_arrays[name]) for name in field_names
+    ref_geometry, geometry = reference["geometry"], candidate["geometry"]
+    surface_relative = {
+        "b_min": _relative_abs(ref_geometry["b"]["min"], geometry["b"]["min"]),
+        "b_max": _relative_abs(ref_geometry["b"]["max"], geometry["b"]["max"]),
+        "b2_mean": _relative_abs(ref_geometry["b2_mean"], geometry["b2_mean"]),
+        "radial_drift_rms": _relative_abs(
+            ref_geometry["radial_drift_rms"], geometry["radial_drift_rms"]
+        ),
     }
-    coefficient_names = ("D11", "D31", "D13", "D33", "D33_spitzer")
     coefficient_relative = {
         name: _relative_abs(reference["transport"][name], candidate["transport"][name])
-        for name in coefficient_names
+        for name in ("D11", "D31", "D13", "D33", "D33_spitzer")
     }
-    source_drift_relative_l2 = field_relative_l2["radial_drift_spatial"]
-    max_transport_relative = max(coefficient_relative.values())
     return {
-        "field_relative_l2": field_relative_l2,
+        "surface_relative_difference": surface_relative,
         "coefficient_relative_difference": coefficient_relative,
-        "max_transport_relative_difference": max_transport_relative,
-        "radial_drift_relative_l2": source_drift_relative_l2,
+        "max_transport_relative_difference": max(coefficient_relative.values()),
+        "radial_drift_relative_difference": surface_relative["radial_drift_rms"],
     }
-
-
-def _strip_arrays(payload: dict[str, Any]) -> dict[str, Any]:
-    clean = dict(payload)
-    for case in clean["cases"].values():
-        case.pop("arrays", None)
-    return clean
 
 
 def build_audit(
@@ -304,8 +266,8 @@ def build_audit(
         key=lambda name: comparisons[name]["max_transport_relative_difference"],
     )
     best = comparisons[best_candidate]
-    transport_gate = best["max_transport_relative_difference"] < 1.0e-1
-    drift_gate = best["radial_drift_relative_l2"] < 1.0e-1
+    transport_gate = best["max_transport_relative_difference"] < LIMIT
+    drift_gate = best["radial_drift_relative_difference"] < LIMIT
 
     return {
         "benchmark": "boozmn_backend_validation_audit",
@@ -331,17 +293,17 @@ def build_audit(
             "best_max_transport_relative_difference": best[
                 "max_transport_relative_difference"
             ],
-            "best_radial_drift_relative_l2": best["radial_drift_relative_l2"],
-            "transport_gate_rtol": 1.0e-1,
-            "radial_drift_gate_rtol": 1.0e-1,
+            "best_radial_drift_relative_difference": best["radial_drift_relative_difference"],
+            "transport_gate_rtol": LIMIT,
+            "radial_drift_gate_rtol": LIMIT,
             "direct_boozer_backend_closed": bool(transport_gate and drift_gate),
         },
         "interpretation": (
-            "The direct Boozer-file backend can be promoted only when both the "
-            "transport-coefficient and radial-drift source channels pass on "
-            "owned same-coordinate inputs. Failing this audit means the "
-            "difference is still a geometry/normalization/convention issue, "
-            "not a closure fit target."
+            "The two routes agree when the Boozer surface uses the edge flux of the "
+            "wout file as psi_p. With psi_p = 1 the coefficients are per unit flux: "
+            "D11 changes with the square of the edge flux, D31 and D13 with the first "
+            "power. The rest is the reference field, B00 on each route: D31 and D13 "
+            "scale with 1/B0 and D33 with 1/B0^2."
         ),
         "cases": cases,
         "comparisons_to_vmec_harmonic": comparisons,
@@ -351,7 +313,7 @@ def build_audit(
 def write_payload(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -> Path:
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
     output_path = output_prefix.with_suffix(".json")
-    output_path.write_text(json.dumps(_jsonify(_strip_arrays(payload)), indent=2) + "\n")
+    output_path.write_text(json.dumps(_jsonify(payload), indent=2) + "\n")
     return output_path
 
 
@@ -363,10 +325,10 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
     cases = payload["cases"]
 
     labels = {
-        "direct_boozer_unit_flux": "unit flux",
-        "direct_boozer_vmec_edge_flux": "VMEC edge flux",
+        "direct_boozer_unit_flux": "Boozer, psi_p = 1",
+        "direct_boozer_vmec_edge_flux": "Boozer, edge flux",
     }
-    fields = ("b", "jacobian", "radial_drift_spatial", "s1")
+    fields = ("b_min", "b_max", "b2_mean", "radial_drift_rms")
     coeffs = ("D11", "D31", "D13", "D33")
 
     fig, axes = plt.subplots(2, 2, figsize=(11.0, 7.5), constrained_layout=True)
@@ -376,13 +338,13 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
     width = 0.36
     for idx, (name, comparison) in enumerate(comparisons.items()):
         offsets = x + (idx - 0.5) * width
-        values = [comparison["field_relative_l2"][field] for field in fields]
+        values = [comparison["surface_relative_difference"][field] for field in fields]
         ax_field.bar(offsets, values, width=width, label=labels.get(name, name))
     ax_field.set_xticks(x)
-    ax_field.set_xticklabels(("B", "Jacobian", "radial drift", "source s1"), rotation=20)
+    ax_field.set_xticklabels(("min B", "max B", r"$\langle B^2\rangle$", "rms radial drift"))
     ax_field.set_yscale("log")
-    ax_field.set_ylabel("relative L2 difference")
-    ax_field.set_title("(a) geometry and source channels")
+    ax_field.set_ylabel("relative difference")
+    ax_field.set_title("(a) surface quantities")
     ax_field.grid(alpha=0.24, lw=0.6, axis="y")
     ax_field.legend(frameon=False)
 
@@ -391,7 +353,8 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
         offsets = x + (idx - 0.5) * width
         values = [comparison["coefficient_relative_difference"][coeff] for coeff in coeffs]
         ax_coeff.bar(offsets, values, width=width, label=labels.get(name, name))
-    ax_coeff.axhline(1.0e-1, color="black", lw=1.0, ls="--", label="1e-1 gate")
+    for axis in (ax_field, ax_coeff):
+        axis.axhline(LIMIT, color="black", lw=1.0, ls="--")
     ax_coeff.set_xticks(x)
     ax_coeff.set_xticklabels(coeffs)
     ax_coeff.set_yscale("log")
@@ -403,9 +366,9 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
     vmec = cases["vmec_harmonic"]["transport"]
     unit = cases["direct_boozer_unit_flux"]["transport"]
     psia = cases["direct_boozer_vmec_edge_flux"]["transport"]
-    ax_transport.plot(x, [vmec[name] for name in coeffs], "o-", label="VMEC harmonic")
-    ax_transport.plot(x, [unit[name] for name in coeffs], "s--", label="Boozer unit flux")
-    ax_transport.plot(x, [psia[name] for name in coeffs], "^--", label="Boozer VMEC flux")
+    ax_transport.plot(x, [vmec[name] for name in coeffs], "o", ms=9, label="VMEC")
+    ax_transport.plot(x, [unit[name] for name in coeffs], "s", label="Boozer, psi_p = 1")
+    ax_transport.plot(x, [psia[name] for name in coeffs], "^", label="Boozer, edge flux")
     ax_transport.axhline(0.0, color="black", lw=0.8)
     ax_transport.set_xticks(x)
     ax_transport.set_xticklabels(coeffs)
@@ -421,15 +384,14 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
         0.95,
         "\n".join(
             (
-                "(d) audit classification",
-                f"best direct path: {summary['best_direct_boozer_candidate']}",
-                "max coefficient rdiff: "
-                f"{summary['best_max_transport_relative_difference']:.3e}",
-                f"radial-drift rdiff: {summary['best_radial_drift_relative_l2']:.3e}",
-                "closed: " f"{summary['direct_boozer_backend_closed']}",
-                "",
-                "A failure localizes the issue to geometry/source convention",
-                "before any reduced-closure or current-profile comparison.",
+                "(d) result",
+                f"closest: {labels[summary['best_direct_boozer_candidate']]}",
+                "largest coefficient difference: "
+                f"{summary['best_max_transport_relative_difference']:.1e}",
+                "rms radial drift difference: "
+                f"{summary['best_radial_drift_relative_difference']:.1e}",
+                f"limit: {LIMIT:.0e}",
+                f"within the limit: {summary['direct_boozer_backend_closed']}",
             )
         ),
         va="top",
@@ -437,7 +399,7 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
         fontsize=10,
     )
 
-    fig.suptitle("Direct Boozer-file backend validation audit", fontsize=13)
+    fig.suptitle("Boozer-file and VMEC route on the same surface", fontsize=13)
     png = output_prefix.with_suffix(".png")
     pdf = output_prefix.with_suffix(".pdf")
     fig.savefig(png, dpi=220, bbox_inches="tight")
@@ -448,16 +410,16 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Audit direct Boozer-file geometry against the VMEC-harmonic path."
+        description="Compare the Boozer-file and the VMEC route on one flux surface."
     )
     parser.add_argument("--wout", type=Path, default=FIXTURE_WOUT)
     parser.add_argument("--boozmn", type=Path, default=FIXTURE_BOOZMN)
-    parser.add_argument("--rho", type=float, default=0.5)
+    parser.add_argument("--rho", type=float, default=FIXTURE_RHO)
     parser.add_argument("--nu-hat", type=float, default=1.0e-2)
     parser.add_argument("--epsi-hat", type=float, default=0.0)
-    parser.add_argument("--n-theta", type=int, default=7)
-    parser.add_argument("--n-zeta", type=int, default=7)
-    parser.add_argument("--n-xi", type=int, default=8)
+    parser.add_argument("--n-theta", type=int, default=15)
+    parser.add_argument("--n-zeta", type=int, default=17)
+    parser.add_argument("--n-xi", type=int, default=40)
     parser.add_argument("--output-prefix", type=Path, default=OUTPUT_PREFIX)
     parser.add_argument("--no-figure", action="store_true")
     return parser.parse_args()

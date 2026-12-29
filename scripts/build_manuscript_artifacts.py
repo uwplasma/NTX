@@ -1544,11 +1544,11 @@ def build_markdown(payload: dict) -> str:
             "| --- | ---: |",
             f"| Grid | `{tuple(monoenergetic_validation['grid'].values())}` |",
             (
-                "| DKES-style finest plotted `N_xi` error | "
+                "| DKES-style error of the plotted grid | "
                 f"`{mono_metrics['dkes_finest_plotted_error']:.3e}` |"
             ),
             (
-                "| VMEC finest plotted `N_xi` error | "
+                "| VMEC error of the plotted grid | "
                 f"`{mono_metrics['vmec_finest_plotted_error']:.3e}` |"
             ),
             (
@@ -1556,7 +1556,7 @@ def build_markdown(payload: dict) -> str:
                 f"`{mono_metrics['dkes_max_onsager_relative']:.3e}` |"
             ),
             (
-                "| VMEC monitored max Onsager residual | "
+                "| VMEC max Onsager residual | "
                 f"`{mono_metrics['vmec_max_onsager_relative']:.3e}` |"
             ),
             "",
@@ -2200,13 +2200,12 @@ def build_claims_markdown(payload: dict) -> str:
             "",
             (
                 "- The monoenergetic validation-summary gate keeps the committed "
-                "DKES-style and VMEC finest plotted `N_xi` convergence errors at "
+                "DKES-style and VMEC errors of the plotted grid at `nu_hat = 1e-4` at "
                 f"`{claims['monoenergetic_dkes_finest_plotted_error']:.3e}` and "
                 f"`{claims['monoenergetic_vmec_finest_plotted_error']:.3e}`; "
                 "the DKES-style max Onsager residual is "
                 f"`{claims['monoenergetic_dkes_max_onsager_relative']:.3e}`, "
-                "while the VMEC Onsager residual is retained as a monitored "
-                "finite-resolution stress metric at "
+                "and the VMEC one is "
                 f"`{claims['monoenergetic_vmec_max_onsager_relative']:.3e}`."
             ),
             (

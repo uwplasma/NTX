@@ -427,7 +427,7 @@ It combines:
 
 - collisionality scans of `D11`, `D13`, and `D33`,
 - Onsager residual tracking,
-- and `N_xi` convergence on representative DKES-style and VMEC surfaces.
+- and the error against `N_xi` on a DKES-style surface and on a VMEX equilibrium.
 
 It writes:
 
@@ -438,10 +438,17 @@ It writes:
 This is the recommended literature-anchored numerical benchmark for the NTX
 methods paper. The JSON sidecar freezes the transport curves, low-collisionality
 tail slopes, and convergence metrics for reuse in tests and manuscript
-artifacts. The sidecar is also part of the physics-gate registry: the maximum
-of the DKES-style and VMEC finest plotted `N_\xi` convergence errors must remain
-below `2.5e-1` against the finest plotted reference before the figure can support
-the promoted monoenergetic validation claim.
+artifacts.
+
+The plotted grid is `21x25x140`. The error is measured against `27x31x200` at
+`nu_hat = 1e-4`, the lowest plotted value, where it is largest: `0.65 %` on the DKES-style
+surface and `0.37 %` on the VMEC surface. The physics gate allows `1 %`. The field is
+`er_hat = 1e-3`. The VMEC surface is `s = 2.5/12` of
+`tests/fixtures/wout_vmex_seed_nfp2_ns13.nc`.
+
+The two surfaces use different radial coordinates, `r` for DKES and `s` for VMEC, so the
+sizes of `D11` and `D13` in panels (a) and (b) can't be compared. The script takes about
+one minute on four CPU threads.
 
 The W7-X imported workflow is audited with:
 

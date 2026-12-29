@@ -23,10 +23,9 @@ solver bug, or a benchmark-specific fit can be mistaken for production physics.
 These are hard structural checks:
 
 - **Monoenergetic validation summary:** the committed
-  `validation_summary.json` artifact is now a release gate. The maximum of the
-  DKES-style and VMEC finest plotted `N_\xi` convergence errors must stay below
-  `2.5e-1` against the finest plotted reference. This keeps the promoted
-  methods figure tied to a machine-checked convergence metric.
+  `validation_summary.json` artifact is a release gate. The error of the
+  plotted grid against a finer one must stay below `1e-2` for `D11`, `D13`, `D31`
+  and `D33` on both surfaces, at the lowest plotted collisionality.
 - **Onsager symmetry:** `|D13 + D31|` must remain small on converged solves.
 - **Owned-surface coefficient convergence:** on the repository-owned analytic
   Boozer surface, the fast test suite now checks that the `D11`, `D31`, and
@@ -256,8 +255,8 @@ workflow.
 
 The active acceptance target is:
 
-- **Monoenergetic validation summary:** committed validation-summary finest
-  plotted coefficient error `<= 2.5e-1` on both the DKES-style and VMEC surfaces.
+- **Monoenergetic validation summary:** error of the plotted grid `<= 1e-2` at the
+  lowest plotted collisionality on both the DKES-style and VMEC surfaces.
 - **Prepared derivative path:** maximum prepared-vs-direct derivative mismatch
   `<= 1e-4` on the committed derivative-path benchmark.
 - **Differentiable geometry path:** the promoted finite-difference agreement

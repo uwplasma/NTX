@@ -273,15 +273,14 @@ _GENERAL_ARTIFACT_GATES: tuple[PhysicsGate, ...] = (
     PhysicsGate(
         name="monoenergetic_validation_summary",
         category="analytical",
-        metric="max finest plotted Legendre-convergence error",
+        metric="largest coefficient error of the plotted grid at the lowest collisionality",
         relation="<=",
-        threshold=2.5e-1,
+        threshold=1.0e-2,
         source="docs/_static/validation_summary.json",
         rationale=(
-            "The repository-owned DKES-style and VMEC validation surfaces must "
-            "show bounded Legendre convergence for the promoted monoenergetic "
-            "coefficient benchmark before broader literature comparisons are "
-            "interpreted."
+            "The plotted D11, D13, D31 and D33 of the DKES-style and the VMEC "
+            "surface must agree with a finer grid within 1 % at the lowest "
+            "collisionality, where the error is largest."
         ),
     ),
     PhysicsGate(

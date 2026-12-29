@@ -141,9 +141,9 @@ two-successive-grid acceptance rule.
 
 The committed `validation_summary.json` artifact is now checked by the physics
 gate registry as the release-level monoenergetic convergence artifact. The gate
-requires the maximum of the DKES-style and VMEC finest plotted `N_\xi` errors to
-stay below `2.5e-1`; the example test also verifies that the plotted convergence
-ladder decreases toward the finest reference point.
+requires the error of the plotted grid against a finer one to stay below `1e-2` on
+both surfaces. The example test checks on a small grid that the error falls with
+`N_\xi`.
 
 The same file also carries the symmetric-limit normalization gates: a
 constant-field Boozer surface must have zero radial transport channels, finite

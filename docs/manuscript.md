@@ -61,7 +61,7 @@ examples.
 ## Full Figure Inventory
 
 1. `validation_summary.{png,pdf,json}`
-   - transport-curve behavior on the sample DKES-style and VMEC surfaces
+   - transport-curve behavior on the sample DKES-style surface and a VMEX equilibrium
    - Onsager closure
    - Legendre convergence
    - machine-readable benchmark metrics for the literature-anchored methods lane

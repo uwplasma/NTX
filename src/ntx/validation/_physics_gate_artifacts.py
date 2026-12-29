@@ -336,8 +336,8 @@ def evaluate_artifact_gates(root: Path) -> list[PhysicsGateResult]:
                 if finest_error <= float(validation_gate.threshold or 0.0)
                 else "fail",
                 details=(
-                    "max of DKES-style and VMEC finest plotted N_xi errors "
-                    "against the finest validation-summary reference"
+                    "largest error of the plotted grid on the DKES-style and VMEC "
+                    "surfaces against a finer grid"
                 ),
             )
         )
