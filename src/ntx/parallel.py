@@ -251,7 +251,7 @@ def _surface_from_payload(payload: dict[str, Any]):
 def _solve_scan_worker(
     task: dict[str, Any],
 ) -> tuple[dict[str, np.ndarray], list[np.ndarray]]:
-    """Run one worker's share of a scan in its own process; return it with its estimated errors.
+    """Run one worker's share of a scan in its own process and return its estimated errors too.
 
     Sets CUDA_VISIBLE_DEVICES before importing JAX, which is the only point at
     which the device assignment can still take effect.

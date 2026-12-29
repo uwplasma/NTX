@@ -269,7 +269,8 @@ def _estimated_error(
     finite one. Rows 0 and 1 are used, the ones the three retained modes determine.
     Each error is divided by ``max(|D|, 1e-4 sqrt(D11 D33))``. Close to a zero of
     ``D13`` or ``D31`` the estimate is therefore no bound on the error relative to
-    the coefficient itself.
+    the coefficient itself. Rounding in the assembled matrix and sources and the
+    error of the grid are left out.
     """
     geom, grid = ctx.geometry, ctx.geometry.grid
     params, modes, rhs, values = jax.lax.stop_gradient(
@@ -326,8 +327,8 @@ def _report_accuracy(nu_hat, error) -> None:
         warnings.warn(
             f"NTX coefficients may be wrong at {bad.sum()} of {bad.size} points: the estimated "
             f"relative error reaches {error[worst]:.1e} at nu_hat = {nu[worst]:.3g} "
-            f"(limit {ERROR_LIMIT:.0e}). Rounding errors grow as nu_hat falls; "
-            "do not use these points without a check.",
+            f"(limit {ERROR_LIMIT:.0e}). Rounding errors grow as nu_hat falls. "
+            "Check these points before you use them.",
             RuntimeWarning,
             stacklevel=3,
         )
