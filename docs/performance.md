@@ -297,8 +297,8 @@ Interpretation:
 
 The production-grid guidance is therefore:
 
-- use compiled prepared-geometry reuse first when the geometry and array shapes
-  are fixed
+- prepare the geometry once when it is fixed, and compile the prepared solver when
+  the array shapes are fixed too
 - use single-process JAX device parallelism for CPU scan ladders after a local
   crossover measurement
 - keep multiprocess and multi-GPU execution as workload-specific isolation or
@@ -371,20 +371,14 @@ docs/_static/prepared_geometry_reuse_profile.json
 
 Current local CPU interpretation:
 
-- direct repeated solves and un-jitted prepared solves are near parity after
-  one warmup solve, so hoisting geometry arrays alone is not the main win on
-  this grid
-- the compiled prepared steady path reaches a best observed speedup of about
-  `1.50e2x` against direct repeated solves with maximum coefficient mismatch
-  below `2e-9`
-- the first compiled call is still visible at about `0.43 s`, which confirms
-  that optimization workflows should compile once per fixed geometry and reuse
-  stable shapes across collisionality, electric-field, species, and radial axes
-- the process peak resident memory in this run is about `1.24 GB`
+- on an Apple M3 Max with four threads and a `9x11x6` grid, prepared solves of
+  `48` cases are two to three times as fast as direct ones
+- compiling the prepared solver brings little more at `48` cases, and the first
+  compiled call takes about `0.1 s`
+- prepared and compiled solves agree with direct ones to better than `2e-9`
 
-This turns the speed lane into a concrete engineering target: stabilize and
-reuse prepared compiled closures before deeper linear-algebra rewrites or
-multi-process orchestration.
+Prepare the geometry once when many cases share it. Compile the prepared solver
+when the same array shapes are solved many times.
 
 ## Finite-Beta RHSMode=1 Profile-Current Profiling
 

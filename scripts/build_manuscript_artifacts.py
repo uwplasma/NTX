@@ -1721,7 +1721,7 @@ def build_markdown(payload: dict) -> str:
                 f"`{file_backed_max_mismatch:.3e}` |"
             ),
             (
-                "| Median AD/centered-FD mismatch | "
+                "| AD/centered-FD mismatch, median of the two case medians | "
                 f"`{file_backed_median_mismatch:.3e}` |"
             ),
             "",
@@ -2258,7 +2258,7 @@ def build_claims_markdown(payload: dict) -> str:
                 "stress benchmark matches centered finite differences with a "
                 "maximum relative mismatch of "
                 f"`{claims['file_backed_geometry_control_derivative_max_relative_mismatch']:.3e}` "
-                "and a median mismatch of "
+                "and a median of the two case medians of "
                 f"`{claims['file_backed_geometry_control_derivative_median_relative_mismatch']:.3e}`."
             ),
             (
@@ -2695,10 +2695,9 @@ def build_claims_markdown(payload: dict) -> str:
                 f"`{claims['gpu_strong_best_multiprocess_speedup']:.3f}x`."
             ),
             (
-                "- On the prepared-geometry reuse profile, the compiled steady "
-                "solver reaches a best observed speedup of "
-                f"`{claims['prepared_geometry_reuse_best_compiled_steady_speedup']:.3f}x` "
-                "against direct repeated solves with maximum coefficient mismatch "
+                "- On the prepared-geometry reuse profile, a `9x11x6` grid on one CPU, "
+                "after the first call, the compiled solver is about three times as fast "
+                "as direct repeated solves with maximum coefficient mismatch "
                 f"`{claims['prepared_geometry_reuse_max_compiled_relative_mismatch']:.3e}`."
             ),
             "",

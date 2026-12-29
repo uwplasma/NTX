@@ -116,8 +116,8 @@
 | Quantity | Value |
 | --- | ---: |
 | Cases | `boozmn_sample, vmec_sample` |
-| Max AD/centered-FD mismatch | `3.088e-04` |
-| Median AD/centered-FD mismatch | `5.158e-08` |
+| Max AD/centered-FD mismatch | `1.562e-04` |
+| AD/centered-FD mismatch, median of the two case medians | `6.872e-08` |
 
 ## Geometry-Family Breadth Summary
 
@@ -248,16 +248,16 @@
 
 | Cases | Direct [s] | Prepared total [s] | Compiled steady [s] | Compiled speedup |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 0.584 | 0.599 | 0.005 | 119.229x |
-| 16 | 2.322 | 2.317 | 0.020 | 117.027x |
-| 48 | 7.121 | 7.019 | 0.057 | 124.523x |
+| 4 | 0.019 | 0.008 | 0.006 | 3.234x |
+| 16 | 0.067 | 0.025 | 0.022 | 3.079x |
+| 48 | 0.199 | 0.069 | 0.060 | 3.298x |
 
 ## Reproducibility
 
 | Key | Value |
 | --- | --- |
-| Commit | `82702433524940e9cd594cadb80418ea40b805b3` |
-| Branch | `docs/w7x-audit-current-numbers` |
+| Commit | `289468c48a87ebbebfd33ae37740ea537c45cc25` |
+| Branch | `docs/refresh-stored-results` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |
 | NumPy | `2.5.5` |

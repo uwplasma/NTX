@@ -347,6 +347,8 @@ analytic surface, it loads two repository-owned file-backed cases:
 For each case, NTX selects the dominant non-axisymmetric harmonics, perturbs
 them through dimensionless scale factors, and compares direct JAX derivatives
 against centered finite differences for `D11`, `D31`, and `D33`.
+The grid is `7x9x6`, so the coefficients are not physical values. The benchmark tests
+derivatives.
 
 The figure is written to:
 

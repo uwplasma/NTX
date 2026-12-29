@@ -302,15 +302,6 @@ python examples/prepared_geometry_reuse_profile.py \
   --device-memory-profile examples/outputs/ntx_prepared_geometry_profile/cpu_smoke_trace/device_memory.prof
 ```
 
-The smoke run reports:
-
-- warmup solve: `2.091 s`
-- direct three-case path: `0.464 s`
-- compiled steady three-case path: `0.000968 s`
-- compiled steady speedup vs direct: `4.79e2`
-- max compiled relative mismatch: `6.85e-11`
-- peak RSS: about `1.83 GB`
-
-This supports the current NTX performance plan: keep fixed-shape prepared
-compiled closures as the first optimization target, and avoid broad XLA dump
-passes unless a small Perfetto/XPlane trace has localized the bottleneck.
+The measured times are in [performance](performance.md#prepared-geometry-reuse).
+Avoid broad XLA dump passes unless a small Perfetto/XPlane trace has localized the
+bottleneck.
