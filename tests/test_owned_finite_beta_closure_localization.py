@@ -105,3 +105,14 @@ def test_closure_localization_excludes_sidecar_and_matches_stress_gap(tmp_path: 
     assert json.loads(output_prefix.with_suffix(".json").read_text())["matched_radii"]
     assert output_prefix.with_suffix(".png").exists()
     assert output_prefix.with_suffix(".pdf").exists()
+
+    # the largest profile error at a radius without a coefficient: no ratio across radii
+    bootstrap = json.loads(bootstrap_json.read_text())
+    bootstrap["comparison"]["relative_error_total_vs_redl"] = [0.06, 0.08, 0.30]
+    bootstrap_json.write_text(json.dumps(bootstrap))
+    metrics = example.build_payload(sfincs_json=sfincs_json, bootstrap_json=bootstrap_json)[
+        "summary_metrics"
+    ]
+    assert (metrics["stress_gap_rho"], metrics["stress_gap_nearest_coefficient_rho"]) == (0.75, 0.5)
+    assert metrics["stress_gap_coefficient_relative_difference"] is None
+    assert metrics["stress_gap_current_to_coefficient_error_ratio"] is None

@@ -67,8 +67,9 @@
     }
   },
   "w7x_transfer": {
-    "raw_branch_error": 0.018297079828848713,
-    "raw_gate": 0.02,
+    "raw_branch_error_over_peak": 0.0004086127467212063,
+    "raw_branch_max_relative_error": 0.12782260372594179,
+    "raw_gate": 0.01,
     "pmax4_transfer_error": 0.49423424778953606
   },
   "pmax_stress": {

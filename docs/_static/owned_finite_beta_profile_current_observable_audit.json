@@ -629,15 +629,15 @@
     }
   ],
   "coefficient_localization_summary": {
-    "max_same_grid_coefficient_relative_difference": 0.02054783993495091,
+    "max_same_grid_coefficient_relative_difference": 0.050099939880671226,
     "max_bootstrap_total_relative_difference": 0.21926076611238907,
     "rms_bootstrap_total_relative_difference": 0.1443057154681684,
     "stress_gap_rho": 0.9285714285714285,
     "stress_gap_bootstrap_relative_difference": 0.21926076611238907,
     "stress_gap_nearest_coefficient_rho": 0.5,
     "stress_gap_nearest_coefficient_distance": 0.4285714285714285,
-    "stress_gap_coefficient_relative_difference": 0.012535349439094555,
-    "stress_gap_current_to_coefficient_error_ratio": 17.491396404839797,
+    "stress_gap_coefficient_relative_difference": null,
+    "stress_gap_current_to_coefficient_error_ratio": null,
     "coefficient_gate": 0.1,
     "coefficient_gate_pass": true,
     "profile_current_gate": 0.1,

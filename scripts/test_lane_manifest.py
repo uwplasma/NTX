@@ -82,6 +82,7 @@ CORE_FOUNDATION_TESTS: tuple[str, ...] = (
     "tests/test_geometry.py",
     "tests/test_grids.py",
     "tests/test_io_unit.py",
+    "tests/test_geiger_boozer_hydra.py",
     "tests/test_multiprocess_parallel.py",
     "tests/test_operators.py",
     "tests/test_parallel.py",
@@ -132,6 +133,7 @@ CORE_PARALLEL_WORKFLOW_TESTS: tuple[str, ...] = (
 )
 
 CORE_NEOPAX_WORKFLOW_TESTS: tuple[str, ...] = (
+    "tests/test_ambipolar.py",
     "tests/test_neopax_adapter.py",
     "tests/test_neopax_arrays.py",
     "tests/test_neopax_qi.py",
@@ -176,6 +178,7 @@ CORE_ROBUST_BOOTSTRAP_WORKFLOW_TESTS: tuple[str, ...] = (
 
 CORE_VALIDATION_TESTS: tuple[str, ...] = (
     "tests/test_angular_oversampling.py",
+    "tests/test_beidler_w7x_reference.py",
     "tests/test_benchmark_matrix.py",
     "tests/test_benchmark_scaling_script.py",
     "tests/test_boozmn_backend_validation_audit.py",
@@ -185,6 +188,7 @@ CORE_VALIDATION_TESTS: tuple[str, ...] = (
     "tests/test_ci_lane_manifest.py",
     "tests/test_closure_validation_report_script.py",
     "tests/test_coverage_edges.py",
+    "tests/test_cross_code_conversion_example.py",
     "tests/test_fixed_field_momentum_correction_diagnostic.py",
     "tests/test_fixed_field_parallel_flow_audit.py",
     "tests/test_fixed_field_transport_matrix_audit.py",

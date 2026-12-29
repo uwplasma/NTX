@@ -112,6 +112,7 @@ python scripts/check_physics_gates.py
 | A collisionality or `E_r` scan | [Python API and performance](docs/performance.md) |
 | VMEC or Boozer geometry | [Geometry and inputs](docs/geometry.md) |
 | Bootstrap-current profile | [Profile workflows](docs/profiles.md) |
+| Ambipolar `E_r` roots, electron-root objective | [Ambipolar roots](docs/profiles.md#ambipolar-roots-and-the-electron-root-objective) |
 | Differentiate or optimize | [Autodiff](docs/autodiff.md) |
 | Resolution and validation | [Physics gates](docs/physics-gates.md) |
 | CPU/GPU profiling | [Performance](docs/performance.md) · [GPU notes](docs/gpu.md) |

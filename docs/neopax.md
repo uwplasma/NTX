@@ -56,7 +56,7 @@ For end-to-end examples, see:
   coefficient-level NTX comparison before any finite-beta `SFINCS`/Redl/
   `NTX+NEOPAX` parity promotion
 - [`examples/owned_finite_beta_sfincs_jax_resolution_audit.py`](../examples/owned_finite_beta_sfincs_jax_resolution_audit.py)
-  for the production stress-radius coefficient-resolution and harmonic-cutoff
+  for the production `rho=1/7` coefficient-resolution and harmonic-cutoff
   audit that keeps the finite-beta current gap out of hidden numerical knobs
 - [`examples/owned_finite_beta_sfincs_jax_production_ladder_audit.py`](../examples/owned_finite_beta_sfincs_jax_production_ladder_audit.py)
   for the production radius/collisionality coefficient ladder that localizes
@@ -114,6 +114,7 @@ For end-to-end examples, see:
 
 ```python
 import jax.numpy as jnp
+import NEOPAX
 from ntx import (
     GridSpec,
     build_ntx_neopax_scan,
@@ -140,14 +141,19 @@ scan = build_ntx_neopax_scan(
     grid=GridSpec(n_theta=17, n_zeta=25, n_xi=32),
 )
 
-arrays = scan_to_neopax_arrays(scan, a_b=1.0)
+field = NEOPAX.Field.read_vmec_booz(51, "wout.nc", "boozmn.nc")
+arrays = scan_to_neopax_arrays(scan, field=field)
 ```
+
+NEOPAX looks the database up at the radius `rho * a_b`, so the database needs the
+minor radius of the field it is used with. `field=` takes it from there. Without
+a field, pass `a_b` in metres.
 
 By default, the conversion keeps the raw `D33` database convention used by the
 integrated workflow:
 
 ```python
-arrays = scan_to_neopax_arrays(scan, a_b=1.0, d33_mode="raw")
+arrays = scan_to_neopax_arrays(scan, field=field, d33_mode="raw")
 ```
 
 The `d33_mode="spitzer"` and `d33_mode="conductivity_difference"` branches are
@@ -219,7 +225,7 @@ is the limiting factor.
 
 `boozmn` spectra and Boozer radial profiles are half-grid quantities. The
 direct loader therefore selects and interpolates packed `B_{mn}` surfaces using
-`s_in`, `s_b`, or `jlist = compute_surfs + 2`, not the full-grid toroidal-flux
+the labels `jlist` (`jlist - 2` is the half-grid index), not the full-grid toroidal-flux
 profile `phi_b`. The same-coordinate round-trip gate is the first check:
 
 ```bash

@@ -378,7 +378,7 @@ output against independent neoclassical workflows.
 
 The repository therefore keeps:
 
-- direct W7-X bootstrap-current convergence audits
+- direct W7-X bootstrap-current audits against the stored table
 - optional NEOPAX-coupled checks
 - optional SFINCS-JAX-based consistency studies when that package is available
 - profile-workflow regression tests split into:

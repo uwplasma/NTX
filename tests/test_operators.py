@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import jax
 import jax.numpy as jnp
+import pytest
 
 from ntx import example_surface
+from ntx._solver import _parameterized_block_fn, _stencil_row
 from ntx.geometry import BoozerSurface, geometry_on_grid
 from ntx.grids import GridSpec, flatten_fs
 from ntx.operators import (
     OperatorContext,
     apply_nullspace_condition,
+    block_parameters,
     derivative_blocks,
     operator_blocks,
     parameter_derivative_blocks,
@@ -130,3 +133,20 @@ def test_parameter_derivative_blocks_match_operator_autodiff():
 
     assert jnp.allclose(nu_block, autodiff_nu_block, rtol=1.0e-12, atol=1.0e-12)
     assert jnp.allclose(epsi_block, autodiff_epsi_block, rtol=1.0e-12, atol=1.0e-12)
+
+
+@pytest.mark.parametrize("shape", [(6, 7), (7, 6), (6, 6)])
+def test_matrix_free_row_matches_the_dense_blocks_on_even_grids(shape):
+    """Row 0 included: the derivative rule applies this row, the elimination the blocks."""
+    spec = GridSpec(*shape, 4)
+    surface = example_surface()
+    geom = geometry_on_grid(surface, spec)
+    ctx = OperatorContext(surface, geom, jnp.asarray(1e-2), jnp.asarray(1e-3))
+    params = block_parameters(ctx)
+    dense = _parameterized_block_fn(*derivative_blocks(geom))
+    matrices = (geom.grid.dtheta_matrix, geom.grid.dzeta_matrix)
+    z = jax.random.normal(jax.random.key(0), (shape[0] * shape[1], 2))
+    for k in range(3):
+        for which, block in enumerate(dense(params, k)):
+            row = _stencil_row(params, matrices, k, z, which)
+            assert jnp.allclose(row, block @ z, rtol=0.0, atol=1e-12)

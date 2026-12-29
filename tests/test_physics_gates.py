@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import jax.numpy as jnp
@@ -118,8 +119,16 @@ def test_evaluate_artifact_gates_reports_pass_fail_and_monitor(tmp_path):
         json.dumps(
             {
                 "bootstrap_current_errors": [
-                    {"grid": [13, 17, 17], "max_relative_error": 0.5},
-                    {"grid": [25, 25, 64], "max_relative_error": 0.01},
+                    {
+                        "grid": [13, 17, 16],
+                        "max_error_over_peak": 0.001,
+                        "max_relative_error_above_tenth_of_peak": 0.001,
+                    },
+                    {
+                        "grid": [25, 25, 63],
+                        "max_error_over_peak": 0.005,
+                        "max_relative_error_above_tenth_of_peak": 0.03,
+                    },
                 ]
             }
         )
@@ -313,7 +322,9 @@ def test_evaluate_artifact_gates_reports_pass_fail_and_monitor(tmp_path):
     assert results["monoenergetic_validation_summary"].status == "pass"
     assert results["monoenergetic_validation_summary"].value == pytest.approx(0.18)
     assert results["w7x_integrated_rebuild_raw"].status == "pass"
-    assert results["w7x_integrated_rebuild_raw"].value == 0.01
+    assert results["w7x_integrated_rebuild_raw"].value == 0.005
+    assert results["w7x_integrated_rebuild_raw_relative"].status == "fail"
+    assert results["w7x_integrated_rebuild_raw_relative"].value == 0.03
     assert results["prepared_derivative_path_consistency"].status == "pass"
     assert results["prepared_derivative_path_consistency"].value == pytest.approx(3.0e-6)
     assert results["geometry_control_derivative_stress"].status == "pass"
@@ -490,13 +501,38 @@ def test_evaluate_artifact_gates_reports_missing_and_convergence_monitor(tmp_pat
     )
 
 
+@pytest.mark.parametrize(
+    ("coarse", "finest", "expected"),
+    [
+        ((0.0, 0.0), (1.0e-2, 2.0e-2), ("pass", "pass")),
+        ((0.0, 0.0), (1.1e-2, 1.0e-3), ("fail", "pass")),
+        ((0.0, 0.0), (1.0e-3, 2.1e-2), ("pass", "fail")),
+        ((0.5, 0.5), None, ("fail", "fail")),
+    ],
+)
+def test_w7x_gates_use_the_finest_grid_only(tmp_path, coarse, finest, expected):
+    keys = ("max_error_over_peak", "max_relative_error_above_tenth_of_peak")
+    rows = [{"grid": [13, 17, 16], **dict(zip(keys, coarse, strict=True))}]
+    if finest is not None:
+        rows.append({"grid": [25, 25, 63], **dict(zip(keys, finest, strict=True))})
+    static_root = tmp_path / "docs" / "_static"
+    static_root.mkdir(parents=True)
+    (static_root / "bootstrap_current_reference_audit_w7x.json").write_text(
+        json.dumps({"bootstrap_current_errors": rows})
+    )
+    results = {result.gate.name: result for result in evaluate_artifact_gates(tmp_path)}
+    names = ("w7x_integrated_rebuild_raw", "w7x_integrated_rebuild_raw_relative")
+    assert tuple(results[name].status for name in names) == expected
+
+
 def test_repository_artifact_gates_match_current_claim_statuses():
     results = {result.gate.name: result for result in evaluate_artifact_gates(ROOT)}
 
     assert results["monoenergetic_validation_summary"].status == "pass"
     assert results["monoenergetic_validation_summary"].value <= 2.5e-1
     assert results["w7x_integrated_rebuild_raw"].status == "pass"
-    assert results["w7x_integrated_rebuild_raw"].value <= 2.0e-2
+    assert results["w7x_integrated_rebuild_raw"].value <= 1.0e-2
+    assert results["w7x_integrated_rebuild_raw_relative"].status == "pass"
     assert results["prepared_derivative_path_consistency"].status == "pass"
     assert results["prepared_derivative_path_consistency"].value <= 1.0e-4
     assert results["geometry_control_derivative_stress"].status == "pass"
@@ -605,7 +641,7 @@ def test_constant_field_symmetric_limit_has_no_radial_transport():
     assert result.D31 == pytest.approx(0.0, abs=1.0e-12)
     assert result.D13 == pytest.approx(0.0, abs=1.0e-12)
     assert result.D33 > 0.0
-    assert result.D33 == pytest.approx(result.D33_spitzer, rel=1.0e-10, abs=1.0e-12)
+    assert result.D33 == pytest.approx(float(result.D33_spitzer), rel=1.0e-10, abs=1.0e-12)
 
 
 def test_constant_field_spitzer_branch_scales_with_inverse_collisionality():
@@ -625,12 +661,12 @@ def test_constant_field_spitzer_branch_scales_with_inverse_collisionality():
     )
 
     assert low_collision.D33 == pytest.approx(
-        low_collision.D33_spitzer,
+        float(low_collision.D33_spitzer),
         rel=1.0e-10,
         abs=1.0e-12,
     )
     assert high_collision.D33 == pytest.approx(
-        high_collision.D33_spitzer,
+        float(high_collision.D33_spitzer),
         rel=1.0e-10,
         abs=1.0e-12,
     )
@@ -657,8 +693,8 @@ def test_constant_field_transport_is_invariant_under_radial_electric_field():
         assert result.D11 == pytest.approx(0.0, abs=1.0e-12)
         assert result.D31 == pytest.approx(0.0, abs=1.0e-12)
         assert result.D13 == pytest.approx(0.0, abs=1.0e-12)
-        assert result.D33 == pytest.approx(result.D33_spitzer, rel=1.0e-10)
-        assert result.D33 == pytest.approx(reference.D33, rel=1.0e-10)
+        assert result.D33 == pytest.approx(float(result.D33_spitzer), rel=1.0e-10)
+        assert result.D33 == pytest.approx(float(reference.D33), rel=1.0e-10)
 
 
 def test_scalar_gate_helpers_cover_fail_greater_equal_and_lookup_error():
@@ -680,3 +716,32 @@ def test_scalar_gate_helpers_cover_fail_greater_equal_and_lookup_error():
     assert _evaluate_scalar_gate(test_gate, 0.0).status == "monitor"
     with pytest.raises(KeyError):
         _gate_by_name("missing_gate")
+
+
+@pytest.mark.parametrize("shape", [(10, 11), (11, 10), (10, 10)])
+def test_even_angular_grids_keep_the_coefficients_even_in_the_field(shape):
+    """The null patterns of an even grid must not make the system singular."""
+
+    surface = replace(
+        example_surface(),
+        m=jnp.array([0, 0, 1, 1]),
+        n=jnp.array([0, 1, 0, 1]),
+        b_cos=jnp.array([1.0, 0.12, 0.02, 0.05]),
+    )
+
+    def coefficients(epsi_hat):
+        case = MonoenergeticCase(nu_hat=1.0e-3, epsi_hat=epsi_hat)
+        r = solve_monoenergetic(surface, GridSpec(*shape, 12), case)
+        assert r.residual_l2 < 1.0e-11
+        return jnp.array([r.D11, r.D31, r.D13, r.D33])
+
+    assert jnp.allclose(coefficients(1.0e-3), coefficients(-1.0e-3), rtol=1.0e-9, atol=0.0)
+
+
+def test_even_grid_without_stellarator_symmetry_agrees_with_the_next_odd_grid():
+    surface = replace(
+        example_surface(), b_sin=jnp.array([0.0, 0.02, 0.01, 0.01]), stellarator_symmetric=False
+    )
+    case = MonoenergeticCase(nu_hat=1.0e-3, epsi_hat=0.0)
+    even, odd = (solve_monoenergetic(surface, GridSpec(n, 11, 12), case) for n in (10, 11))
+    assert even.D11 == pytest.approx(float(odd.D11), rel=0.03)

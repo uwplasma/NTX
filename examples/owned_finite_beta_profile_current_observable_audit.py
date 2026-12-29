@@ -442,7 +442,7 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
     order = payload["momentum_order_at_stress_radius"]
 
     plt.style.use("default")
-    fig, axes = plt.subplots(2, 2, figsize=(12.0, 8.0))
+    fig, axes = plt.subplots(2, 2, figsize=(12.0, 8.0), constrained_layout=True)
     ax_current, ax_correction, ax_order, ax_drivers = axes.ravel()
 
     ax_current.plot(rho, redl, marker="o", label="Redl")
@@ -468,7 +468,7 @@ def build_figure(payload: dict[str, Any], output_prefix: Path = OUTPUT_PREFIX) -
     ax_correction.set_ylabel("fraction")
     ax_correction.set_title("(b) Momentum-correction amplitude")
     ax_correction.grid(alpha=0.25)
-    ax_correction.legend(fontsize=8)
+    ax_correction.legend(fontsize=8, loc="upper left", bbox_to_anchor=(0.0, 0.87))
     stress_residual_l1 = payload["summary_metrics"][
         "stress_residual_after_correction_over_species_correction_l1"
     ]

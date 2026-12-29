@@ -77,7 +77,9 @@ result = solve_monoenergetic(
 
 The default remains permissive so deliberately underresolved smoke diagnostics
 and historical reference reproductions remain runnable, but they are not
-research-grade convergence claims. If a surface is passed as a dynamic argument
+research-grade convergence claims. On such a grid the Boozer harmonics with
+`2|m| >= n_theta` or `2|n| >= n_zeta` are dropped, since they would alias
+onto lower ones; VMEC-coordinate surfaces keep every harmonic. If a surface is passed as a dynamic argument
 to `jax.jit`, call the report host-side first because traced integer harmonic
 arrays cannot be converted into a host report.
 
@@ -95,6 +97,9 @@ floor relative to the `2.5`-times reference. NTX now warns below `2.25`; this is
 a recommended starting grid, not a hard rejection or a substitute for the
 two-successive-refinement gate. The recommendation is exported as
 `RECOMMENDED_ANGULAR_OVERSAMPLING`.
+
+These numbers predate the correction of the VMEC mode labels (see the changelog) and
+have not been recomputed. Treat `2.25` as provisional.
 
 ```bash
 python examples/angular_oversampling_audit.py --preset production

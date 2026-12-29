@@ -224,15 +224,16 @@ These are trust-building comparisons against independent workflows:
   electron/ion cancellation.
 - **Owned finite-beta current conditioning:** the coefficient ladder is also
   compared with the species-current L1 scale. The current artifact reports that
-  the stress-radius net current needs about `1.1e-3` coefficient precision for
-  a `1e-1` current gate, while the completed coefficient ladder is order
-  `2e-2`.
-- **Owned finite-beta resolution floor:** the stress-radius point has also
+  the net current at `rho=1/7` needs about `6.9e-4` coefficient precision for
+  a `1e-1` current gate, while the completed coefficient ladder is at `5.0e-2`
+  there. The current stress radius `rho=13/14` has no same-grid coefficient.
+- **Owned finite-beta resolution floor:** the `rho=1/7` point has also
   been rerun at `35 x 43 x 48` and with a tighter VMEC harmonic cutoff. The
-  coefficient floor stays near `2.05e-2`, so angular resolution and harmonic
+  coefficient floor stays near `5.0e-2`, set by near-axis radial interpolation
+  at `rho=1/7`, so angular resolution and harmonic
   truncation are not treated as the closure fix.
 - **Owned finite-beta production ladder:** the six production same-grid
-  radius/collisionality points all stay below `2.07e-2` coefficient difference.
+  radius/collisionality points all stay below `5.03e-2` coefficient difference (`7.2e-3` away from `rho=1/7`).
   The current-conditioned precision gap remains larger than the coefficient
   floor, so the coefficient-resolution lane is localized rather than a broad
   whole-profile failure.
@@ -271,9 +272,12 @@ The active acceptance target is:
   collocation audit must keep its maximum `D11/D31/D33` error at `2.25` times
   the retained-mode Nyquist floor below `1e-2` relative to its finer reference.
   This is a warning-level stress gate; two successive refinements remain the
-  research acceptance rule.
-- **W7-X rebuilt raw branch:** best observed maximum relative error
-  `<= 2e-2` against the frozen reference profile.
+  research acceptance rule. The committed audit predates the correction of the
+  VMEC mode labels (see the changelog) and has not been recomputed.
+- **W7-X rebuilt raw branch:** on the finest grid, the largest difference from
+  the stored table's current must stay `<= 1e-2` of the profile's peak, and the
+  largest relative error `<= 2e-2` where the current exceeds a tenth of the peak.
+  Both compare with the table at the same grid; they are no test of convergence.
 
 This gate is important because it validates the full path:
 
@@ -303,7 +307,8 @@ The current compact closure report records:
 - Redl fixed-field QA/QH maximum interior errors of `6.86e-2` and `4.06e-2`
 - NTX+NEOPAX fixed-field QA/QH total-current stress errors of `8.30e-2`
   and `9.95e-2`
-- rebuilt W7-X raw-branch integrated transfer error of `1.83e-2`
+- rebuilt W7-X raw-branch integrated transfer error of `4.1e-4` of the peak
+  current, `2.9e-3` relative where the current exceeds a tenth of the peak
 
 Those numbers are intentionally interpreted together. The fixed-field stress
 case compares a reduced momentum-restoring closure built from monoenergetic
@@ -319,7 +324,7 @@ The owned finite-beta closure lane is tracked by additional artifact
 gates:
 
 - same-grid finite-beta coefficient normalization: passing, with current
-  maximum relative difference about `2.1e-2`;
+  maximum relative difference about `5.0e-2`, set by the `rho=1/7` row;
 - finite-beta profile-current observable: monitored, with current stress-radius
   total-current relative difference about `2.2e-1`;
 - finite-beta Boozer-field normalization: file-backed `B00` profiles are
@@ -331,7 +336,7 @@ gates:
   production stress probe still much looser than the
   cancellation-conditioned coefficient target.
 - finite-beta production radial/collisionality ladder: monitored, with all
-  production coefficient differences below `2.07e-2` but the maximum
+  production coefficient differences below `5.1e-2` but the maximum
   current-conditioned precision gap still well above unity.
 - finite-beta RHSMode=1 profile current: the direct-profile amplitudes remain
   monitored, while the companion high-`Nxi` even/odd pitch stress gap is

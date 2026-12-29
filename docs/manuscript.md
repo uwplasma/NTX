@@ -123,14 +123,14 @@ examples.
      and a coefficient-level NTX `L13/L31/L33` comparison before
      profile-current parity promotion
 16. `owned_finite_beta_sfincs_jax_resolution_audit.{png,pdf,json}`
-   - production stress-radius rerun of the same finite-beta coefficient point
+   - production rerun of the finite-beta coefficient point at `rho=1/7`
      at `35 x 43 x 48`, plus a tighter VMEC harmonic-cutoff probe; the
-     coefficient floor remains near `2.05e-2`, about `15.8x` above the
-     cancellation-conditioned current target
+     coefficient floor remains near `5.0e-2`, about `72.8x` above the
+     cancellation-conditioned current target of that radius
 17. `owned_finite_beta_sfincs_jax_production_ladder_audit.{png,pdf,json}`
    - production six-point finite-beta QA same-grid SFINCS-JAX/NTX ladder across
      radius and collisionality; all coefficient differences stay below
-     `2.07e-2`, with the current-conditioned precision gap localized to the
+     `5.03e-2` (`7.2e-3` away from the interpolation-limited `rho=1/7` row), with the current-conditioned precision gap localized to the
      most cancellation-sensitive radius
 18. `owned_finite_beta_sfincs_jax_profile_current_audit.{png,pdf,json}`
    - bounded RHSMode=1 profile-current diagnostic on the same finite-beta
@@ -213,7 +213,7 @@ examples.
 33. `bootstrap_current_from_vmec_or_boozmn.{png,pdf}`
    - NTX-only reduced bootstrap-current response profile from VMEC/Boozer input
 34. `bootstrap_current_reference_audit_w7x.{png,pdf}`
-   - W7-X imported-workflow bootstrap-current convergence audit
+   - W7-X imported-workflow bootstrap current against the stored table
 35. `performance_scaling_smoke.{png,pdf,json}`
    - CPU/GPU scaling on the repository smoke grid
 36. `performance_scaling_heavy.{png,pdf,json}`
@@ -285,7 +285,7 @@ Together these figures cover:
 - a low-dimensional multi-parameter version of that optimization
 - a self-consistent transport-relaxation view of the same closure
 - a primitive-profile transport view with positive density and temperature updates
-- a W7-X imported-workflow convergence figure
+- a W7-X imported-workflow figure against the stored table
 - practical performance guidance
 - prepared-geometry and compiled-solver reuse guidance for optimization workloads
 
@@ -304,7 +304,7 @@ docs/_static/manuscript_claims.md
 ```
 
 These artifacts collect the current NTX commit, software environment, the
-validated W7-X convergence numbers, derivative benchmark summaries,
+W7-X differences from the stored table, derivative benchmark summaries,
 production-grid CPU/GPU performance and strong-scaling tables,
 geometry-control derivative stress metrics,
 finite-beta bootstrap-current stress and closure-localization metrics,
@@ -526,7 +526,7 @@ derived monoenergetic forces rather than a noisy iteration trace.
 
 ![Primitive profile transport](_static/primitive_profile_transport.png)
 
-## W7-X Bootstrap-Current Convergence Figure
+## W7-X Bootstrap-Current Audit Figure
 
 ```bash
 python examples/bootstrap_current_reference_audit_w7x.py
@@ -541,9 +541,14 @@ docs/_static/bootstrap_current_reference_audit_w7x.json
 ```
 
 Use this figure when the paper needs an explicit W7-X imported-workflow
-bootstrap-current convergence panel alongside the NTX-only methods figures.
+bootstrap-current panel alongside the NTX-only methods figures. The figure shows agreement with the stored table at the same grid, not convergence.
+On `25x25x63` (highest Legendre degree 63) the current differs from the table's by at
+most `4.1e-4` of the profile's peak. The two finest grids still differ by `0.47` of the
+peak, and at `nu/v = 1e-5` single `D13` values change by a factor of 14 to 43, or change
+sign, on grids up to `41x41x127`. The largest relative error, `0.13`, is at `rho = 0.14`,
+where the table's current is `-0.3 %` of its peak and close to its sign change.
 
-![W7-X bootstrap-current convergence](_static/bootstrap_current_reference_audit_w7x.png)
+![W7-X bootstrap current against the stored table](_static/bootstrap_current_reference_audit_w7x.png)
 
 ## Angular Oversampling Figure
 
@@ -555,5 +560,8 @@ This figure supports the numerical-methods discussion by separating
 coefficient convergence from compiled steady execution and temporary memory.
 The `2.25`-times-Nyquist line is a measured starting-grid recommendation;
 successive-grid convergence remains the publication acceptance gate.
+
+These numbers predate the correction of the VMEC mode labels (see the changelog) and
+have not been recomputed. Treat `2.25` as provisional.
 
 ![Angular oversampling audit](_static/angular_oversampling_audit.png)

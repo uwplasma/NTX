@@ -222,11 +222,11 @@ main checkout:
 - grid: `35 x 43 x 48`
 - six completed same-grid points
 - max NTX/SFINCS-JAX `L13/L31/L33` relative difference:
-  `0.02064719610195181`
+  `0.05020233144599197` (at the interpolation-limited `rho=1/7` row)
 - coefficient gate: `1e-1`, passed
 - current-conditioned precision gate: still failed, with maximum precision gap
-  `29.948023011811134`
-- mean production point runtime: `5.999091423504676 s`
+  `72.8166948174146`
+- mean production point runtime: `9.449291277793236 s`
 
 This closes the broad finite-beta coefficient-resolution lane for the current
 owned QA case.  The remaining finite-beta current work is localized to the
@@ -237,7 +237,7 @@ full-collision production path.
 
 1. The remaining finite-beta profile-current gap is not explained by the
    RHSMode=3 monoenergetic coefficient bridge.  The optimized production
-   coefficient ladder remains below `2.1e-2`.
+   coefficient ladder remains below `5.1e-2`.
 2. The `17 x 21 x 12, Nx=5` RHSMode=1 profile-current point changes the current
    amplitude substantially relative to the `13 x 15 x 8` smoke grid, so the
    profile-current observable is resolution sensitive.
