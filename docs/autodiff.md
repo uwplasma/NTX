@@ -326,7 +326,8 @@ python examples/explicit_relaxed_boundary_current_derivative_benchmark.py
 relaxes the equilibrium with a fixed number of `vmex` steps and differentiates through
 them in forward mode, for a quasi-axisymmetric and a quasi-helical case. It covers a Boozer
 quantity, an NTX coefficient and an integrated NTX+NEOPAX current. Its test is
-[opt-in](testing.md#opt-in-tests) and requires agreement within `1e-4`.
+[opt-in](testing.md#opt-in-tests) and requires agreement within `1e-4`. The current VMEX no
+longer has the explicit relaxation, so the script needs an older one.
 
 Derivatives of NTX coefficients through the implicit equilibrium solve are not validated.
 

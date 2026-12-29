@@ -47,7 +47,7 @@ on a `21 x 25 x 140` grid. All four coefficients must stay within 1 % of the val
 | Boundary to current with relaxed equilibria | `1e-4` | `test_explicit_relaxed_boundary_current_derivative_benchmark_example.py` |
 
 The two boundary tests need checkouts of VMEX, `booz_xform_jax` and NEOPAX and are not run
-in CI. See [testing](testing.md#opt-in-tests).
+in CI. The explicit-relaxed one does not run with the current VMEX. See [testing](testing.md#opt-in-tests).
 
 ## Other Codes
 

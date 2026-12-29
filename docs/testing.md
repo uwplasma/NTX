@@ -51,9 +51,11 @@ test name, and then every test in it must be listed.
 
 ## Opt-In Tests
 
-The boundary-gradient tests take minutes and need checkouts of VMEX, `booz_xform_jax` and
-NEOPAX next to NTX, or named in `VMEX_ROOT`, `BOOZ_XFORM_JAX_ROOT` and `NEOPAX_ROOT`. Run
-them after a change of the boundary or adjoint code:
+The two boundary-gradient tests need checkouts of VMEX, `booz_xform_jax` and NEOPAX next to
+NTX, or named in `VMEX_ROOT`, `BOOZ_XFORM_JAX_ROOT` and `NEOPAX_ROOT`. NEOPAX must have the
+interface it had until March 2026. The explicit-relaxed test also needs a VMEX that still has
+the explicit relaxation, and does not run with the current one. Run them after a change of the
+boundary or adjoint code:
 
 ```bash
 NTX_RUN_HEAVY_BOUNDARY_EXAMPLES=1 \
@@ -67,8 +69,8 @@ GPU tests:
 python -m pytest -m gpu -q
 ```
 
-`tests/test_w7x_reference_benchmark.py` needs the W7-X files of a NEOPAX checkout and is
-skipped without them. The tests of the DKES comparison on `hydra_Np04` need private data.
+`tests/test_w7x_reference_benchmark.py` and `tests/test_neopax_adapter.py` need the W7-X files
+and the March 2026 interface of a NEOPAX checkout and are skipped without one. The tests of the DKES comparison on `hydra_Np04` need private data.
 
 ## What Belongs In The Repository
 

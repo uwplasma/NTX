@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -132,18 +134,31 @@ def _finite_difference_gradient(objective, params, *, fd_step: float) -> jnp.nda
     return jnp.asarray(columns)
 
 
+def _boundary_context():
+    """Read the VMEX tokamak input with its axis at R = 6 m.
+
+    The file puts the axis at R = 0 on purpose, to test how VMEX repairs it. This example
+    uses the initial guess without solving, and there that axis gives a field without meaning.
+    """
+    text = find_vmex_example_input().read_text(encoding="utf-8")
+    text, count = re.subn(r"RAXIS_CC\s*=\s*0\.0\b", "RAXIS_CC = 6.0", text)
+    if count != 1:
+        raise RuntimeError("the VMEX tokamak input no longer has RAXIS_CC = 0.0")
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "input.circular_tokamak"
+        path.write_text(text, encoding="utf-8")
+        return build_vmex_boundary_context(
+            path, max_mode=1, include=("rc", "zs"), fix=("rc00",)
+        )
+
+
 def _build_payload(*, fd_step: float, grid: GridSpec) -> dict[str, object]:
     if not _has_boundary_stack():
         raise RuntimeError("requires local vmex, booz_xform_jax, and NEOPAX checkouts")
 
     enable_x64(True)
     NEOPAX = _import_neopax()
-    context = build_vmex_boundary_context(
-        find_vmex_example_input(),
-        max_mode=1,
-        include=("rc", "zs"),
-        fix=("rc00",),
-    )
+    context = _boundary_context()
     if len(context.specs) == 0:
         raise RuntimeError("vmex example input did not expose boundary parameters")
 

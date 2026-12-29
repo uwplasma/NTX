@@ -92,7 +92,8 @@ derivatives with central differences and with the prepared adjoint. They are exp
 [autodiff](autodiff.md) page.
 
 Two more scripts differentiate from the plasma boundary to the current. They need checkouts
-of VMEX, `booz_xform_jax` and NEOPAX:
+of VMEX, `booz_xform_jax` and NEOPAX in the versions named under
+[opt-in tests](testing.md#opt-in-tests):
 
 ```bash
 python examples/boundary_forward_mode_current_derivative_benchmark.py
