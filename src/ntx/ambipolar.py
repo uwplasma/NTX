@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 
 import jax
@@ -39,9 +39,11 @@ from jax import Array
 from jax.scipy.special import erf
 
 from ._interp import interp1d
+from ._solver import _warn_if_inaccurate
+from ._solver_scan import _resolved_scan_inputs, _solve_scan_point
 from .geometry import VmecSurface
 from .grids import GridSpec
-from .solver import solve_monoenergetic_scan
+from .solver import prepare_monoenergetic_system
 from .vmex_backend import surfaces_from_vmex_state
 
 __all__ = ["AmbipolarPlasma", "ElectronRoot", "ambipolar_roots"]
@@ -173,6 +175,45 @@ def ambipolar_roots(
     safe = jnp.where(valid, slope, 1.0)
     roots = e0 - residual(e0, data) / safe
     return jnp.where(valid, roots, jnp.nan), valid, valid & (slope > 0.0)
+
+
+@jax.custom_jvp
+def _solve_point(geometry, nu_hat: Array, epsi_hat: Array, prepared) -> tuple[Array, Array]:
+    """``D11`` and its estimated error at one point on ``geometry``."""
+    values = _solve_scan_point(replace(prepared, geometry=geometry), nu_hat, epsi_hat)
+    return values[0], values[5]
+
+
+@_solve_point.defjvp
+def _solve_point_jvp(primals, tangents):
+    """Take the gradient of ``D11`` along with the solve.
+
+    Forward and reverse mode then keep this small gradient, not the factors of the point.
+    ``prepared`` only gives the derivative matrices of the grid, which are constants.
+    """
+    *at, prepared = primals
+    (d11, error), pull = jax.vjp(lambda *x: _solve_point.fun(*x, prepared), *at)
+    gradient = jax.tree.leaves(pull((jnp.ones_like(d11), jnp.zeros_like(error))))
+    pairs = zip(gradient, jax.tree.leaves(tangents[:3]), strict=True)
+    change = sum(jnp.vdot(g, t) for g, t in pairs if g.dtype != jax.dtypes.float0)
+    return (d11, error), (change, jnp.zeros_like(error))
+
+
+@jax.jit
+def _solve_points(prepared, nu_hat: Array, epsi_hat: Array) -> tuple[Array, Array]:
+    """Solve the points one by one."""
+    return jax.lax.map(
+        lambda point: _solve_point(prepared.geometry, *point, prepared), (nu_hat, epsi_hat)
+    )
+
+
+def _d11_table(surface, grid: GridSpec, nu_hat: Array, epsi_hat: Array) -> Array:
+    """``D11`` of every table entry, as :func:`ntx.solve_monoenergetic_scan` returns it."""
+    prepared = prepare_monoenergetic_system(surface, grid)
+    nu, epsi, _ = _resolved_scan_inputs(prepared, grid, nu_hat, epsi_hat, None)
+    d11, error = _solve_points(prepared, nu.ravel(), epsi.ravel())
+    _warn_if_inaccurate(nu.ravel(), error)
+    return d11.reshape(nu.shape)
 
 
 def _axisymmetric(surface) -> bool:
@@ -322,7 +363,7 @@ class ElectronRoot:
             if isinstance(surface, VmecSurface):
                 eh = eh * self.psi_p  # its radial coordinate is s, not the toroidal flux
             nu = jnp.broadcast_to(jnp.asarray(ax.nu_hat).reshape(-1, 1), eh.shape)
-            d11 = solve_monoenergetic_scan(surface, self.grid, nu, epsi_hat=eh)["D11"]
+            d11 = _d11_table(surface, self.grid, nu, eh)
             tables.append(jnp.log10(jnp.maximum(d11, 1.0e-300)).reshape(ax.e_hat.shape))
         return jnp.stack(tables)
 
