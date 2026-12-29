@@ -256,7 +256,7 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `cc8a398b9d8f6a793233d7b7cf67a35cab465c0c` |
+| Commit | `1172278c132e647ea7dc6c5e2ea8c6a5e0f0df2c` |
 | Branch | `laneb-low-nu-joint` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |
