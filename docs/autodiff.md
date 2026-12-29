@@ -99,10 +99,10 @@ The full-window gradient agrees with the taped one to between 1.3e-14 and
 4.1e-14; the advised window costs 6.1e-07 and its memory is flat. Regenerate the
 table with `benchmarks/bench_exact_window_adjoint.py`.
 
-At this `nu_hat` the window leaves the transport coefficients unchanged. That holds
-in double precision at `1e-3` and above. Below, any window, also a full one, switches
-the forward solve to the block elimination, so the coefficients can differ from the
-default.
+At this `nu_hat` the coefficients come from the block elimination with and without a
+window. That holds in double precision at `1e-3` and above. Below, any window, also a
+full one, switches the forward solve to the block elimination, so the coefficients can
+differ from the default.
 
 
 ## Inverse Problem Example

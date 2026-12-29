@@ -25,7 +25,7 @@ over these four, for the first source. The elimination scales the relation, so
 don't compare the number with one from above `1e-3`.
 
 Under a derivative, with the default `adjoint_window=None`, the number below
-`1e-3` in double precision is the same as in a value-only call. Everywhere else
+`1e-3` in double precision covers the same rows as in a value-only call. Everywhere else
 it is the root-mean-square residual of the whole chain, all `n_xi + 1` rows, for
 the first source. In both cases its own derivative is zero.
 
