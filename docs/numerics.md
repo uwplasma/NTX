@@ -93,7 +93,9 @@ in [`src/ntx/operators.py`](../src/ntx/operators.py).
 ## Forward Schur Recursion
 
 NTX does not invert the full block-tridiagonal matrix directly. Instead it uses
-the Schur-complement recursion described in the thesis.
+the Schur-complement recursion described in the thesis. Below `nu_hat = 1e-3` the
+default solve with a surface in double precision uses an elimination with row
+exchanges instead, see [below](#rounding-errors-at-low-collisionality).
 
 Starting from the terminal mode,
 
@@ -152,6 +154,10 @@ NTX uses SOLVAX's generated block-tridiagonal APIs:
 - `block_thomas_truncated_fn` for the bounded-memory transport solve
 - `block_thomas_factor_fn` for reusable full factors in custom-VJP audits
 - `block_thomas_solve(..., transpose=True)` for the exact adjoint action
+
+The default solve with a surface in double precision below `nu_hat = 1e-3` uses
+NTX's own elimination with row exchanges in
+[`src/ntx/_solver_pivoted.py`](../src/ntx/_solver_pivoted.py) instead.
 
 SOLVAX applies partial-pivoting LU solves and never forms explicit inverses.
 NTX continues to own the physics blocks, source moments, nullspace row,
@@ -268,41 +274,67 @@ collisionality. NTX therefore follows the same practical logic:
 
 ### Rounding errors at low collisionality
 
-The block elimination does not exchange rows between Legendre modes, so rounding
-errors grow as `nu_hat` falls and as the grid is refined. `D13` loses digits first,
-then `D31`, while `D33` and `D11` degrade later. The table gives the largest
-difference from an elimination with pivoting on the same grid, in double precision:
+NTX has two eliminations. The block elimination does not exchange rows between
+Legendre modes, so its rounding errors grow as `nu_hat` falls and as the grid is
+refined. `D13` loses digits first, then `D31`, while `D33` and `D11` degrade later.
+Below `nu_hat = 1e-3` the default solve therefore uses an elimination with row
+exchanges:
+
+| solve | below `nu_hat = 1e-3` | at `1e-3` and above |
+| --- | --- | --- |
+| surface in double precision, default `adjoint_window=None` | with row exchanges | block elimination |
+| surface in double precision, with an `adjoint_window` | block elimination | block elimination |
+| surface in single precision | block elimination | block elimination |
+
+The precision of the surface decides, not the `dtype` of the `GridSpec`.
+
+The residual and the gradients that belong to each are described in
+[Resolution and convergence](convergence.md#residual-semantics).
+
+The table gives the largest error found for the block elimination in double
+precision, against an elimination with pivoting on the same grid. Below `1e-3` it
+applies to solves with an `adjoint_window`, not to the default:
 
 | `nu_hat` | 13x15x48 | 17x25x64 | 25x25x63 | 25x41x100 |
 | --- | --- | --- | --- | --- |
-| 1e-4 and above | 4e-6 | 2e-6 | not measured | 6e-8 |
-| 1e-5 to 1e-4 | 2e-5 | 2e-2 | 8e-10 | 6e-3 |
-| 1e-6 to 1e-5 | 8e-3 | above 1 | 6e-6 | above 1 |
-| 1e-7 to 1e-6 | 2e-2 | above 1 | 2e-4 | above 1 |
+| 1e-4 <= nu_hat | 4e-6 | 2e-6 | not measured | 6e-8 |
+| 1e-5 <= nu_hat < 1e-4 | 2e-5 | 2e-2 | 8e-10 | 6e-3 |
+| 1e-6 <= nu_hat < 1e-5 | 8e-3 | above 1 | 6e-6 | above 1 |
+| 1e-7 <= nu_hat < 1e-6 | 2e-2 | above 1 | 2e-4 | above 1 |
 
-Each difference is divided by the larger of `|D|` and `1e-4 sqrt(|D11 D33|)`.
+Each error is divided by the larger of `|D|` and `1e-4 sqrt(|D11 D33|)`.
 Grids are `n_theta` x `n_zeta` x `n_xi`. The numbers come from 650 points at zero
 and finite electric field, on analytic Boozer surfaces and a few VMEC surfaces. The
 25x25x63 column holds VMEC surfaces at zero field only. Another surface can do
 better or worse.
 
-- At `nu_hat` of 1e-4 and above, the difference was at most 4e-6 at every tested point.
-- Between 1e-5 and 1e-4, check `D13` and `D31` on fine grids.
-- Below 1e-5, do not use `D13` or `D31` from a fine grid without a check.
+- With an `adjoint_window`, check `D13` and `D31` on fine grids between 1e-5 and
+  1e-4. Below 1e-5, do not use them from a fine grid without a check. The simplest
+  check is the same solve with `adjoint_window=None`.
+- A surface in single precision was not measured. Use double precision at low `nu_hat`.
 
-Every solve and scan estimates these errors and warns once per call when a
+Every solve and scan estimates its rounding errors and warns once per call when a
 coefficient may be off by more than `1e-3`, with the same scale as in the table.
 The estimate covers the solve only. It leaves out rounding in the assembled matrix
-and sources, and the error of a coarse grid.
+and sources, and the error of a coarse grid. For the elimination with row exchanges
+it can therefore be too small, by up to about 12 times in a test on one surface with
+a 9x11x24 grid. No warning is no proof that the values are right.
 
-Two more checks help at low `nu_hat`:
+### Grid errors at low collisionality
+
+Row exchanges act on rounding errors only. A grid that is too coarse still gives
+wrong values.
+Two checks help at low `nu_hat`:
 
 1. At zero electric field `D31 = -D13` holds on every surface, sign included. A
    large `|D13 + D31|` there, returned as `onsager_residual`, means that the values are
-   wrong, either from rounding or from a grid that is too coarse. A small one is no
-   proof that they are right.
-2. Solve again on a second, finer grid. If the coefficients settle, the first grid
-   was fine enough. If the disagreement grows with the finer grid, suspect rounding.
+   wrong. In the default solve with a surface in double precision, suspect the grid
+   first. A small one is no proof that they are right.
+2. Solve again on finer grids, refined in `n_theta`, `n_zeta` and `n_xi`. A change
+   between two grids shows that the coarser one is not converged. Two grids that agree
+   do not prove convergence, so compare a third as well. If the disagreement grows
+   with the finer grid in a solve with an `adjoint_window` or with a surface in
+   single precision, suspect rounding.
 
 Values between 1e-7 and 1e-6 are not converged with the grid in the cases tested. On
 three analytic surfaces, with pivoting on both grids, going from 17x25x64 to
