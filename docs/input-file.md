@@ -153,10 +153,8 @@ If `er_hat` is given, NTX converts it internally:
   ```
 - VMEC:
   ```{math}
-  r_n = \sqrt{\psi_n},\quad
-  \hat r = a_\mathrm{minor} r_n,\quad
-  \frac{d\hat\psi}{d\hat r} = \frac{2\hat\psi_a r_n}{a_\mathrm{minor}},\quad
-  \hat E_\psi = \hat E_r \left(\frac{d\hat\psi}{d\hat r}\right)^{-1}
+  \hat E_s = \hat E_r \left(\frac{ds}{dr}\right)^{-1},\quad
+  \frac{ds}{dr} = \frac{2\sqrt{s}}{a_\mathrm{minor}}
   ```
 
 ## `[output]`

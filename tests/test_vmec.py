@@ -35,7 +35,9 @@ def test_load_vmec_surface_and_geometry():
     assert surface.psi_p is None
     assert surface.r_n == pytest.approx(0.5)
     assert surface.r_hat == pytest.approx(surface.aminor_p * surface.r_n)
-    assert surface.transport_psi_scale == pytest.approx(surface.dpsi_hat_dr_hat)
+    ds_dr = 2.0 * surface.r_n / surface.aminor_p
+    assert surface.transport_psi_scale == pytest.approx(ds_dr)
+    assert surface.dpsi_hat_dr_hat == pytest.approx(surface.psi_a_hat * ds_dr)
     assert surface.dr_hat_dpsi_hat == pytest.approx(1.0 / surface.dpsi_hat_dr_hat)
     geom = geometry_on_grid(surface, GridSpec(7, 9, 4))
     assert geom.surface_type == "vmec"

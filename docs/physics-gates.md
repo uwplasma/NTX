@@ -90,7 +90,7 @@ These are hard structural checks:
   normalization before any bootstrap-current or boundary-derivative workflow
   consumes the field.
 - **NTX-to-NEOPAX field-channel normalization:** scan assembly must preserve
-  `E_r = E_s * transport_psi_scale` while checking the `rho`, `drds`, and
+  `E_r = E_s ds/dr` on VMEC surfaces while checking the `rho`, `drds`, and
   electric-field table shapes before the monoenergetic coefficients are handed
   to the imported closure workflow.
 - **Primitive profile force reconstruction:** the profile workflow must recover

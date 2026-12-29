@@ -49,7 +49,7 @@ The current tracked tree is intentionally small:
 - no tracked file in `HEAD` is larger than `2 MiB`,
 - the tracked logical tree size is about `19.5 MiB`,
 - `docs/_static` is about `17 MiB`,
-- `tests/fixtures` is about `68 KiB`.
+- `tests/fixtures` is about `360 KiB`.
 
 `tests/test_repository_size.py` enforces the current policy:
 

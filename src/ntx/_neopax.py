@@ -717,11 +717,7 @@ def to_neopax_monoenergetic(
 
 
 def _surface_transport_scale(surface: BoozerSurface | VmecSurface) -> Array:
-    """Flux scale used to normalize transport coefficients, per surface type.
-
-    VMEC and Boozer surfaces store this under different names for the same
-    physical quantity.
-    """
+    """``E_r / E_s`` of a surface: ``ds/dr`` for a VMEC surface, ``psi_p`` for a Boozer one."""
     if isinstance(surface, VmecSurface):
         return jnp.asarray(surface.transport_psi_scale, dtype=jnp.float64)
     return jnp.asarray(surface.psi_p, dtype=jnp.float64)
