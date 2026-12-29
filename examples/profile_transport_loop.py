@@ -22,7 +22,7 @@ from ntx import (  # noqa: E402
 )
 from ntx.config import enable_x64  # noqa: E402
 
-OUTPUT_PREFIX = ROOT / "docs" / "_static" / "profile_transport_loop"
+OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "profile_transport_loop"
 
 GRID = GridSpec(5, 7, 5, dtype="float32")
 SOLVE_STEPS = 6
@@ -220,7 +220,6 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         ax.spines["right"].set_visible(False)
 
     fig.savefig(output_prefix.with_suffix(".png"), dpi=220)
-    fig.savefig(output_prefix.with_suffix(".pdf"))
     plt.close(fig)
 
 

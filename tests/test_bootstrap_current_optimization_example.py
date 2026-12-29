@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -24,7 +25,7 @@ def test_bootstrap_current_optimization_writes_outputs(tmp_path):
         capture_output=True,
     )
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()
     payload = json.loads(output_prefix.with_suffix(".json").read_text(encoding="utf-8"))
-    assert payload["weighted_gain"] > 0.0
+    gain = payload["weighted_gain"]
+    assert math.isfinite(gain) and gain >= 1.0
     assert "serial_scan_seconds" in payload

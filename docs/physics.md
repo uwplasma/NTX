@@ -544,6 +544,5 @@ For the closure side, the physically relevant gates are:
    W7-X workflow.
 
 These gates are now the design constraints for any higher-order closure work in
-the imported `NTX+NEOPAX` path. The runnable summary of the artifact-backed
-gates is in [`physics-gates.md`](physics-gates.md) and
-`python scripts/check_physics_gates.py`.
+the imported `NTX+NEOPAX` path. The checks that run today are in
+[physics gates](physics-gates.md).

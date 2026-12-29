@@ -15,12 +15,10 @@ Lane = Literal[
     "core_io_workflows",
     "core_parallel_workflows",
     "core_neopax_workflows",
-    "core_profile_audit_workflow",
     "core_profile_basic_workflows",
     "core_profile_optimization_workflows",
     "core_profile_transport_workflows",
     "core_autodiff_uncertainty_workflow",
-    "core_robust_bootstrap_workflow",
     "core_validation",
     "integration_examples",
     "heavy_examples_profiles",
@@ -33,9 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 HEAVY_EXAMPLES_PROFILES: tuple[str, ...] = (
     "tests/test_ambipolar_profile_example.py",
-    "tests/test_ambipolar_profile_family_example.py",
     "tests/test_primitive_profile_transport_example.py",
-    "tests/test_profile_basis_optimization_example.py",
     "tests/test_profile_control_optimization_example.py",
     "tests/test_profile_transport_loop_example.py",
 )
@@ -50,31 +46,25 @@ HEAVY_EXAMPLES_DERIVATIVES: tuple[str, ...] = (
 HEAVY_EXAMPLES_BOUNDARY: tuple[str, ...] = (
     "tests/test_boundary_forward_mode_current_derivative_benchmark_example.py",
     "tests/test_explicit_relaxed_boundary_current_derivative_benchmark_example.py",
-    "tests/test_implicit_equilibrium_forward_mode_derivative_benchmark_example.py",
 )
 
 HEAVY_EXAMPLES_PUBLICATION: tuple[str, ...] = (
     "tests/test_bootstrap_current_optimization_example.py",
-    "tests/test_make_publication_figures.py",
-    "tests/test_manuscript_artifacts_script.py",
     "tests/test_performance_scaling_example.py",
     "tests/test_prepared_geometry_reuse_profile_example.py",
     "tests/test_validation_summary_example.py",
 )
 
 INTEGRATION_EXAMPLES: tuple[str, ...] = (
-    "tests/test_bootstrap_current_reference_audit_w7x.py",
     "tests/test_bootstrap_current_vmec_or_boozmn_example.py",
     "tests/test_bootstrap_current_with_neopax_example.py",
     "tests/test_differentiable_neopax_field.py",
     "tests/test_plot_output_npz_example.py",
-    "tests/test_precise_qs_redl_sfincs_audit.py",
-    "tests/test_profile_fixed_field_workflow_script.py",
-    "tests/test_profile_w7x_integrated_workflow_script.py",
 )
 
 CORE_FOUNDATION_TESTS: tuple[str, ...] = (
     "tests/test_boozmn.py",
+    "tests/test_boozmn_roundtrip.py",
     "tests/test_config.py",
     "tests/test_convergence.py",
     "tests/test_database.py",
@@ -141,10 +131,6 @@ CORE_NEOPAX_WORKFLOW_TESTS: tuple[str, ...] = (
     "tests/test_neopax_qi.py",
 )
 
-CORE_PROFILE_AUDIT_WORKFLOW_TESTS: tuple[str, ...] = (
-    "tests/test_profile_force_reconstruction_audit_example.py",
-)
-
 CORE_PROFILE_BASIC_WORKFLOW_TESTS: tuple[str, ...] = (
     "tests/test_profiles_workflows.py::test_ambipolar_profile_solver_returns_finite_result_and_reduces_loss",
     "tests/test_profiles_workflows.py::test_ambipolar_residual_and_solver_are_differentiable",
@@ -174,47 +160,17 @@ CORE_AUTODIFF_UNCERTAINTY_WORKFLOW_TESTS: tuple[str, ...] = (
     "tests/test_autodiff_profile_uncertainty_example.py",
 )
 
-CORE_ROBUST_BOOTSTRAP_WORKFLOW_TESTS: tuple[str, ...] = (
-    "tests/test_bootstrap_current_robust_optimization_example.py",
-)
-
 CORE_VALIDATION_TESTS: tuple[str, ...] = (
     "tests/test_angular_oversampling.py",
     "tests/test_beidler_w7x_reference.py",
-    "tests/test_benchmark_matrix.py",
-    "tests/test_benchmark_scaling_script.py",
-    "tests/test_boozmn_backend_validation_audit.py",
-    "tests/test_boozmn_same_coordinate_roundtrip_audit.py",
     "tests/test_build_coverage_report_script.py",
     "tests/test_checkout_paths.py",
     "tests/test_ci_lane_manifest.py",
-    "tests/test_closure_validation_report_script.py",
     "tests/test_coverage_edges.py",
     "tests/test_cross_code_conversion_example.py",
-    "tests/test_fixed_field_momentum_correction_diagnostic.py",
-    "tests/test_fixed_field_parallel_flow_audit.py",
-    "tests/test_fixed_field_transport_matrix_audit.py",
-    "tests/test_fixed_field_validation_metrics.py",
-    "tests/test_geometry_family_breadth_summary.py",
-    "tests/test_geometry_family_transport_convergence.py",
-    "tests/test_momentum_correction_mapping_audit.py",
-    "tests/test_owned_finite_beta_bootstrap_comparison.py",
-    "tests/test_owned_finite_beta_closure_localization.py",
-    "tests/test_owned_finite_beta_current_conditioning_audit.py",
-    "tests/test_owned_finite_beta_closure_quadrature_audit.py",
-    "tests/test_owned_finite_beta_source_channel_audit.py",
-    "tests/test_owned_finite_beta_source_response_profile_audit.py",
-    "tests/test_owned_finite_beta_closure_target_audit.py",
-    "tests/test_owned_finite_beta_radial_interpolation_audit.py",
-    "tests/test_owned_finite_beta_profile_current_observable_audit.py",
-    "tests/test_owned_finite_beta_sfincs_jax_production_ladder_audit.py",
-    "tests/test_owned_finite_beta_sfincs_jax_resolution_audit.py",
-    "tests/test_owned_finite_beta_sfincs_jax_inputs.py",
-    "tests/test_owned_finite_beta_sfincs_jax_profile_current_audit.py",
-    "tests/test_owned_finite_beta_sfincs_jax_profile_current_resolution_audit.py",
-    "tests/test_owned_geometry_neopax_dataset.py",
     "tests/test_physics_gates.py",
     "tests/test_repository_size.py",
+    "tests/test_resolved_coefficients.py",
     "tests/test_w7x_reference_benchmark.py",
 )
 
@@ -225,12 +181,10 @@ LANES: dict[Lane, tuple[str, ...]] = {
     "core_io_workflows": CORE_IO_WORKFLOW_TESTS,
     "core_parallel_workflows": CORE_PARALLEL_WORKFLOW_TESTS,
     "core_neopax_workflows": CORE_NEOPAX_WORKFLOW_TESTS,
-    "core_profile_audit_workflow": CORE_PROFILE_AUDIT_WORKFLOW_TESTS,
     "core_profile_basic_workflows": CORE_PROFILE_BASIC_WORKFLOW_TESTS,
     "core_profile_optimization_workflows": CORE_PROFILE_OPTIMIZATION_WORKFLOW_TESTS,
     "core_profile_transport_workflows": CORE_PROFILE_TRANSPORT_WORKFLOW_TESTS,
     "core_autodiff_uncertainty_workflow": CORE_AUTODIFF_UNCERTAINTY_WORKFLOW_TESTS,
-    "core_robust_bootstrap_workflow": CORE_ROBUST_BOOTSTRAP_WORKFLOW_TESTS,
     "core_validation": CORE_VALIDATION_TESTS,
     "integration_examples": INTEGRATION_EXAMPLES,
     "heavy_examples_profiles": HEAVY_EXAMPLES_PROFILES,

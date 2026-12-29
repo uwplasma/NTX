@@ -28,7 +28,6 @@ def test_validation_summary_example_writes_outputs(tmp_path):
         capture_output=True,
     )
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()
     assert output_prefix.with_suffix(".json").exists()
 
 

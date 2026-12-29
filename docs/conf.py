@@ -10,8 +10,6 @@ exclude_patterns = [
     "_build",
     "Thumbs.db",
     ".DS_Store",
-    "_static/manuscript_claims.md",
-    "_static/manuscript_tables.md",
 ]
 html_theme = "sphinx_rtd_theme"
 myst_enable_extensions = ["amsmath", "colon_fence", "dollarmath"]

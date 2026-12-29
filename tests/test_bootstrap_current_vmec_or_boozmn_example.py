@@ -21,7 +21,7 @@ def test_bootstrap_current_example_runs(tmp_path):
     output_prefix = tmp_path / "bootstrap_response"
     script = (ROOT / "examples" / "bootstrap_current_from_vmec_or_boozmn.py").read_text()
     script = script.replace(
-        'OUTPUT_PREFIX = ROOT / "docs" / "_static" / "bootstrap_current_from_vmec_or_boozmn"',
+        'OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "bootstrap_current_from_vmec_or_boozmn"',
         f'OUTPUT_PREFIX = Path(r"{output_prefix}")',
     )
     run_path = tmp_path / "bootstrap_current_from_vmec_or_boozmn.py"
@@ -35,7 +35,6 @@ def test_bootstrap_current_example_runs(tmp_path):
         env=_example_env(),
     )
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()
     assert output_prefix.with_suffix(".json").exists()
     payload = json.loads(output_prefix.with_suffix(".json").read_text())
     profile = payload["bootstrap_current_response"]

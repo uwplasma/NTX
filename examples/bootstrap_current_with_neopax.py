@@ -62,7 +62,7 @@ NU_INDICES = np.arange(16)
 ER_INDICES = np.array([0, 3])
 USE_MOMENTUM_CORRECTION = False
 D33_MODE = os.environ.get("NTX_BOOTSTRAP_EXAMPLE_D33_MODE", "raw")
-OUTPUT_PREFIX = ROOT / "docs" / "_static" / "bootstrap_current_with_neopax"
+OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "bootstrap_current_with_neopax"
 
 
 def _require_neopax_runtime() -> None:
@@ -237,13 +237,11 @@ def plot_profiles(data: dict[str, np.ndarray | float | bool]) -> None:
     fig.suptitle("Radial bootstrap-current profile from NTX + NEOPAX", fontsize=14, y=1.02)
     OUTPUT_PREFIX.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUTPUT_PREFIX.with_suffix(".png"), dpi=220, bbox_inches="tight")
-    fig.savefig(OUTPUT_PREFIX.with_suffix(".pdf"), bbox_inches="tight")
     plt.close(fig)
 
 
 def write_summary(data: dict[str, np.ndarray | float | bool]) -> None:
     figure_png = portable_path(OUTPUT_PREFIX.with_suffix(".png"))
-    figure_pdf = portable_path(OUTPUT_PREFIX.with_suffix(".pdf"))
 
     summary = {
         "wout": WOUT_PATH.name,
@@ -262,7 +260,6 @@ def write_summary(data: dict[str, np.ndarray | float | bool]) -> None:
         "current_total": np.asarray(data["current_total"], dtype=float).tolist(),
         "current_correction": np.asarray(data["current_correction"], dtype=float).tolist(),
         "figure_png": figure_png,
-        "figure_pdf": figure_pdf,
     }
     OUTPUT_PREFIX.with_suffix(".json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 

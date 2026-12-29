@@ -23,7 +23,7 @@ from ntx import GridSpec, example_surface, solve_monoenergetic_scan  # noqa: E40
 from ntx._checkout_paths import portable_path  # noqa: E402
 from ntx.config import enable_x64  # noqa: E402
 
-OUTPUT_PREFIX = ROOT / "docs" / "_static" / "geometry_control_derivative_benchmark"
+OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "geometry_control_derivative_benchmark"
 DEFAULT_GRID = GridSpec(7, 9, 6)
 DEFAULT_NU_HAT = jnp.asarray([3.0e-5, 1.0e-4, 3.0e-4, 1.0e-3, 3.0e-3])
 DEFAULT_ER_HAT = 1.0e-3
@@ -268,18 +268,14 @@ def write_outputs(payload: dict[str, object], output_prefix: Path) -> None:
     )
 
     figure_png = output_prefix.with_suffix(".png")
-    figure_pdf = output_prefix.with_suffix(".pdf")
     figure_json = output_prefix.with_suffix(".json")
     fig.savefig(figure_png)
-    fig.savefig(figure_pdf)
     plt.close(fig)
 
     payload = dict(payload)
     payload["figure_png"] = portable_path(figure_png)
-    payload["figure_pdf"] = portable_path(figure_pdf)
     figure_json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"Wrote {figure_png}")
-    print(f"Wrote {figure_pdf}")
     print(f"Wrote {figure_json}")
 
 

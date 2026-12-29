@@ -91,21 +91,20 @@ geometry coefficients include reciprocals and other non-band-limited derived
 fields. NTX therefore uses measured coefficient convergence rather than
 silently filtering the assembled operator.
 
-The committed finite-beta QA, NCSX, and HSX audit found a worst
-`D11/D31/D33` error of `6.889e-3` at `2.25` times the retained-mode Nyquist
-floor relative to the `2.5`-times reference. NTX now warns below `2.25`; this is
-a recommended starting grid, not a hard rejection or a substitute for the
-two-successive-refinement gate. The recommendation is exported as
-`RECOMMENDED_ANGULAR_OVERSAMPLING`.
+NTX warns below `2.25` times the highest retained mode. The value is exported as
+`RECOMMENDED_ANGULAR_OVERSAMPLING`. It is provisional, because it was measured before the
+VMEC mode labels were corrected (see the changelog). Treat it as a starting grid and refine
+twice. To measure your own surface:
 
-These numbers predate the correction of the VMEC mode labels (see the changelog) and
-have not been recomputed. Treat `2.25` as provisional.
+```python
+from ntx import MonoenergeticCase, load_vmec_surface
+from ntx.validation import audit_angular_oversampling
 
-```bash
-python examples/angular_oversampling_audit.py --preset production
+surface = load_vmec_surface("wout.nc", psi_n=0.25)
+audit = audit_angular_oversampling(surface, MonoenergeticCase(nu_hat=1e-3), n_xi=60)
+for point in audit.points:
+    print(point.requested_ratio, point.max_relative_error)
 ```
-
-![Angular oversampling error, runtime, and memory](_static/angular_oversampling_audit.png)
 
 ## Adaptive coefficient gate
 

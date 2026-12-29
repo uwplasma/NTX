@@ -156,21 +156,9 @@ surfaces. This matters because a full-grid shift changes the selected surface
 and therefore the magnetic-drift source before any closure or current-profile
 normalization is reached.
 
-The maintained same-coordinate round-trip audit is:
-
-```bash
-python examples/boozmn_same_coordinate_roundtrip_audit.py
-```
-
-It generates a `boozmn` file from a VMEC `wout`, reloads the same VMEC
-half-grid surfaces through `load_boozmn_surface(...)`, and compares the loaded
-geometry and `D11/D31/D13/D33` against the in-memory
-`vmex -> booz_xform_jax -> NTX` path. That audit validates the direct
-loader on the same coordinate representation. It is separate from audits that
-compare VMEC-harmonic and Boozer-coordinate representations, since those expose
-different geometry channels.
-
-![Same-coordinate Boozer-file round-trip audit](_static/boozmn_same_coordinate_roundtrip_audit.png)
+`tests/test_boozmn_roundtrip.py` writes a Boozer file from a VMEC `wout`, loads the same
+half-grid surfaces and compares geometry and coefficients with the direct route, for a
+vacuum case and for one with pressure. The coefficients must agree within `1e-6`.
 
 For file-backed work, `surface_from_vmex_wout(..., profile_source="auto")`
 and `profile_source="wout"` use the finalized WOUT magnetic channels directly.
@@ -181,12 +169,6 @@ the converged `SpectralState` and matching `SolverRuntime` to
 `surface_from_vmex_state(...)`; NTX then uses the traceable
 `vmex.core.boozer_tables.boozer_input_tables` bridge. Neither path applies
 a fitted correction.
-
-The finite-beta transfer artifact exercises this path on an optimized QA
-finite-beta `wout` and closes the same-coordinate transport mismatch to
-roundoff.
-
-![Finite-beta finalized-wout Boozer round-trip audit](_static/boozmn_finite_beta_wout_roundtrip_audit.png)
 
 ## Geometry Evaluation On The Angular Grid
 

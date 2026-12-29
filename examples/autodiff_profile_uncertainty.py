@@ -61,7 +61,7 @@ def main(
         raise ValueError("basis_size must be at least 2")
     _configure_style()
     output_prefix = (
-        ROOT / "docs" / "_static" / "autodiff_profile_uncertainty"
+        ROOT / "examples" / "outputs" / "autodiff_profile_uncertainty"
         if output_prefix is None
         else output_prefix
     )
@@ -97,7 +97,6 @@ def main(
     )
 
     output_png = output_prefix.with_suffix(".png")
-    output_pdf = output_prefix.with_suffix(".pdf")
     output_json = output_prefix.with_suffix(".json")
     output_png.parent.mkdir(parents=True, exist_ok=True)
 
@@ -229,7 +228,6 @@ def main(
         )
 
     fig.savefig(output_png)
-    fig.savefig(output_pdf)
 
     payload = {
         "rho": rho.tolist(),
@@ -253,7 +251,6 @@ def main(
     }
     output_json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"Wrote {output_png}")
-    print(f"Wrote {output_pdf}")
     print(f"Wrote {output_json}")
 
 
@@ -262,8 +259,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output-prefix",
         type=Path,
-        default=ROOT / "docs" / "_static" / "autodiff_profile_uncertainty",
-        help="Prefix for PNG, PDF, and JSON outputs.",
+        default=ROOT / "examples" / "outputs" / "autodiff_profile_uncertainty",
+        help="Prefix for PNG and JSON outputs.",
     )
     parser.add_argument(
         "--monte-carlo-samples",

@@ -25,11 +25,10 @@ pip install -e ".[dev,docs,io]"
 ## Geometry Extras
 
 To use VMEC `wout` files and Boozer `boozmn` files through the JAX geometry
-helpers, install the optional upstream geometry packages directly:
+helpers, install the optional geometry packages:
 
 ```bash
-pip install git+https://github.com/uwplasma/VMEX.git
-pip install git+https://github.com/uwplasma/booz_xform_jax.git
+pip install "ntx[vmex,booz]"
 ```
 
 Those packages provide the dependencies used by:

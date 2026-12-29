@@ -97,8 +97,7 @@ downstream closure
 
 physics gate
 : Quantitative acceptance rule anchored to a model identity, convergence study,
-  or independent reference. Each promoted gate owns a script, test, artifact,
-  threshold, and documentation entry.
+  or independent reference. Every gate is a test that runs the code.
 
 stress diagnostic
 : Reproducible evidence used to expose a difficult regime without promoting a

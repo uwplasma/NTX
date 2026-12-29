@@ -37,7 +37,7 @@ from ntx._checkout_paths import (  # noqa: E402
 )
 from ntx.config import enable_x64  # noqa: E402
 
-OUTPUT_PREFIX = ROOT / "docs" / "_static" / "boundary_forward_mode_current_derivative_benchmark"
+OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "boundary_forward_mode_current_derivative_benchmark"
 DEFAULT_GRID = GridSpec(5, 5, 4)
 DEFAULT_FD_STEP = 1.0e-4
 
@@ -366,10 +366,8 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     fig.suptitle("Boundary-to-output forward-mode derivative benchmark", fontsize=13)
 
     output_png = output_prefix.with_suffix(".png")
-    output_pdf = output_prefix.with_suffix(".pdf")
     output_json = output_prefix.with_suffix(".json")
     fig.savefig(output_png)
-    fig.savefig(output_pdf)
     plt.close(fig)
     output_json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
@@ -380,7 +378,7 @@ if __name__ == "__main__":
         "--output-prefix",
         type=Path,
         default=OUTPUT_PREFIX,
-        help="Prefix for the PNG, PDF, and JSON outputs.",
+        help="Prefix for the PNG and JSON outputs.",
     )
     args = parser.parse_args()
     main(args.output_prefix)

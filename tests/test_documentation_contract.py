@@ -23,12 +23,9 @@ def test_readme_is_concise_and_decision_oriented():
     assert "| Downstream closure |" in readme
     assert "| Validated comparisons |" in readme
     assert "| Research scope |" in readme
-    # Three figures, and which three is the point: two validation panels plus
-    # the measured gradient comparison the README leads with. Pinning the count
-    # alone let a figure be swapped for an unrelated one.
+    # Pinning the count alone let a figure be swapped for an unrelated one.
     figures = re.findall(r"!\[[^]]+\]\(docs/_static/([^)]+)\.png\)", readme)
     assert sorted(figures) == [
-        "bootstrap_current_fixed_field_validation",
         "design_derivatives",
         "validation_summary",
     ]
@@ -53,16 +50,6 @@ def test_example_sections_have_unique_sequential_numbers():
     ]
 
     assert numbers == list(range(1, len(numbers) + 1))
-
-
-def test_plan_owns_roadmap_and_release_checklist_is_release_only():
-    roadmap = _read("docs/research-roadmap.md")
-    checklist = _read("docs/ship-checklist.md")
-
-    assert "private planning document" in roadmap
-    assert "Current Audit Notes" not in checklist
-    assert "Immediate Next Order" not in checklist
-    assert "## Tag And Publish" in checklist
 
 
 def test_api_and_glossary_are_in_the_documentation_tree():

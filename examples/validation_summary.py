@@ -114,8 +114,8 @@ def main() -> None:
     parser.add_argument(
         "--output-prefix",
         type=Path,
-        default=ROOT / "docs" / "_static" / "validation_summary",
-        help="Prefix for PNG and PDF outputs.",
+        default=ROOT / "examples" / "outputs" / "validation_summary",
+        help="Prefix for the outputs.",
     )
     parser.add_argument(
         "--n-theta",
@@ -254,10 +254,8 @@ def main() -> None:
     output_prefix = args.output_prefix
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
     output_png = output_prefix.with_suffix(".png")
-    output_pdf = output_prefix.with_suffix(".pdf")
     output_json = output_prefix.with_suffix(".json")
     fig.savefig(output_png)
-    fig.savefig(output_pdf)
     payload = {
         "benchmark": "monoenergetic_validation_summary",
         "classification": "research-grade numerical validation",
@@ -318,7 +316,6 @@ def main() -> None:
     }
     output_json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {output_png}")
-    print(f"Wrote {output_pdf}")
     print(f"Wrote {output_json}")
 
 

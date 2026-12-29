@@ -44,14 +44,13 @@ def test_explicit_relaxed_boundary_current_derivative_benchmark_writes_outputs(t
     module.main(output_prefix)
 
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()
     payload = json.loads(output_prefix.with_suffix(".json").read_text(encoding="utf-8"))
     assert payload["benchmark"] == "explicit_relaxed_boundary_current_derivative_benchmark"
     assert (
         payload["classification"]
         == "artifact-backed explicit-relaxed equilibrium forward-mode family stress benchmark"
     )
-    assert payload["summary_metrics"]["max_relative_mismatch"] < 1.0e-3
+    assert payload["summary_metrics"]["max_relative_mismatch"] < 1.0e-4  # NaN fails
     assert payload["summary_metrics"]["max_ordinary_explicit_volume_relative_difference"] < 1.0e-10
     case_ids = {case["id"] for case in payload["cases"]}
     assert case_ids == {"qa_lowres", "qh_warm_start"}

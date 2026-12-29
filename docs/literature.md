@@ -169,7 +169,7 @@ dependencies should follow a measured profile improvement, not precede it.
 NTX users often want to compare against other neoclassical tools or pipelines.
 The repository documentation refers to:
 
-- [SFINCS-JAX](https://github.com/uwplasma/sfincs_jax) when discussing
+- [DKX](https://github.com/uwplasma/DKX), formerly SFINCS-JAX, when discussing
   independent consistency checks
 
 These packages are useful for trust-building and application workflows, but
