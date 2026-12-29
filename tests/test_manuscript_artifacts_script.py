@@ -242,3 +242,20 @@ def test_manuscript_figure_sets_match_publication_presets():
     assert set(payload["figures"]) == figures.FIGURE_PRESETS["all"]
     assert set(payload["figure_sets"]["main_text"]) == figures.FIGURE_PRESETS["main_text"]
     assert set(payload["figure_sets"]["supplement"]) == figures.FIGURE_PRESETS["supplement"]
+
+
+def _words(name: str) -> str:
+    return " ".join((ROOT / "docs" / name).read_text().split())
+
+
+def test_the_words_on_prepared_and_compiled_speed_match_the_stored_times():
+    """Prepared solves: two to three times at the most cases. Compiled, warm: about three."""
+    stored = json.loads((ROOT / "docs/_static/prepared_geometry_reuse_profile.json").read_text())
+    rows = sorted(stored["results"], key=lambda row: row["num_cases"])
+    assert 1.5 < rows[-1]["prepared_speedup_vs_direct"] < 3.5
+    assert "two to three times as fast as direct" in _words("performance.md")
+    assert all(2.5 <= row["compiled_steady_speedup_vs_direct"] <= 3.5 for row in rows)
+    assert (
+        "after the first call, the compiled solver is about three times as fast as direct"
+        in _words("_static/manuscript_claims.md")
+    )

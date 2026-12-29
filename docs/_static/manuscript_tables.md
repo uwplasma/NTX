@@ -14,9 +14,9 @@
 | --- | ---: |
 | Grid | `(11, 13, 10)` |
 | DKES-style finest plotted `N_xi` error | `1.671e-01` |
-| VMEC finest plotted `N_xi` error | `1.969e-01` |
+| VMEC finest plotted `N_xi` error | `1.991e-01` |
 | DKES-style max Onsager residual | `2.785e-06` |
-| VMEC monitored max Onsager residual | `1.782e+00` |
+| VMEC monitored max Onsager residual | `9.450e-01` |
 
 ## Fixed-Field Precise-QS Benchmark
 
@@ -116,8 +116,8 @@
 | Quantity | Value |
 | --- | ---: |
 | Cases | `boozmn_sample, vmec_sample` |
-| Max AD/centered-FD mismatch | `3.088e-04` |
-| Median AD/centered-FD mismatch | `5.158e-08` |
+| Max AD/centered-FD mismatch | `1.562e-04` |
+| Median AD/centered-FD mismatch | `9.442e-08` |
 
 ## Geometry-Family Breadth Summary
 
@@ -248,16 +248,16 @@
 
 | Cases | Direct [s] | Prepared total [s] | Compiled steady [s] | Compiled speedup |
 | ---: | ---: | ---: | ---: | ---: |
-| 4 | 0.584 | 0.599 | 0.005 | 119.229x |
-| 16 | 2.322 | 2.317 | 0.020 | 117.027x |
-| 48 | 7.121 | 7.019 | 0.057 | 124.523x |
+| 4 | 0.019 | 0.008 | 0.006 | 3.234x |
+| 16 | 0.067 | 0.025 | 0.022 | 3.079x |
+| 48 | 0.199 | 0.069 | 0.060 | 3.298x |
 
 ## Reproducibility
 
 | Key | Value |
 | --- | --- |
-| Commit | `82702433524940e9cd594cadb80418ea40b805b3` |
-| Branch | `docs/w7x-audit-current-numbers` |
+| Commit | `3132aa593e56435c906deeb286bdca7f31f6be66` |
+| Branch | `docs/refresh-stored-results` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |
 | NumPy | `2.5.5` |

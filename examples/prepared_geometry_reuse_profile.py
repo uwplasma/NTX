@@ -271,7 +271,7 @@ def _plot(payload: dict[str, Any], output_prefix: Path) -> None:
     axes[1].set_title("Speedup against direct repeated solves")
     axes[1].set_xlabel("Repeated monoenergetic cases")
     axes[1].set_ylabel("Speedup")
-    axes[1].legend(loc="upper left")
+    axes[1].legend(loc="center left")
     axes[1].text(
         0.03,
         0.08,

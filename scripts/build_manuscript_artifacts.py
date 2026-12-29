@@ -2695,10 +2695,9 @@ def build_claims_markdown(payload: dict) -> str:
                 f"`{claims['gpu_strong_best_multiprocess_speedup']:.3f}x`."
             ),
             (
-                "- On the prepared-geometry reuse profile, the compiled steady "
-                "solver reaches a best observed speedup of "
-                f"`{claims['prepared_geometry_reuse_best_compiled_steady_speedup']:.3f}x` "
-                "against direct repeated solves with maximum coefficient mismatch "
+                "- On the prepared-geometry reuse profile, a `9x11x6` grid on one CPU, "
+                "after the first call, the compiled solver is about three times as fast "
+                "as direct repeated solves with maximum coefficient mismatch "
                 f"`{claims['prepared_geometry_reuse_max_compiled_relative_mismatch']:.3e}`."
             ),
             "",

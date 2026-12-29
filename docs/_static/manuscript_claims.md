@@ -3,13 +3,13 @@
 These are the current paper-facing technical claims derived directly from the
 validated NTX artifacts.
 
-- The monoenergetic validation-summary gate keeps the committed DKES-style and VMEC finest plotted `N_xi` convergence errors at `1.671e-01` and `1.969e-01`; the DKES-style max Onsager residual is `2.785e-06`, while the VMEC Onsager residual is retained as a monitored finite-resolution stress metric at `1.782e+00`.
+- The monoenergetic validation-summary gate keeps the committed DKES-style and VMEC finest plotted `N_xi` convergence errors at `1.671e-01` and `1.991e-01`; the DKES-style max Onsager residual is `2.785e-06`, while the VMEC Onsager residual is retained as a monitored finite-resolution stress metric at `9.450e-01`.
 - The fixed-field precise-QS benchmark keeps the Redl/SFINCS interior maximum relative error at `6.857e-02`; the corresponding `NTX+NEOPAX` total-current closure stress comparison uses `d33_mode=spitzer` and `n_order=2`, reaching `9.954e-02`, while species-current parity remains out of scope.
 - On the finest grid, `25 x 25 x 63`, the W7-X imported-workflow bootstrap current differs from the stored table's by at most `4.1e-04` of the profile's peak. The largest relative error is `0.13` at `rho = 0.14`, where the reference is `3.1e-03` of its peak. This is agreement with the table at the same grid, not convergence.
 - The prepared implicit-adjoint derivative path matches direct reverse-mode with a maximum relative mismatch of `7.451e-07` on the committed derivative benchmark.
 - The prepared derivative path reaches a best observed speedup of `2.556x` on the benchmarked electric-field scan.
 - The three-harmonic geometry-control derivative stress benchmark matches centered finite differences with a maximum relative mismatch of `1.346e-04` and a median mismatch of `3.660e-06`.
-- The file-backed Boozer and VMEC geometry-control derivative stress benchmark matches centered finite differences with a maximum relative mismatch of `3.088e-04` and a median mismatch of `5.158e-08`.
+- The file-backed Boozer and VMEC geometry-control derivative stress benchmark matches centered finite differences with a maximum relative mismatch of `1.562e-04` and a median mismatch of `9.442e-08`.
 - The boundary-projected `vmex -> booz_xform_jax -> NTX` and `NTX+NEOPAX` forward-mode stress benchmark matches centered finite differences with a maximum relative mismatch of `7.174e-07` and a median mismatch of `3.556e-07`.
 - The implicit fixed-boundary `vmex -> booz_xform_jax -> NTX` diagnostic is closed as non-shipping on the committed QA case: the equilibrium-volume derivative matches centered finite differences with relative mismatch `9.236e-05`, while the Boozer scalar and NTX transport observables fail the surface/transport parity contract at `8.544e-01` and `6.454e+00`.
 - The matching reverse-mode Boozer-scalar diagnostic on the non-shipping implicit-equilibrium diagnostic remains unavailable because the current JAX transform rejects the implicit dynamic-loop solve on that path.
@@ -39,7 +39,7 @@ validated NTX artifacts.
 - The production-grid GPU map uses `1` healthy parallel GPU device(s) on the tested two-GPU workstation; device-parallel timing is characterized, but multiprocess throughput remains below serial at `0.639x`.
 - The fixed-workload CPU strong-scaling map reaches best observed device-parallel and multiprocess speedups of `1.736x` and `0.931x`, respectively.
 - The fixed-workload GPU strong-scaling map reports `1` healthy parallel GPU device(s), with best observed device-parallel and multiprocess speedups of `0.920x` and `0.564x`.
-- On the prepared-geometry reuse profile, the compiled steady solver reaches a best observed speedup of `124.523x` against direct repeated solves with maximum coefficient mismatch `1.856e-09`.
+- On the prepared-geometry reuse profile, a `9x11x6` grid on one CPU, after the first call, the compiled solver is about three times as fast as direct repeated solves with maximum coefficient mismatch `1.307e-09`.
 
 These claims should be used consistently in the manuscript text, captions, and
 response-to-reviewer notes.
