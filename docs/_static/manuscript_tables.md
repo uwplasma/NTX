@@ -14,9 +14,9 @@
 | --- | ---: |
 | Grid | `(11, 13, 10)` |
 | DKES-style finest plotted `N_xi` error | `1.671e-01` |
-| VMEC finest plotted `N_xi` error | `1.991e-01` |
+| VMEC finest plotted `N_xi` error | `2.204e-01` |
 | DKES-style max Onsager residual | `2.785e-06` |
-| VMEC monitored max Onsager residual | `9.450e-01` |
+| VMEC monitored max Onsager residual | `9.372e-01` |
 
 ## Fixed-Field Precise-QS Benchmark
 
@@ -117,7 +117,7 @@
 | --- | ---: |
 | Cases | `boozmn_sample, vmec_sample` |
 | Max AD/centered-FD mismatch | `1.562e-04` |
-| Median AD/centered-FD mismatch | `9.442e-08` |
+| Median AD/centered-FD mismatch | `6.872e-08` |
 
 ## Geometry-Family Breadth Summary
 
@@ -256,7 +256,7 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `3132aa593e56435c906deeb286bdca7f31f6be66` |
+| Commit | `6fe38b8b9536cee9d5e544a45f45d630e9736ab4` |
 | Branch | `docs/refresh-stored-results` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |
