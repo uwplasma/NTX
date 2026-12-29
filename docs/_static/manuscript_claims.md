@@ -9,7 +9,7 @@ validated NTX artifacts.
 - The prepared implicit-adjoint derivative path matches direct reverse-mode with a maximum relative mismatch of `7.451e-07` on the committed derivative benchmark.
 - The prepared derivative path reaches a best observed speedup of `2.556x` on the benchmarked electric-field scan.
 - The three-harmonic geometry-control derivative stress benchmark matches centered finite differences with a maximum relative mismatch of `1.346e-04` and a median mismatch of `3.660e-06`.
-- The file-backed Boozer and VMEC geometry-control derivative stress benchmark matches centered finite differences with a maximum relative mismatch of `1.562e-04` and a median mismatch of `6.872e-08`.
+- The file-backed Boozer and VMEC geometry-control derivative stress benchmark matches centered finite differences with a maximum relative mismatch of `1.562e-04` and a median of the two case medians of `6.872e-08`.
 - The boundary-projected `vmex -> booz_xform_jax -> NTX` and `NTX+NEOPAX` forward-mode stress benchmark matches centered finite differences with a maximum relative mismatch of `7.174e-07` and a median mismatch of `3.556e-07`.
 - The implicit fixed-boundary `vmex -> booz_xform_jax -> NTX` diagnostic is closed as non-shipping on the committed QA case: the equilibrium-volume derivative matches centered finite differences with relative mismatch `9.236e-05`, while the Boozer scalar and NTX transport observables fail the surface/transport parity contract at `8.544e-01` and `6.454e+00`.
 - The matching reverse-mode Boozer-scalar diagnostic on the non-shipping implicit-equilibrium diagnostic remains unavailable because the current JAX transform rejects the implicit dynamic-loop solve on that path.

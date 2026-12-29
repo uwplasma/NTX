@@ -117,7 +117,7 @@
 | --- | ---: |
 | Cases | `boozmn_sample, vmec_sample` |
 | Max AD/centered-FD mismatch | `1.562e-04` |
-| Median AD/centered-FD mismatch | `6.872e-08` |
+| AD/centered-FD mismatch, median of the two case medians | `6.872e-08` |
 
 ## Geometry-Family Breadth Summary
 
@@ -256,7 +256,7 @@
 
 | Key | Value |
 | --- | --- |
-| Commit | `d0bfc18486b25699d7acdd41e6b82355e5dc1772` |
+| Commit | `b963ccf126823a7f903485686f2d1186718c06df` |
 | Branch | `docs/refresh-stored-results` |
 | Python | `3.13.16` |
 | JAX | `0.12.2` |

@@ -1721,7 +1721,7 @@ def build_markdown(payload: dict) -> str:
                 f"`{file_backed_max_mismatch:.3e}` |"
             ),
             (
-                "| Median AD/centered-FD mismatch | "
+                "| AD/centered-FD mismatch, median of the two case medians | "
                 f"`{file_backed_median_mismatch:.3e}` |"
             ),
             "",
@@ -2258,7 +2258,7 @@ def build_claims_markdown(payload: dict) -> str:
                 "stress benchmark matches centered finite differences with a "
                 "maximum relative mismatch of "
                 f"`{claims['file_backed_geometry_control_derivative_max_relative_mismatch']:.3e}` "
-                "and a median mismatch of "
+                "and a median of the two case medians of "
                 f"`{claims['file_backed_geometry_control_derivative_median_relative_mismatch']:.3e}`."
             ),
             (
