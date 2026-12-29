@@ -7,7 +7,8 @@
     "rho": 0.45643546458763845,
     "s": 0.20833333333333334,
     "nu_hat": 0.01,
-    "epsi_hat": 0.0,
+    "epsi_hat_per_s": 0.0,
+    "epsi_hat_per_psi": 0.0,
     "grid": {
       "n_theta": 15,
       "n_zeta": 17,

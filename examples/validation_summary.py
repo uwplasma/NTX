@@ -161,8 +161,12 @@ def main() -> None:
     vmec_convergence = _grid_errors(vmec_surface, grids, reference_grid, convergence_case)
 
     fig, axes = plt.subplots(2, 2, constrained_layout=True)
-    _plot_transport_panel(axes[0, 0], nu_hat, dkes_coeffs, "DKES-style validation scan")
-    _plot_transport_panel(axes[0, 1], nu_hat, vmec_coeffs, "VMEC validation scan")
+    _plot_transport_panel(
+        axes[0, 0], nu_hat, dkes_coeffs, "DKES-style surface, radial coordinate $r$"
+    )
+    _plot_transport_panel(
+        axes[0, 1], nu_hat, vmec_coeffs, "VMEX equilibrium, radial coordinate $s$"
+    )
 
     axes[1, 0].loglog(
         nu_hat,

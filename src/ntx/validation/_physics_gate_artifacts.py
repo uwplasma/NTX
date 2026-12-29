@@ -324,10 +324,10 @@ def evaluate_artifact_gates(root: Path) -> list[PhysicsGateResult]:
     if validation_path.exists():
         payload = json.loads(validation_path.read_text())
         metrics = payload["summary_metrics"]
-        finest_error = max(
-            float(metrics["dkes_finest_plotted_error"]),
-            float(metrics["vmec_finest_plotted_error"]),
-        )
+        errors = [float(metrics[f"{name}_finest_plotted_error"]) for name in ("dkes", "vmec")]
+        # max() can drop a nan, so a bad value must fail before it
+        valid = all(math.isfinite(error) and error >= 0.0 for error in errors)
+        finest_error = max(errors) if valid else math.nan
         results.append(
             PhysicsGateResult(
                 gate=validation_gate,

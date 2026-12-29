@@ -440,10 +440,11 @@ methods paper. The JSON sidecar freezes the transport curves, low-collisionality
 tail slopes, and convergence metrics for reuse in tests and manuscript
 artifacts.
 
-The plotted grid is `21x25x140`. The error is measured against `27x31x200` at
-`nu_hat = 1e-4`, the lowest plotted value, where it is largest: `0.65 %` on the DKES-style
-surface and `0.37 %` on the VMEC surface. The physics gate allows `1 %`. The field is
-`er_hat = 1e-3`. The VMEC surface is `s = 2.5/12` of
+The plotted grid is `21x25x140` and the field is `er_hat = 1e-3`. The script measures the
+error against `27x31x200` at `nu_hat = 1e-4`: `0.65 %` on the DKES-style surface and
+`0.37 %` on the VMEC surface. The physics gate checks this value and allows `1 %`. A
+separate run on the finer grid at all ten plotted values gave smaller errors at the other
+nine, at most `0.13 %`. The VMEC surface is `s = 2.5/12` of
 `tests/fixtures/wout_vmex_seed_nfp2_ns13.nc`.
 
 The two surfaces use different radial coordinates, `r` for DKES and `s` for VMEC, so the

@@ -272,7 +272,8 @@ The audit compares surface averages, the extrema of |B| and the coefficients. Th
 routes use different angles, so fields can't be compared point by point. Without options
 it uses the VMEX equilibrium in `tests/fixtures` at `nu_hat = 1e-2` and zero field. The
 largest difference is `0.30 %`, below its limit of `1 %`. It comes from `B00`, which is
-`0.15 %` larger in Boozer angles.
+`0.15 %` larger in Boozer angles. `--epsi-hat` is the field per unit `s`, and the script
+converts it for the Boozer route.
 
 Give `load_boozmn_surface` the edge flux `phi(edge)/(2 pi)` of the `wout` file as `psi_p`
 to get the coefficients of the VMEC route.

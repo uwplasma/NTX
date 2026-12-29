@@ -231,6 +231,7 @@ def build_audit(
         raise ValueError("nu_hat must be positive")
 
     psia = _read_vmec_edge_psi(wout_path)
+    epsi_hat_per_psi = epsi_hat / psia  # s = psi / psia, so d/dpsi = d/ds / psia
     vmec_surface = surface_from_vmex_vmec_wout_file(wout_path, s=rho**2)
     boozmn_unit = load_boozmn_surface(boozmn_path, rho=rho, psi_p=1.0).surface
     boozmn_vmec_flux = load_boozmn_surface(boozmn_path, rho=rho, psi_p=psia).surface
@@ -246,13 +247,13 @@ def build_audit(
             boozmn_unit,
             grid,
             nu_hat=nu_hat,
-            epsi_hat=epsi_hat,
+            epsi_hat=epsi_hat_per_psi,
         ),
         "direct_boozer_vmec_edge_flux": _prepared_payload(
             boozmn_vmec_flux,
             grid,
             nu_hat=nu_hat,
-            epsi_hat=epsi_hat,
+            epsi_hat=epsi_hat_per_psi,
         ),
     }
 
@@ -278,7 +279,8 @@ def build_audit(
             "rho": rho,
             "s": rho**2,
             "nu_hat": nu_hat,
-            "epsi_hat": epsi_hat,
+            "epsi_hat_per_s": epsi_hat,
+            "epsi_hat_per_psi": epsi_hat_per_psi,
             "grid": {
                 "n_theta": grid.n_theta,
                 "n_zeta": grid.n_zeta,
@@ -416,7 +418,13 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--boozmn", type=Path, default=FIXTURE_BOOZMN)
     parser.add_argument("--rho", type=float, default=FIXTURE_RHO)
     parser.add_argument("--nu-hat", type=float, default=1.0e-2)
-    parser.add_argument("--epsi-hat", type=float, default=0.0)
+    parser.add_argument(
+        "--epsi-hat",
+        type=float,
+        default=0.0,
+        help="Electric field per unit s, as the VMEC route takes it. "
+        "The Boozer route gets it per unit psi.",
+    )
     parser.add_argument("--n-theta", type=int, default=15)
     parser.add_argument("--n-zeta", type=int, default=17)
     parser.add_argument("--n-xi", type=int, default=40)

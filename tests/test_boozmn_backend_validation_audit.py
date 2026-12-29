@@ -44,6 +44,20 @@ def test_boozmn_backend_validation_audit_writes_artifacts(tmp_path: Path):
     assert "radial_drift_spatial" in payload["cases"]["vmec_harmonic"]["geometry"]
     assert "operator_k1" in payload["cases"]["direct_boozer_vmec_edge_flux"]
 
+    with_field = module.build_audit(
+        wout_path=module.FIXTURE_WOUT,
+        boozmn_path=module.FIXTURE_BOOZMN,
+        rho=module.FIXTURE_RHO,
+        nu_hat=1.0e-2,
+        epsi_hat=1.0e-3,
+        grid=GridSpec(7, 9, 8),
+    )
+    d11 = {name: case["transport"]["D11"] for name, case in with_field["cases"].items()}
+    no_field = payload["cases"]["vmec_harmonic"]["transport"]["D11"]
+    assert abs(d11["vmec_harmonic"] / no_field - 1.0) > 0.1
+    assert with_field["summary_metrics"]["best_max_transport_relative_difference"] < 1.0e-2
+    assert abs(d11["direct_boozer_vmec_edge_flux"] / d11["vmec_harmonic"] - 1.0) < 1.0e-3
+
     output_prefix = tmp_path / "boozmn_backend_validation_audit"
     json_path = module.write_payload(payload, output_prefix)
     figure_paths = module.build_figure(payload, output_prefix)

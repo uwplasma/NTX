@@ -413,6 +413,18 @@ def test_evaluate_artifact_gates_reports_pass_fail_and_monitor(tmp_path):
     ].value == pytest.approx(0.76)
 
 
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -0.004])
+@pytest.mark.parametrize("name", ["dkes", "vmec"])
+def test_validation_summary_gate_fails_on_a_bad_value_of_one_surface(tmp_path, name, bad):
+    static_root = tmp_path / "docs" / "_static"
+    static_root.mkdir(parents=True)
+    metrics = {"dkes_finest_plotted_error": 0.004, "vmec_finest_plotted_error": 0.004}
+    metrics[f"{name}_finest_plotted_error"] = bad
+    (static_root / "validation_summary.json").write_text(json.dumps({"summary_metrics": metrics}))
+    results = {result.gate.name: result for result in evaluate_artifact_gates(tmp_path)}
+    assert results["monoenergetic_validation_summary"].status == "fail"
+
+
 def test_gate_and_result_as_dict_include_optional_details():
     gate = PhysicsGate(
         name="demo_gate",
