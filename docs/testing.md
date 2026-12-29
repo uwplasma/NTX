@@ -421,3 +421,8 @@ Before publishing a new equilibrium scan or optimization result:
 9. if the workflow uses imported equilibrium or Boozer transformations, state
    whether the gate is projected-boundary, explicitly relaxed equilibrium, or
    implicit-equilibrium sensitivity
+
+## Equilibrium fixture
+
+`tests/fixtures/wout_vmex_seed_nfp2_ns13.nc` is a VMEX 0.11.0 fixed-boundary solve of `minimal_seed_nfp2` with a rotating-ellipse seed of 0.05 (`mpol = ntor = 4`, `ns = 13`), taken from the DKX tests.
+`boozmn_vmex_seed_nfp2_ns13.nc` is its Boozer transform by `booz_xform_jax` 0.8.4 with `mboz = nboz = 12`.
