@@ -68,7 +68,8 @@ python -m pytest -m gpu -q
 ```
 
 `tests/test_w7x_reference_benchmark.py` and `tests/test_neopax_adapter.py` need the W7-X files
-and the March 2026 interface of a NEOPAX checkout and are skipped without one. The tests of the DKES comparison on `hydra_Np04` need private data.
+and the March 2026 interface of a NEOPAX checkout and are skipped without one. The tests of
+the DKES comparison on `hydra_Np04` need private data.
 
 ## What Belongs In The Repository
 
