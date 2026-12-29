@@ -39,6 +39,7 @@ from jax import Array
 from jax.scipy.special import erf
 
 from ._interp import interp1d
+from .geometry import VmecSurface
 from .grids import GridSpec
 from .solver import solve_monoenergetic_scan
 from .vmex_backend import surfaces_from_vmex_state
@@ -184,7 +185,7 @@ def _axisymmetric(surface) -> bool:
     nonaxi = np.asarray(surface.n) != 0
     try:
         amp = np.abs(np.asarray(surface.b_cos))
-        if surface.b_sin is not None:
+        if getattr(surface, "b_sin", None) is not None:  # a VMEC surface has none
             amp = np.maximum(amp, np.abs(np.asarray(surface.b_sin)))
     except jax.errors.TracerArrayConversionError:
         return not nonaxi.any()
@@ -209,12 +210,13 @@ class ElectronRoot:
     search ``[-e_max, e_max]`` are ``-dPhi/ds`` in volts; ``e_max`` also sets
     the field axis of the ``D11`` tables.
 
-    The default grid ``GridSpec(9, 9, 40)`` is coarse: a component of the root
-    gradient can reverse sign under grid refinement. In one QI case the
-    derivative of the root with respect to the boundary coefficient
-    ``RBC(n=1, m=1)`` is +1480 kV per metre there, -104 on ``(15, 15, 40)`` and
-    -115 on ``(21, 21, 40)``. Check the gradient itself on finer grids;
-    :meth:`convergence_check` compares roots only.
+    The default grid ``GridSpec(9, 9, 40)`` is the fast choice inside an
+    optimization. Check root gradients on finer grids, because a component can
+    reverse sign. In one QI case the derivative of the root with respect to the
+    boundary coefficient ``RBC(n=1, m=1)`` is +1480 kV per metre on the default
+    grid, -104 on ``(15, 15, 40)`` and -115 on ``(21, 21, 40)``.
+    :meth:`convergence_check` compares roots only. ``docs/profiles.md`` lists
+    the error of ``D11`` on W7-X for four grids.
     """
 
     def __init__(
@@ -300,7 +302,10 @@ class ElectronRoot:
         return self.tables_from_surfaces(surfaces)
 
     def tables_from_surfaces(self, surfaces) -> Array:
-        """``log10 D11`` over ``(surface, species, energy node, field)``, a surface per ``rho``."""
+        """``log10 D11`` over ``(surface, species, energy node, field)``, a surface per ``rho``.
+
+        A surface is a Boozer surface with this object's ``psi_p`` or a VMEC surface.
+        """
         tables = []
         for surface, ax in zip(surfaces, self.axes, strict=True):
             try:
@@ -314,6 +319,8 @@ class ElectronRoot:
             except jax.errors.TracerArrayConversionError:
                 pass
             eh = jnp.asarray(ax.e_hat).reshape(-1, len(ax.er))
+            if isinstance(surface, VmecSurface):
+                eh = eh * self.psi_p  # its radial coordinate is s, not the toroidal flux
             nu = jnp.broadcast_to(jnp.asarray(ax.nu_hat).reshape(-1, 1), eh.shape)
             d11 = solve_monoenergetic_scan(surface, self.grid, nu, epsi_hat=eh)["D11"]
             tables.append(jnp.log10(jnp.maximum(d11, 1.0e-300)).reshape(ax.e_hat.shape))

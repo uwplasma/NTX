@@ -12,7 +12,8 @@ import numpy as np
 import pytest
 
 import ntx.ambipolar as amb
-from ntx import load_magnetic_configuration_surface
+from ntx import example_surface, load_magnetic_configuration_surface
+from ntx.geometry import VmecSurface
 from ntx.grids import GridSpec
 
 SAMPLE = Path(__file__).parent / "fixtures" / "sample_magnetic_configuration.dat"
@@ -318,3 +319,46 @@ def test_top_root_gradient_matches_central_differences_through_vmex():
             step[k] = h * problem.scales[k]
             fd = (problem.residual(x0 + step)[0] - problem.residual(x0 - step)[0]) / (2 * step[k])
             assert abs(fd - jac[k]) <= tol * np.max(np.abs(jac)), (h, k, fd, jac[k])
+
+
+def _as_vmec(surface, psi_p, modes=8):
+    """The same field as a VMEC surface: Boozer angles, with ``s`` as the radial coordinate."""
+    m, n = np.meshgrid(np.arange(modes + 1), np.arange(-modes, modes + 1), indexing="ij")
+    keep = (m > 0) | (n >= 0)
+    m, n = m[keep], n[keep]
+    angles = 2 * np.pi * np.arange(4 * modes) / (4 * modes)
+    theta, zeta = np.meshgrid(angles, angles, indexing="ij")
+    basis = np.cos(m[:, None, None] * theta - n[:, None, None] * zeta)
+    norm = np.sum(basis**2, axis=(1, 2))
+    sm, sn = np.asarray(surface.m)[:, None, None], np.asarray(surface.n)[:, None, None]
+    b = np.sum(np.asarray(surface.b_cos)[:, None, None] * np.cos(sm * theta - sn * zeta), 0)
+
+    def cos_modes(value):
+        return jnp.asarray(np.sum(basis * value, axis=(1, 2)) / norm)
+
+    jacobian = abs(surface.b_zeta + surface.iota * surface.b_theta) / b**2
+    flat = np.ones_like(b)
+    return VmecSurface(
+        path=Path("analytic"), requested_psi_n=0.25, psi_n=0.25, nfp=surface.nfp, ns=3,
+        mpol=modes, ntor=modes, total_mode_count=m.size, loaded_mode_count=m.size,
+        iota=surface.iota, m=jnp.asarray(m), n=jnp.asarray(n), b_cos=cos_modes(b),
+        jacobian_cos=cos_modes(psi_p * jacobian),
+        b_sub_theta_cos=cos_modes(surface.b_theta * flat),
+        b_sub_zeta_cos=cos_modes(surface.b_zeta * flat),
+        b_sup_theta_cos=cos_modes(surface.iota / jacobian), b_sup_zeta_cos=cos_modes(1 / jacobian),
+        b0=float(b.mean()), psi_a_hat=psi_p, phi_edge=2 * np.pi * psi_p, r_n=0.5, r_hat=0.5,
+        dpsi_hat_dr_hat=1.0, dr_hat_dpsi_hat=1.0,
+    )  # fmt: skip
+
+
+def test_a_vmec_surface_gives_the_tables_of_the_same_boozer_surface():
+    psi_p = 0.02
+    root = amb.ElectronRoot(
+        [0.5], _plasma(), 2 * np.pi * psi_p, e_max=2.0e4, n_energy=4, n_field=3, n_er=41,
+        grid=GridSpec(9, 9, 16),
+    )  # fmt: skip
+    boozer = replace(example_surface(), psi_p=psi_p)
+    expected = root.tables_from_surfaces([boozer])
+    assert float(jnp.max(jnp.abs(expected[..., -1] - expected[..., 0]))) > 0.3  # the field matters
+    actual = root.tables_from_surfaces([_as_vmec(boozer, psi_p)])
+    np.testing.assert_allclose(actual, expected, atol=1e-6)

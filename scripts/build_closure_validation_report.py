@@ -33,10 +33,7 @@ def build_payload() -> dict:
     closure_gate = 1.0e-1
     closure_passes = closure_error <= closure_gate
     w7x_errors = {
-        "raw": min(
-            float(row["max_relative_error"])
-            for row in w7x["bootstrap_current_errors"]
-        ),
+        "raw": w7x["bootstrap_current_errors"][-1],
         "pmax4_transfer": float(pmax["w7x_max_relative_error"]),
     }
 
@@ -138,8 +135,9 @@ def build_payload() -> dict:
             for case in ("qa", "qh")
         },
         "w7x_transfer": {
-            "raw_branch_error": w7x_errors["raw"],
-            "raw_gate": 2.0e-2,
+            "raw_branch_error_over_peak": float(w7x_errors["raw"]["max_error_over_peak"]),
+            "raw_branch_max_relative_error": float(w7x_errors["raw"]["max_relative_error"]),
+            "raw_gate": 1.0e-2,
             "pmax4_transfer_error": w7x_errors["pmax4_transfer"],
         },
         "pmax_stress": {
@@ -184,8 +182,12 @@ def build_markdown(payload: dict) -> str:
             "| Metric | Value |",
             "| --- | ---: |",
             (
-                "| Rebuilt raw-branch max relative error | "
-                f"`{payload['w7x_transfer']['raw_branch_error']:.3e}` |"
+                "| Rebuilt raw-branch largest error over the peak | "
+                f"`{payload['w7x_transfer']['raw_branch_error_over_peak']:.3e}` |"
+            ),
+            (
+                "| Rebuilt raw-branch max relative error, all radii | "
+                f"`{payload['w7x_transfer']['raw_branch_max_relative_error']:.3e}` |"
             ),
             (
                 "| `Pmax=4` transfer error | "
@@ -272,16 +274,18 @@ def build_figure(payload: dict, output_prefix: Path = OUTPUT_PREFIX) -> None:
     axes_flat[0].legend(frameon=False)
 
     axes_flat[1].bar(
-        ["W7-X raw", "Pmax=4"],
+        ["raw, over peak", "raw, relative", "Pmax=4, relative"],
         [
-            payload["w7x_transfer"]["raw_branch_error"],
+            payload["w7x_transfer"]["raw_branch_error_over_peak"],
+            payload["w7x_transfer"]["raw_branch_max_relative_error"],
             payload["w7x_transfer"]["pmax4_transfer_error"],
         ],
-        color=["#2ca02c", "#d62728"],
+        color=["#2ca02c", "0.6", "#d62728"],
     )
+    axes_flat[1].tick_params(axis="x", labelsize=8)
     axes_flat[1].axhline(payload["w7x_transfer"]["raw_gate"], color="0.3", ls="--", lw=1.2)
     axes_flat[1].set_yscale("log")
-    axes_flat[1].set_ylabel("max relative error")
+    axes_flat[1].set_ylabel("largest error")
     axes_flat[1].set_title("Integrated W7-X transfer")
 
     diagnostic_labels = ["current", "raw fit", "effective fit"]

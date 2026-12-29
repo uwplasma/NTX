@@ -626,7 +626,8 @@ tree_util.register_dataclass(
 def scan_to_neopax_arrays(
     scan: NeopaxScan,
     *,
-    a_b: float | Array,
+    a_b: float | Array | None = None,
+    field=None,
     d33_mode: str = "raw",
 ) -> NeopaxMonoenergeticArrays:
     """Map NTX scan data into the pure arrays consumed by `NEOPAX.Monoenergetic`.
@@ -635,7 +636,16 @@ def scan_to_neopax_arrays(
     by the integrated workflow. The `spitzer` and `conductivity_difference`
     branches are explicit audit/stress-test choices and should not be promoted
     as global defaults without a transfer gate.
+
+    NEOPAX looks the database up at the radius ``rho * a_b``. Pass the NEOPAX
+    ``field`` the database will be used with, and its minor radius is taken; pass
+    ``a_b`` only where there is no field.
     """
+
+    if (a_b is None) == (field is None):
+        raise ValueError("pass either `field` or `a_b`")
+    if field is not None:
+        a_b = field.a_b
 
     rho = jnp.asarray(scan.rho)
     nu_v = jnp.asarray(scan.nu_v)
@@ -679,17 +689,21 @@ def scan_to_neopax_arrays(
 def to_neopax_monoenergetic(
     scan: NeopaxScan,
     *,
-    a_b: float | Array,
+    a_b: float | Array | None = None,
+    field=None,
     d33_mode: str = "raw",
 ):
-    """Construct `NEOPAX.Monoenergetic` from NTX scan data."""
+    """Construct `NEOPAX.Monoenergetic` from NTX scan data.
+
+    `a_b` and `field` are those of :func:`scan_to_neopax_arrays`.
+    """
 
     try:
         import NEOPAX
     except ImportError as exc:  # pragma: no cover - exercised when NEOPAX exists locally
         raise ImportError("NEOPAX is required for `to_neopax_monoenergetic`") from exc
 
-    arrays = scan_to_neopax_arrays(scan, a_b=a_b, d33_mode=d33_mode)
+    arrays = scan_to_neopax_arrays(scan, a_b=a_b, field=field, d33_mode=d33_mode)
 
     return NEOPAX.Monoenergetic(
         a_b=arrays.a_b,

@@ -116,7 +116,7 @@ It writes:
 
 ![NTX reduced bootstrap-current response profile](_static/bootstrap_current_from_vmec_or_boozmn.png)
 
-## 8. W7-X Bootstrap-Current Convergence Audit
+## 8. W7-X Bootstrap-Current Audit
 
 ```bash
 python examples/bootstrap_current_reference_audit_w7x.py
@@ -124,13 +124,20 @@ python examples/bootstrap_current_reference_audit_w7x.py
 
 This optional audit script rebuilds a reduced W7-X scan at several NTX
 resolutions, evaluates the resulting bootstrap-current profile through the
-imported workflow, and writes a convergence figure:
+imported workflow, and compares it with the profile from the stored table:
 
 - `docs/_static/bootstrap_current_reference_audit_w7x.png`
 - `docs/_static/bootstrap_current_reference_audit_w7x.pdf`
 - `docs/_static/bootstrap_current_reference_audit_w7x.json`
 
-![W7-X bootstrap-current convergence](_static/bootstrap_current_reference_audit_w7x.png)
+![W7-X bootstrap current against the stored table](_static/bootstrap_current_reference_audit_w7x.png)
+
+The figure shows agreement with the stored table at the same grid, not convergence.
+On `25x25x63` (highest Legendre degree 63) the current differs from the table's by at
+most `4.1e-4` of the profile's peak. The two finest grids still differ by `0.47` of the
+peak, and at `nu/v = 1e-5` single `D13` values change by a factor of 14 to 43, or change
+sign, on grids up to `41x41x127`. The largest relative error, `0.13`, is at `rho = 0.14`,
+where the table's current is `-0.3 %` of its peak and close to its sign change.
 
 ## 9. VMEC Geometry-Family Transport Convergence
 
