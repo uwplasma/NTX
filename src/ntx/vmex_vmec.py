@@ -19,6 +19,8 @@ def surface_from_vmex_vmec_wout(
 ) -> VmecSurface:
     """Build a VMEC harmonic surface from an in-memory `vmex` wout object."""
 
+    if bool(getattr(wout, "lasym", False)):
+        raise NotImplementedError("VMEC lasym=true inputs are not supported yet")
     if not 0.0 <= float(s) <= 1.0:
         raise ValueError("s must be between 0 and 1")
 
