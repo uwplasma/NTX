@@ -23,7 +23,7 @@ from ntx import (  # noqa: E402
 )
 from ntx.config import enable_x64  # noqa: E402
 
-OUTPUT_PREFIX = ROOT / "docs" / "_static" / "primitive_profile_transport"
+OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "primitive_profile_transport"
 GRID = GridSpec(3, 5, 4, dtype="float32")
 ITERATIONS = 3
 
@@ -258,7 +258,6 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     axes[1, 1].legend(loc="best", fontsize=8, ncol=2)
 
     fig.savefig(output_prefix.with_suffix(".png"))
-    fig.savefig(output_prefix.with_suffix(".pdf"))
     plt.close(fig)
 
 

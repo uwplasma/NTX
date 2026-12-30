@@ -28,7 +28,7 @@ from ntx import (  # noqa: E402
 from ntx.config import enable_x64  # noqa: E402
 
 GRID = GridSpec(7, 9, 6)
-OUTPUT_PREFIX = ROOT / "docs" / "_static" / "derivative_audit"
+OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "derivative_audit"
 
 
 def _configure_style() -> None:
@@ -63,7 +63,6 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     enable_x64(True)
     _configure_style()
     output_png = output_prefix.with_suffix(".png")
-    output_pdf = output_prefix.with_suffix(".pdf")
     output_png.parent.mkdir(parents=True, exist_ok=True)
 
     coefficient_index = 1
@@ -306,9 +305,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         y=1.02,
     )
     fig.savefig(output_png)
-    fig.savefig(output_pdf)
     print(f"Wrote {output_png}")
-    print(f"Wrote {output_pdf}")
 
 
 if __name__ == "__main__":

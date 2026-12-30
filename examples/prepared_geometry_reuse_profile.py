@@ -297,7 +297,6 @@ def _plot(payload: dict[str, Any], output_prefix: Path) -> None:
 
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_prefix.with_suffix(".png"))
-    fig.savefig(output_prefix.with_suffix(".pdf"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -308,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--output-prefix",
         type=Path,
-        default=ROOT / "docs" / "_static" / "prepared_geometry_reuse_profile",
+        default=ROOT / "examples" / "outputs" / "prepared_geometry_reuse_profile",
     )
     parser.add_argument("--trace-dir", type=Path, default=None)
     parser.add_argument(

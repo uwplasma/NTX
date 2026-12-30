@@ -44,7 +44,6 @@ def main(argv: list[str] | None = None) -> int:
 
     args.output_prefix.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.output_prefix.with_suffix(".png"), bbox_inches="tight")
-    fig.savefig(args.output_prefix.with_suffix(".pdf"), bbox_inches="tight")
     return 0
 
 

@@ -7,8 +7,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MIB = 1024 * 1024
 MAX_TRACKED_FILE_BYTES = 2 * MIB
-MAX_TRACKED_TREE_BYTES = 25 * MIB
-MAX_DOCS_STATIC_BYTES = 20 * MIB
+MAX_TRACKED_TREE_BYTES = 6 * MIB
+MAX_DOCS_STATIC_BYTES = 2 * MIB
+MAX_PICTURE_WIDTH = 1600
 
 
 def _tracked_files() -> tuple[Path, ...]:
@@ -46,6 +47,26 @@ def test_tracked_tree_and_artifact_directory_stay_small():
 
     assert tracked_size <= MAX_TRACKED_TREE_BYTES
     assert docs_static_size <= MAX_DOCS_STATIC_BYTES
+
+
+def test_docs_static_holds_only_small_png_files_that_a_page_shows():
+    pages = [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]
+    shown = "\n".join(page.read_text(encoding="utf-8") for page in pages)
+    pictures = [p for p in _tracked_files() if p.parent == ROOT / "docs" / "_static"]
+
+    assert pictures
+    for path in pictures:
+        header = path.read_bytes()[:24]
+        assert header.startswith(b"\x89PNG"), path.name
+        assert int.from_bytes(header[16:20], "big") <= MAX_PICTURE_WIDTH, path.name
+        assert f"_static/{path.name})" in shown, path.name
+
+
+def test_no_pdf_and_no_results_in_docs():
+    tracked = [path.relative_to(ROOT) for path in _tracked_files()]
+    assert [path for path in tracked if path.suffix == ".pdf"] == []
+    results = {".json", ".h5", ".nc", ".npz", ".csv"}
+    assert [p for p in tracked if p.parts[0] == "docs" and p.suffix in results] == []
 
 
 # Spelled so this file does not match itself.

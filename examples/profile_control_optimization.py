@@ -29,7 +29,7 @@ from ntx import (  # noqa: E402
 from ntx.config import enable_x64  # noqa: E402
 
 GRID = GridSpec(9, 11, 8)
-OUTPUT_PREFIX = ROOT / "docs" / "_static" / "profile_control_optimization"
+OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "profile_control_optimization"
 HARMONIC_INDEX = 1
 
 
@@ -287,10 +287,8 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     )
 
     fig.savefig(output_prefix.with_suffix(".png"))
-    fig.savefig(output_prefix.with_suffix(".pdf"))
     plt.close(fig)
     print(f"Wrote {output_prefix.with_suffix('.png')}")
-    print(f"Wrote {output_prefix.with_suffix('.pdf')}")
 
 
 if __name__ == "__main__":

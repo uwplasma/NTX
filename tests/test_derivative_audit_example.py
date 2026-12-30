@@ -16,4 +16,3 @@ def test_derivative_audit_example_writes_outputs(tmp_path):
     output_prefix = tmp_path / "derivative_audit"
     module.main(output_prefix=output_prefix)
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()

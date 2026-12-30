@@ -23,7 +23,7 @@ def load_vmec_surface(
 
     The file is read with `vmex`. The default `vmec_nyquist_option=2` keeps every
     harmonic of the file. Option 1 keeps only those selected by
-    `vmec_mode_convention` ("reduced" unless given), which truncates |B|.
+    `vmec_mode_convention` ("reduced" unless given), which truncates ``|B|``.
     """
 
     if vmec_mode_convention is not None and int(vmec_nyquist_option) != 1:

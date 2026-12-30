@@ -47,7 +47,7 @@ def test_certified_window_bounds_the_realized_gradient_error(prepared, nu_hat, r
     got = _d11_gradient(prepared, nu_hat, int(certificate.window))
     realized = float(abs(got - exact) / abs(exact))
 
-    assert certificate.certified_relative_error <= rtol
+    assert 0.0 <= certificate.certified_relative_error <= rtol
     assert realized <= rtol, f"realized {realized:.3e} exceeds rtol {rtol:.0e}"
 
 
@@ -70,6 +70,7 @@ def test_the_certified_window_is_never_shorter_than_the_heuristic_is_wrong(prepa
     certificate = ntx.certify_adjoint_window(prepared, case, rtol=1e-6)
     exact = _d11_gradient(prepared, 1e-1, GRID.n_xi + 1)
     got = _d11_gradient(prepared, 1e-1, int(certificate.window))
+    assert jnp.isfinite(exact)
     assert float(abs(got - exact)) <= 1e-6 * float(abs(exact))
 
 

@@ -29,12 +29,10 @@ def test_new_benchmark_examples_are_not_in_core_lane():
         module.LANES["core_io_workflows"],
         module.LANES["core_parallel_workflows"],
         module.LANES["core_neopax_workflows"],
-        module.LANES["core_profile_audit_workflow"],
         module.LANES["core_profile_basic_workflows"],
         module.LANES["core_profile_optimization_workflows"],
         module.LANES["core_profile_transport_workflows"],
         module.LANES["core_autodiff_uncertainty_workflow"],
-        module.LANES["core_robust_bootstrap_workflow"],
         module.LANES["core_validation"],
     )
     heavy = set().union(
@@ -45,10 +43,8 @@ def test_new_benchmark_examples_are_not_in_core_lane():
 
     benchmark_examples = {
         "tests/test_boundary_forward_mode_current_derivative_benchmark_example.py",
-        "tests/test_explicit_relaxed_boundary_current_derivative_benchmark_example.py",
         "tests/test_file_backed_geometry_control_derivative_benchmark_example.py",
         "tests/test_geometry_control_derivative_benchmark_example.py",
-        "tests/test_implicit_equilibrium_forward_mode_derivative_benchmark_example.py",
     }
     assert benchmark_examples <= heavy
     assert benchmark_examples.isdisjoint(core)

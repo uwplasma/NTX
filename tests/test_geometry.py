@@ -69,7 +69,7 @@ def test_boozer_jacobian_matches_right_handed_covariant_identity():
     geom = geometry_on_grid(surface, GridSpec(7, 9, 4))
     denominator = surface.b_zeta + surface.iota * surface.b_theta
 
-    assert denominator > 0.0
+    assert 0.0 < denominator < jnp.inf
     assert jnp.allclose(geom.jacobian * geom.b**2, denominator, rtol=1.0e-12)
     assert jnp.allclose(geom.b_sup_theta * geom.jacobian, surface.iota, rtol=1.0e-12)
     assert jnp.allclose(geom.b_sup_zeta * geom.jacobian, 1.0, rtol=1.0e-12)

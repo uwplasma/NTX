@@ -22,9 +22,8 @@ def test_geometry_control_derivative_benchmark_writes_outputs(tmp_path):
     module.main(output_prefix)
 
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()
     payload = json.loads(output_prefix.with_suffix(".json").read_text(encoding="utf-8"))
     assert payload["benchmark"] == "geometry_control_derivative_benchmark"
     assert payload["classification"] == "artifact-backed autodiff stress benchmark"
     assert len(payload["control_modes"]) == 3
-    assert payload["summary_metrics"]["max_relative_mismatch"] < 1.0e-2
+    assert payload["summary_metrics"]["max_relative_mismatch"] < 2.0e-4  # NaN fails

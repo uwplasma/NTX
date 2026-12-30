@@ -7,7 +7,7 @@ benchmark and this redraws them.
 
     python scripts/plot_design_derivatives.py \\
         --record benchmarks/results/design_derivatives.json \\
-        --output docs/_static/design_derivatives
+        --output examples/outputs/design_derivatives
 """
 
 from __future__ import annotations
@@ -103,9 +103,8 @@ def render(record: dict, output: Path) -> None:
 
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output.with_suffix(".png"))
-    fig.savefig(output.with_suffix(".pdf"))
     plt.close(fig)
-    print(f"wrote {output.with_suffix('.png')} and {output.with_suffix('.pdf')}")
+    print(f"wrote {output.with_suffix('.png')}")
 
 
 def main() -> None:

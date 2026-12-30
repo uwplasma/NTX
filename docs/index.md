@@ -96,18 +96,14 @@ parallel-throughput workflows.
 - [Glossary](glossary.md): coordinates, normalizations, grids, and workflow terms
 - [Autodiff](autodiff.md): inverse problems, derivative audits, and prepared derivatives
 - [Profiles](profiles.md): ambipolar electric-field and reduced current-response workflows
-- [Examples](examples.md): runnable workflows and figure generators
-- [Validation](validation.md): current status and benchmark philosophy
+- [Examples](examples.md): runnable workflows
+- [Validation](validation.md): comparisons with other codes and what they show
 - [Testing And QA](testing.md): test structure and quality gates
-- [Benchmark Matrix](benchmark-matrix.md): claim-to-script/test/artifact mapping
-- [Repository Hygiene](repo-hygiene.md): local cleanup and commit-batch plan
-- [Pre-Merge Ship Checklist](ship-checklist.md): release blockers and acceptance criteria
 - [NEOPAX](neopax.md): imported database-building workflows
 - [GPU](gpu.md): hardware execution notes
-- [Performance](performance.md): throughput guidance and scaling figures
-- [Research Roadmap](research-roadmap.md): next research-grade development lanes
-- [Manuscript Figures](manuscript.md): publication-ready figure inventory
+- [Performance](performance.md): prepared scans, memory and timings
 - [Literature](literature.md): thesis and package links
+- [Release](release.md): how a version is released
 - [Release Notes 0.3.0](release-notes-0.3.0.md): current release notes
 - [Release Notes 0.2.4](release-notes-0.2.4.md): previous release notes
 
@@ -131,16 +127,10 @@ autodiff
 profiles
 examples
 validation
-sfincs-jax-rhsmode1-profile-current-handoff
 testing
-benchmark-matrix
-repo-hygiene
-ship-checklist
 neopax
 gpu
 performance
-research-roadmap
-manuscript
 literature
 release
 release-notes-0.3.0

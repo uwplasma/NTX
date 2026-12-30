@@ -78,7 +78,7 @@ pitch angle produces the block-tridiagonal system.
 | --- | --- |
 | Solved directly | `D11`, `D31`, `D13`, `D33`, `D33_spitzer`, with residual and Onsager diagnostics |
 | Downstream closure | species/profile integration, ambipolar `E_r`, bootstrap current, through NTX profile tools and NEOPAX |
-| Validated comparisons | analytical limits, convergence ladders, independent fixed-field comparisons, geometry-family convergence, derivative checks |
+| Validated comparisons | analytical limits, convergence, W7-X coefficients against NEO-2 and DKES, derivative checks |
 | Research scope | full-collision closure, implicit-equilibrium sensitivities, and broader stellarator-family promotion remain outside shipping claims |
 
 [Physics and normalizations](docs/physics.md) ·
@@ -86,23 +86,18 @@ pitch angle produces the block-tridiagonal system.
 
 ## Validation
 
-Every promoted claim maps to a script, test, committed artifact, acceptance
-threshold, and documentation entry in the
-[benchmark matrix](docs/benchmark-matrix.md). Runtime
-code does not use fitted
-bridge constants to force agreement with a benchmark.
+The tests compare the solver with identities, finer grids, other routes and published values.
+[Physics gates](docs/physics-gates.md) lists the checks, their limits and what is not covered. Runtime code does not use fitted bridge constants.
 
-| Monoenergetic convergence and identities | Fixed-field current comparison |
+![Monoenergetic validation summary](docs/_static/validation_summary.png)
+
+| Compared with | Result |
 | --- | --- |
-| ![Monoenergetic validation summary](docs/_static/validation_summary.png) | ![Fixed-field SFINCS, Redl, and NTX plus NEOPAX bootstrap-current comparison](docs/_static/bootstrap_current_fixed_field_validation.png) |
+| NEO-2, W7-X coefficients at zero electric field | `D11*` within 7 %, `D33*` within 1.6 % |
+| DKES, HELIAS reactor at `cmul >= 1e-3` | `D33*` within 0.3 %, `D11*` within 6.7 % in the median and 19.3 % at worst |
+| `27x31x200` against the plotted `21x25x140`, `nu_hat = 1e-4` | all coefficients within 0.65 % |
 
-The fixed-field result is a scoped reduced-closure comparison, not
-species-resolved or full-collision parity; assumptions and provenance are in
-[validation](docs/validation.md). Run the gates with:
-
-```bash
-python scripts/check_physics_gates.py
-```
+Details are in [validation](docs/validation.md).
 
 ## Choose A Workflow
 
@@ -158,6 +153,5 @@ python -m sphinx -W -b html docs docs/_build/html
 Optional geometry backends:
 
 ```bash
-pip install git+https://github.com/uwplasma/VMEX.git
-pip install git+https://github.com/uwplasma/booz_xform_jax.git
+pip install "ntx[vmex,booz]"
 ```

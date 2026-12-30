@@ -45,13 +45,12 @@ def test_boundary_forward_mode_current_derivative_benchmark_writes_outputs(tmp_p
     module.main(output_prefix)
 
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()
     payload = json.loads(output_prefix.with_suffix(".json").read_text(encoding="utf-8"))
     assert payload["benchmark"] == "boundary_forward_mode_current_derivative_benchmark"
     assert (
         payload["classification"]
         == "artifact-backed boundary-to-output forward-mode stress benchmark"
     )
-    assert payload["summary_metrics"]["max_relative_mismatch"] < 1.0e-4
+    assert payload["summary_metrics"]["max_relative_mismatch"] < 1.0e-5  # NaN fails
     objective_ids = {objective["id"] for objective in payload["objectives"]}
     assert objective_ids == {"ntx_transport_response", "ntx_neopax_integrated_current"}

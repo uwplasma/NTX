@@ -53,8 +53,8 @@ def main() -> None:
     parser.add_argument(
         "--output-prefix",
         type=Path,
-        default=ROOT / "docs" / "_static" / "autodiff_neopax_profiles",
-        help="Prefix for PNG and PDF outputs.",
+        default=ROOT / "examples" / "outputs" / "autodiff_neopax_profiles",
+        help="Prefix for the outputs.",
     )
     args = parser.parse_args()
     enable_x64(True)
@@ -78,7 +78,6 @@ def main() -> None:
     )
 
     output_png = args.output_prefix.with_suffix(".png")
-    output_pdf = args.output_prefix.with_suffix(".pdf")
     output_png.parent.mkdir(parents=True, exist_ok=True)
 
     fig, axes = plt.subplots(2, 2, constrained_layout=True)
@@ -213,9 +212,7 @@ def main() -> None:
         )
 
     fig.savefig(output_png)
-    fig.savefig(output_pdf)
     print(f"Wrote {output_png}")
-    print(f"Wrote {output_pdf}")
 
 
 if __name__ == "__main__":

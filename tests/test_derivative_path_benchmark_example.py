@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -22,12 +24,12 @@ def test_derivative_path_benchmark_example_writes_outputs(tmp_path):
     module.main(output_prefix)
 
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()
     payload = json.loads(output_prefix.with_suffix(".json").read_text(encoding="utf-8"))
     assert payload["grid"]["n_theta"] == 7
     assert payload["scan_sizes"][-1] == 32
     assert sorted(payload["gradient_channels"]) == ["dD11_dnu", "dD33_dEr"]
-    assert max(payload["max_relative_mismatch"]) <= 1.0e-4
+    assert np.max(payload["max_relative_mismatch"]) <= 1.0e-4  # NaN fails
+    assert np.all(np.isfinite(payload["speedup_prepared_vs_direct"]))
     assert min(payload["speedup_prepared_vs_direct"]) > 0.0
     assert payload["derivative_memory"]["scan_size"] == 32
     assert payload["derivative_memory"]["direct_reverse"]["temp_size_in_bytes"] >= 0
@@ -37,9 +39,9 @@ def test_derivative_path_benchmark_example_writes_outputs(tmp_path):
     )
     audits = payload["validity_audit"]["entries"]
     assert [entry["valid"] for entry in audits] == [False, True, True]
-    assert max(entry["prepared_adjoint_relative_error"] for entry in audits) < 1.0e-8
-    assert max(entry["forward_relative_error"] for entry in audits) < 1.0e-8
-    assert max(entry["finite_difference_relative_error"] for entry in audits) < 1.0e-4
+    assert np.max([entry["prepared_adjoint_relative_error"] for entry in audits]) < 1.0e-8
+    assert np.max([entry["forward_relative_error"] for entry in audits]) < 1.0e-8
+    assert np.max([entry["finite_difference_relative_error"] for entry in audits]) < 1.0e-4
     resolution = payload["resolution_audit"]
     assert resolution["two_successive_refinements_pass"] is True
     assert all(entry["valid"] for entry in resolution["entries"])

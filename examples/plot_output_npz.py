@@ -21,11 +21,11 @@ def main() -> None:
     parser.add_argument(
         "--output-prefix",
         type=Path,
-        default=ROOT / "docs" / "_static" / "output_file_summary",
-        help="Prefix for PNG and PDF outputs.",
+        default=ROOT / "examples" / "outputs" / "output_file_summary",
+        help="Prefix for the outputs.",
     )
     args = parser.parse_args()
-    written = plot_run_output(args.output, output_prefix=args.output_prefix, formats=("png", "pdf"))
+    written = plot_run_output(args.output, output_prefix=args.output_prefix, formats=("png",))
     for path in written:
         print(f"Wrote {path}")
 

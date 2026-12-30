@@ -17,7 +17,6 @@ def test_autodiff_profile_uncertainty_example_writes_outputs(tmp_path):
     output_prefix = tmp_path / "autodiff_profile_uncertainty"
     module.main(output_prefix=output_prefix, monte_carlo_samples=24, steps=16)
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()
     assert output_prefix.with_suffix(".json").exists()
     payload = json.loads(output_prefix.with_suffix(".json").read_text(encoding="utf-8"))
     assert payload["basis_size"] == 3

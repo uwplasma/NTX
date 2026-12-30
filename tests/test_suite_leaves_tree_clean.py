@@ -21,14 +21,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Scripts that generate committed evidence. Each must accept an output
-# location; running one without it, into the repository, is what caused the
-# non-determinism.
-GENERATORS = (
-    ("scripts/build_manuscript_artifacts.py", "--output-dir"),
-    ("scripts/build_closure_validation_report.py", "--output-prefix"),
-)
-
 
 def _git(*args: str) -> str:
     return subprocess.run(
@@ -37,16 +29,6 @@ def _git(*args: str) -> str:
         text=True,
         check=True,
     ).stdout
-
-
-@pytest.mark.skipif(shutil.which("git") is None, reason="git is required")
-@pytest.mark.parametrize("script,flag", GENERATORS)
-def test_evidence_generators_accept_an_output_location(script: str, flag: str) -> None:
-    text = (ROOT / script).read_text(encoding="utf-8")
-    assert flag in text, (
-        f"{script} must accept {flag} so tests can regenerate into a temporary "
-        "directory instead of over the committed copy"
-    )
 
 
 def _tracked_status() -> set[str]:
@@ -74,7 +56,7 @@ def test_the_suite_does_not_modify_tracked_files() -> None:
     This compares against the collection-time snapshot, so it reports what the
     run changed rather than what the working tree happened to contain. It is
     ordering-sensitive by nature -- it can only see tests that ran before it --
-    and the artifact generators it was written for sort earlier.
+    and most tests that write files sort earlier.
     """
     if _BASELINE is None:  # pragma: no cover - not a checkout
         pytest.skip("not a git checkout")

@@ -29,7 +29,6 @@ def test_prepared_geometry_reuse_profile_writes_artifacts(tmp_path):
 
     json_path = output_prefix.with_suffix(".json")
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()
     payload = json.loads(json_path.read_text(encoding="utf-8"))
     assert payload["artifact"] == "prepared_geometry_reuse_profile"
     assert payload["summary_metrics"]["max_prepared_relative_mismatch"] == 0.0
