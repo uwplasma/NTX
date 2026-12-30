@@ -99,5 +99,4 @@ So the current guidance is:
 - use the multiprocess path for larger multi-GPU throughput workloads or for
   platforms that need strict one-process-per-GPU isolation
 
-The current scaling figures and JSON payloads are documented in
-[`Performance`](performance.md).
+Timings are in [performance](performance.md).

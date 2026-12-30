@@ -20,7 +20,6 @@ from ntx.vmex_backend import (
     _prepend_checkout,
     build_vmex_boundary_context,
     initial_guess_vmex_boundary_state,
-    relax_vmex_boundary_state_explicit,
     solve_vmex_boundary_state,
     surfaces_from_vmex_boundary_params,
     surfaces_from_vmex_state,
@@ -225,7 +224,6 @@ def test_vmex_boundary_context_and_state_helpers(monkeypatch, tmp_path):
         Zsin=jnp.asarray([[0.0, 0.0], [7.0, 8.0]]),
     )
     solved_state = SimpleNamespace(name="solved")
-    relaxed_state = SimpleNamespace(name="relaxed")
 
     vmec_pkg.load_config = lambda path: (cfg, indata)
     vmec_pkg.build_static = lambda cfg_obj: static
@@ -247,17 +245,6 @@ def test_vmex_boundary_context_and_state_helpers(monkeypatch, tmp_path):
     vmec_pkg.implicit = SimpleNamespace(
         solve_fixed_boundary_state_implicit_vmec_residual=fake_solve
     )
-    vmec_pkg.flux_profiles_from_indata = lambda indata_obj, s, signgs: SimpleNamespace(
-        phipf=jnp.ones_like(s),
-        chipf=2.0 * jnp.ones_like(s),
-        lamscale=3.0,
-    )
-
-    def fake_relax(state, static_obj, **kwargs):
-        calls["relax"] = kwargs
-        return SimpleNamespace(state=relaxed_state)
-
-    vmec_pkg.solve_fixed_boundary_gd = fake_relax
     monkeypatch.setitem(sys.modules, "vmex", vmec_pkg)
 
     context = build_vmex_boundary_context(tmp_path / "input.vmec", signgs=-1)
@@ -282,31 +269,6 @@ def test_vmex_boundary_context_and_state_helpers(monkeypatch, tmp_path):
     assert jnp.allclose(calls["implicit"]["edge_Rsin"], jnp.asarray([3.0, 4.0]))
     assert jnp.allclose(calls["implicit"]["edge_Zcos"], jnp.asarray([5.0, 6.0]))
     assert jnp.allclose(calls["implicit"]["edge_Zsin"], jnp.asarray([7.0, 8.0]))
-
-    relaxed = relax_vmex_boundary_state_explicit(
-        context,
-        jnp.asarray([0.0, 1.0]),
-        pressure=jnp.asarray([1.0, 2.0, 3.0]),
-        max_iter=4,
-        step_size=1.0e-7,
-        stop_grad_in_update=True,
-    )
-    assert relaxed is relaxed_state
-    assert calls["relax"]["max_iter"] == 4
-    assert calls["relax"]["gamma"] == 1.5
-    assert jnp.allclose(calls["relax"]["pressure"], jnp.asarray([1.0, 2.0, 3.0]))
-    assert jnp.allclose(calls["relax"]["edge_Rcos"], jnp.asarray([1.0, 2.0]))
-    assert jnp.allclose(calls["relax"]["edge_Rsin"], jnp.asarray([3.0, 4.0]))
-    assert jnp.allclose(calls["relax"]["edge_Zcos"], jnp.asarray([5.0, 6.0]))
-    assert jnp.allclose(calls["relax"]["edge_Zsin"], jnp.asarray([7.0, 8.0]))
-
-    relaxed_zero_pressure = relax_vmex_boundary_state_explicit(
-        context,
-        jnp.asarray([0.0, 1.0]),
-        pressure=None,
-    )
-    assert relaxed_zero_pressure is relaxed_state
-    assert jnp.allclose(calls["relax"]["pressure"], jnp.asarray([0.0, 0.0, 0.0]))
 
 
 def test_current_vmex_boundary_context_uses_implicit_params(monkeypatch, tmp_path):
@@ -373,9 +335,6 @@ def test_current_vmex_boundary_context_uses_implicit_params(monkeypatch, tmp_pat
     assert calls["cfg"].max_iterations == 20
     assert jnp.allclose(calls["params"].rbc[:, 0], jnp.asarray([0.0, 0.0, 0.1]))
     assert jnp.allclose(calls["params"].rbc[:, 1], jnp.asarray([0.2, 0.3, 0.4]))
-
-    with pytest.raises(NotImplementedError, match="removed the experimental explicit"):
-        relax_vmex_boundary_state_explicit(context, updates)
 
 
 def test_surfaces_from_boundary_params_delegates(monkeypatch):
