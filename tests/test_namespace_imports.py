@@ -38,7 +38,10 @@ def test_workflow_namespace_preserves_flat_workflow_api():
     assert ntx_workflows.example_derivative_audit is ntx.example_derivative_audit
 
 
-def test_validation_namespace_preserves_flat_validation_api():
-    assert ntx_validation.PhysicsGate is ntx.PhysicsGate
-    assert ntx_validation.physics_gate_registry is ntx.physics_gate_registry
-    assert ntx_validation.evaluate_artifact_gates is ntx.evaluate_artifact_gates
+def test_validation_namespace_holds_only_the_oversampling_audit():
+    assert set(ntx_validation.__all__) == {
+        "AngularOversamplingAudit",
+        "AngularOversamplingPoint",
+        "audit_angular_oversampling",
+    }
+    assert callable(ntx_validation.audit_angular_oversampling)

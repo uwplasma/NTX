@@ -52,7 +52,7 @@ RHO_GRID = np.linspace(0.15, 0.72, 10)
 NU_HAT = 1.0e-5
 ER_HAT = 0.0
 GRID = GridSpec(n_theta=25, n_zeta=25, n_xi=40)
-OUTPUT_PREFIX = ROOT / "docs" / "_static" / "bootstrap_current_from_vmec_or_boozmn"
+OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "bootstrap_current_from_vmec_or_boozmn"
 
 
 def select_surface_loader():
@@ -202,7 +202,6 @@ def plot_profiles(data: dict[str, np.ndarray | str | float]) -> None:
     )
     OUTPUT_PREFIX.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUTPUT_PREFIX.with_suffix(".png"), dpi=220, bbox_inches="tight")
-    fig.savefig(OUTPUT_PREFIX.with_suffix(".pdf"), bbox_inches="tight")
     plt.close(fig)
 
 
@@ -224,7 +223,6 @@ def write_summary(data: dict[str, np.ndarray | str | float]) -> None:
         "nuD33": np.asarray(data["d33_hat"]).tolist(),
         "bootstrap_current_response": np.asarray(data["current_response"]).tolist(),
         "figure_png": str(OUTPUT_PREFIX.with_suffix(".png").relative_to(ROOT)),
-        "figure_pdf": str(OUTPUT_PREFIX.with_suffix(".pdf").relative_to(ROOT)),
     }
     OUTPUT_PREFIX.with_suffix(".json").write_text(json.dumps(summary, indent=2))
 

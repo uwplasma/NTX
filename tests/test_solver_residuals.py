@@ -1,5 +1,7 @@
 """Independent residual gates for retained and full Legendre systems."""
 
+import math
+
 import jax.numpy as jnp
 import pytest
 
@@ -40,13 +42,13 @@ def test_tail_eliminated_and_full_residuals_reach_roundoff(n_xi):
     prepared, case, ctx, source, modes = _full_primary_solution(n_xi)
     result = solve_prepared(prepared, case)
     audit = audit_prepared_residuals(prepared, case)
-    assert float(result.residual_l2) < 1.0e-12
+    assert 0.0 <= float(result.residual_l2) < 1.0e-12
     assert result.schur_residual_l2 is result.residual_l2
-    assert float(audit.tail_eliminated_l2) < 1.0e-12
-    assert float(audit.full_system_l2) < 1.0e-12
+    assert 0.0 <= float(audit.tail_eliminated_l2) < 1.0e-12
+    assert 0.0 <= float(audit.full_system_l2) < 1.0e-12
     assert audit.schur_residual_l2 is audit.tail_eliminated_l2
     assert audit.full_system_residual_l2 is audit.full_system_l2
-    assert float(audit.retained_mode_max_abs_error) < 1.0e-12
+    assert 0.0 <= float(audit.retained_mode_max_abs_error) < 1.0e-12
     assert audit.n_modes == prepared.grid.n_xi + 1
 
 
@@ -75,9 +77,10 @@ def test_factorized_solution_matches_materialized_dense_operator():
     dense_residual /= jnp.sqrt(dense_rhs.size)
 
     assert jnp.allclose(modes, dense_modes, rtol=1.0e-11, atol=1.0e-12)
-    assert float(dense_residual) < 1.0e-12
+    assert 0.0 <= float(dense_residual) < 1.0e-12
     assert (
-        float(
+        0.0
+        <= float(
             _full_mode_residual_norm(
                 ctx,
                 prepared.grid.n_xi,
@@ -102,7 +105,7 @@ def test_full_residual_detects_a_perturbed_tail_mode():
         source,
         perturbed,
     )
-    assert float(residual) > 1.0e-7
+    assert 1.0e-7 < float(residual) < math.inf
 
 
 def test_full_residual_requires_the_complete_legendre_tail():
@@ -149,5 +152,5 @@ def test_transpose_residual_reaches_roundoff_and_detects_perturbation():
         source_bar,
         adjoint.at[-1, 0].add(1.0e-4),
     )
-    assert float(residual) < 1.0e-11
-    assert float(perturbed) > 1.0e-7
+    assert 0.0 <= float(residual) < 1.0e-11
+    assert 1.0e-7 < float(perturbed) < math.inf

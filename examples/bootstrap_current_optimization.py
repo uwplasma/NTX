@@ -70,8 +70,8 @@ def main() -> None:
     parser.add_argument(
         "--output-prefix",
         type=Path,
-        default=ROOT / "docs" / "_static" / "bootstrap_current_optimization",
-        help="Prefix for PNG and PDF outputs.",
+        default=ROOT / "examples" / "outputs" / "bootstrap_current_optimization",
+        help="Prefix for the outputs.",
     )
     parser.add_argument("--steps", type=int, default=48, help="Gradient-ascent iterations.")
     args = parser.parse_args()
@@ -80,7 +80,6 @@ def main() -> None:
     _configure_style()
     wout_path, label = _resolve_wout(args.wout)
     output_png = args.output_prefix.with_suffix(".png")
-    output_pdf = args.output_prefix.with_suffix(".pdf")
     output_png.parent.mkdir(parents=True, exist_ok=True)
 
     rho = jnp.linspace(0.15, 0.75, 7)
@@ -313,7 +312,6 @@ def main() -> None:
         )
 
     fig.savefig(output_png)
-    fig.savefig(output_pdf)
     summary = {
         "wout": wout_path.name,
         "label": label,
@@ -336,14 +334,12 @@ def main() -> None:
         "objective_history": objective_history.tolist(),
         "gradient_history": gradient_history.tolist(),
         "figure_png": portable_path(output_png),
-        "figure_pdf": portable_path(output_pdf),
     }
     args.output_prefix.with_suffix(".json").write_text(
         json.dumps(summary, indent=2),
         encoding="utf-8",
     )
     print(f"Wrote {output_png}")
-    print(f"Wrote {output_pdf}")
     print(f"Wrote {args.output_prefix.with_suffix('.json')}")
 
 

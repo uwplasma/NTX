@@ -42,7 +42,7 @@ AUDIT_NU_HAT = (1.0e-3, 3.0e-3, 1.0e-2)
 AUDIT_ER_HAT = 1.0e-3
 RESOLUTION_GRIDS = ((9, 11, 8), (11, 13, 10), (13, 15, 12))
 RESOLUTION_TOLERANCE = 1.0e-1
-OUTPUT_PREFIX = ROOT / "docs" / "_static" / "derivative_path_benchmark"
+OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "derivative_path_benchmark"
 
 
 def _configure_style() -> None:
@@ -176,7 +176,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
             np.abs(direct_nu_values - custom_nu_values)
             / np.maximum(np.abs(direct_nu_values), 1.0e-30)
         )
-        mismatch = max(er_mismatch, nu_mismatch)
+        mismatch = np.maximum(er_mismatch, nu_mismatch)  # keeps NaN
 
         counts.append(count)
         direct_times.append(min(direct_measurements))
@@ -456,7 +456,6 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         ax.text(-0.12, 1.02, f"({label})", transform=ax.transAxes, fontweight="bold")
 
     fig.savefig(output_prefix.with_suffix(".png"))
-    fig.savefig(output_prefix.with_suffix(".pdf"))
     summary = {
         "grid": {
             "n_theta": GRID.n_theta,
@@ -507,7 +506,6 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
             "entries": resolution_audits,
         },
         "figure_png": portable_path(output_prefix.with_suffix(".png")),
-        "figure_pdf": portable_path(output_prefix.with_suffix(".pdf")),
     }
     output_prefix.with_suffix(".json").write_text(
         json.dumps(summary, indent=2),
@@ -516,7 +514,6 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     plt.close(fig)
 
     print(f"Wrote {output_prefix.with_suffix('.png')}")
-    print(f"Wrote {output_prefix.with_suffix('.pdf')}")
     print(f"Wrote {output_prefix.with_suffix('.json')}")
 
 

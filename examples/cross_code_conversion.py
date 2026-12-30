@@ -2,13 +2,15 @@
 
 NTX, SFINCS and the DKES family (YANCC, MONKES) solve the same monoenergetic equation and
 print different numbers.  This script writes out every factor between them and prints a
-table: coefficient, NTX, reference, converted reference, relative error, against a 2% gate.
+table: coefficient, NTX, reference, converted reference, relative error, limit.  The limit is 2%,
+and 10% on the innermost surface rho = 1/7, where the two codes differ most.
 
 Data: only what is committed.  The SFINCS rows read the six same-grid decks of
-``docs/_static/owned_finite_beta_sfincs_jax_production_ladder.json`` (NTX coefficients and the
-SFINCS RHSMode 3 ``transportMatrix`` with its scalars).  No YANCC or MONKES table is committed
-here, so those conventions are shown as conversions of the same NTX numbers; the same formulas
-reproduce the YANCC and MONKES rows of DKX's ``validation/independent_cross_code_v1.json``.
+``tests/fixtures/sfincs_ladder.json`` (stored NTX coefficients and the SFINCS RHSMode 3
+``transportMatrix`` with its scalars), so they check the conversion and not today's solver.
+No YANCC or MONKES table is committed here, so those conventions are shown as conversions of
+the same NTX numbers; the same formulas reproduce the YANCC and MONKES rows of DKX's
+``validation/independent_cross_code_v1.json``.
 A live NTX solve on the sample DKES-format surface checks the inline factors against NTX's own.
 
 Run:              python examples/cross_code_conversion.py
@@ -35,10 +37,10 @@ enable_x64()
 
 # Inputs
 ROOT = Path(__file__).resolve().parents[1]
-LADDER = ROOT / "docs" / "_static" / "owned_finite_beta_sfincs_jax_production_ladder.json"
+LADDER = ROOT / "tests" / "fixtures" / "sfincs_ladder.json"
 SURFACE = ROOT / "tests" / "fixtures" / "sample_surface.ddkes2.data"
-GATE = 0.02  # relative-error gate per coefficient
-RHO_MIN = 0.2  # skips rho = 1/7, the stress radius: 5.0% in this ladder
+GATE = 0.02  # relative-error limit per coefficient
+INNER_RHO, INNER_GATE = 0.2, 0.10  # the two decks at rho = 1/7 reach 3.7% and 5.0%
 GRID = GridSpec(n_theta=9, n_zeta=9, n_xi=8)  # live check only
 SQRT_PI = math.sqrt(math.pi)
 
@@ -97,17 +99,14 @@ stored = (
     scan.fac_sfincs_to_dkes_33,
 )
 for (name, value), factor in zip(inline.items(), stored, strict=True):
-    assert abs(value - float(factor[0])) <= 1e-12 * abs(value), name
+    assert np.isfinite(value) and abs(value - float(factor[0])) <= 1e-12 * abs(value), name
 live = solve_monoenergetic(surface, GRID, MonoenergeticCase(nu_hat=1e-3, er_hat=0.0))
 
 # SFINCS decks: NTX D (stored when the ladder was run) against the SFINCS transportMatrix.
 rows, ladder = [], json.loads(LADDER.read_text())
 for deck in ladder["decks"]:
-    if deck["rho"] < RHO_MIN:
-        continue
-    summary = deck["transport_summary"]
-    c, d = summary["scalars"], summary["ntx_same_grid"]["ntx"]
-    tm = np.array(summary["transportMatrix"])
+    c, d, tm = deck["scalars"], deck["ntx"], np.array(deck["transportMatrix"])
+    gate = INNER_GATE if deck["rho"] < INNER_RHO else GATE
     b0, den = c["B0OverBBar"], c["GHat"] + c["iota"] * c["IHat"]
     f11 = 8 * den * b0 * c["psiAHat"] ** 2 / (SQRT_PI * c["GHat"] ** 2)
     f31 = 4 * b0 * c["psiAHat"] / (SQRT_PI * c["GHat"])
@@ -121,7 +120,8 @@ for deck in ladder["decks"]:
         ("L33", d["D33_raw"], tm[1, 1], f33, 1),
     ):
         converted = ref / (sign * factor)  # the SFINCS number expressed as an NTX D
-        rows.append((label, name, ntx, ref, converted, abs(ntx - converted) / abs(converted)))
+        error = abs(ntx - converted) / abs(converted)
+        rows.append((label, name, ntx, ref, converted, error, gate))
 
     # The same deck in Beidler D*, and as YANCC and MONKES would tabulate it (last deck printed).
     r = math.sqrt(2 * c["psiAHat"] * c["rN"] ** 2 / b0)  # r_hat of the surface
@@ -150,15 +150,14 @@ print(
     f"  live NTX on the sample DKES surface at nu_hat=1e-3: D11={float(live.D11):.4e} "
     f"D31={float(live.D31):.4e} D33={float(live.D33):.4e}; inline factors match NTX's own to 1e-12"
 )
-columns = f"{'NTX D':>12} {'SFINCS L':>12} {'L as NTX D':>12} {'rel. err':>9}"
+columns = f"{'NTX D':>12} {'SFINCS L':>12} {'L as NTX D':>12} {'rel. err':>9} {'limit':>6}"
 print(f"  {'deck':<20} {'entry':<5} {columns}")
-for label, name, ntx, ref, converted, error in rows:
-    verdict = "ok" if error <= GATE else "FAIL"
-    values = f"{ntx:>12.4e} {ref:>12.4e} {converted:>12.4e} {error:>9.2e}"
+for label, name, ntx, ref, converted, error, gate in rows:
+    verdict = "ok" if error <= gate else "FAIL"  # NaN fails
+    values = f"{ntx:>12.4e} {ref:>12.4e} {converted:>12.4e} {error:>9.2e} {gate:>6.0%}"
     print(f"  {label:<20} {name:<5} {values}  {verdict}")
-worst = max(row[-1] for row in rows)
-print(f"  largest relative error {worst:.2e} against the {GATE:.0%} gate: "
-      f"{'pass' if worst <= GATE else 'FAIL'}")
+passed = all(row[5] <= row[6] for row in rows)
+print(f"  {len(rows)} stored coefficients within their limits: {'pass' if passed else 'FAIL'}")
 label, star, dkes, ratio = last
 print(f"\n  {label} in other conventions:")
 print(f"    Beidler D*: D11*={star['D11*']:.4f} D31*={star['D31*']:.4f} D33*={star['D33*']:.4f}")

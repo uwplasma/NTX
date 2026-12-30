@@ -21,7 +21,7 @@ tree.
 | Profile-grade imported workflows | `src/ntx/profiles.py`, `src/ntx/_profiles.py`, `src/ntx/_profiles_control.py`, `src/ntx/_profiles_transport.py` | radial profile dataclasses, scan-channel interpolation, primitive-force reconstruction, ambipolar `E_r(r)` solve, scalar controls, basis controls, normalized transport terms, closures, and transport loops |
 | Throughput-oriented multi-device execution | `src/ntx/parallel.py` | `solve_monoenergetic_multiprocess_scan(...)` |
 | Autodiff examples and optimization helpers | `src/ntx/autodiff.py`, `src/ntx/_autodiff.py`, `src/ntx/_autodiff_bootstrap.py` | inverse, sensitivity, uncertainty, and deterministic/robust bootstrap-current optimization helpers |
-| Validation registries | `src/ntx/validation/benchmark_matrix.py`, `src/ntx/validation/_benchmark_matrix.py`, `src/ntx/validation/_benchmark_matrix_geometry.py`, `src/ntx/validation/physics_gates.py`, `src/ntx/validation/_physics_gate.py`, `src/ntx/validation/_physics_gate_artifacts.py`, `src/ntx/validation/_finite_beta_closure_target.py`, `src/ntx/validation/_finite_beta_source_channels.py` | benchmark-matrix evaluator, benchmark claim types, lane-owned benchmark metadata, finite-beta geometry-breadth metadata, analytical physics-gate definitions, artifact-backed gate definitions, finite-beta artifact-gate registry definitions, registry facade, shared artifact-gate evaluators, finite-beta artifact-gate ownership, finite-beta closure-target artifact parsing, and finite-beta source-channel artifact summaries |
+| Angular-oversampling audit | `src/ntx/validation/_angular_oversampling.py` | `audit_angular_oversampling(...)` |
 
 The compatibility modules remain the primary public import locations. New
 implementation ownership can sit behind those facades when the split improves
@@ -30,7 +30,7 @@ grouped imports:
 
 - `ntx.core` for solver, scan, and transport helpers.
 - `ntx.workflows` for autodiff, profile, and imported database helpers.
-- `ntx.validation` for benchmark and validation registries.
+- `ntx.validation` for the angular-oversampling audit.
 
 ## Refactoring Target
 
@@ -43,9 +43,9 @@ Target ownership:
 | --- | --- |
 | `ntx.core` | grids, operator assembly, dense solve, transport coefficients, prepared solve/VJP |
 | `ntx.geometry` | analytic, Boozer, VMEC, and imported JAX geometry evaluation |
-| `ntx.io` | TOML, NPZ, HDF5, NetCDF, and benchmark artifact loading/writing |
-| `ntx.workflows` | profile, NEOPAX, autodiff, optimization, and publication workflows |
-| `ntx.validation` | benchmark matrix, physics gates, literature claim metadata, artifact summaries |
+| `ntx.io` | TOML, NPZ, HDF5 and NetCDF loading and writing |
+| `ntx.workflows` | profile, NEOPAX, autodiff, and optimization workflows |
+| `ntx.validation` | measured resolution audits |
 
 Compatibility facades should remain stable for users. Internal modules can move
 behind those facades when the new location has direct unit tests and the docs
@@ -86,7 +86,7 @@ Implemented in:
   enforce the same right-handed sign convention for in-memory JAX Boozer data
   that the file-backed loader applies before constructing `BoozerSurface`
 
-The fast physics-gate suite checks the right-handed Boozer identity
+`tests/test_geometry.py` checks the right-handed Boozer identity
 `\mathcal J B^2 = B_\zeta + \iota B_\theta`, plus the corresponding
 contravariant identities `B^\theta \mathcal J = \iota` and
 `B^\zeta \mathcal J = 1`, before any transport coefficient is interpreted.
@@ -193,68 +193,34 @@ density/temperature mismatch algebra live in
 the positivity-preserving explicit update itself lives in
 [`src/ntx/_profiles_transport.py`](../src/ntx/_profiles_transport.py).
 
-## Publication Figures
+## Example Scripts
 
-The publication-ready example scripts live in [`examples/`](../examples):
+The scripts live in [`examples/`](../examples) and are described in [examples](examples.md):
 
-- `validation_summary.py`
-- `bootstrap_current_optimization.py`
-- `bootstrap_current_from_vmec_or_boozmn.py`
-- `bootstrap_current_with_neopax.py`
-- `bootstrap_current_fixed_field_validation.py`
-- `bootstrap_current_reference_audit_w7x.py`
-- `owned_geometry_neopax_dataset.py`
-- `owned_finite_beta_sfincs_jax_inputs.py`
-- `owned_finite_beta_sfincs_jax_resolution_audit.py`
-- `owned_finite_beta_sfincs_jax_production_ladder_audit.py`
-- `owned_finite_beta_sfincs_jax_profile_current_audit.py`
-- `owned_finite_beta_sfincs_jax_profile_current_resolution_audit.py`
-- `owned_finite_beta_bootstrap_comparison.py`
-- `owned_finite_beta_closure_localization.py`
-- `owned_finite_beta_profile_current_observable_audit.py`
-- `owned_finite_beta_current_conditioning_audit.py`
-- `owned_finite_beta_closure_quadrature_audit.py`
-- `owned_finite_beta_source_channel_audit.py`
-- `owned_finite_beta_source_response_profile_audit.py`
-- `owned_finite_beta_closure_target_audit.py`
-- `performance_scaling.py`
-- `performance_strong_scaling.py`
-- `prepared_geometry_reuse_profile.py`
+- `ambipolar_profile.py`
 - `autodiff_inverse_problem.py`
-- `neopax_autodiff_profiles.py`
+- `autodiff_profile_uncertainty.py`
+- `bootstrap_current_from_vmec_or_boozmn.py`
+- `bootstrap_current_optimization.py`
+- `bootstrap_current_with_neopax.py`
+- `boundary_forward_mode_current_derivative_benchmark.py`
+- `build_neopax_scan_from_ertilde.py`
+- `cross_code_conversion.py`
 - `derivative_audit.py`
 - `derivative_path_benchmark.py`
-- `geometry_control_derivative_benchmark.py`
 - `file_backed_geometry_control_derivative_benchmark.py`
-- `explicit_relaxed_boundary_current_derivative_benchmark.py`
-- `geometry_family_breadth_summary.py`
-- `geometry_family_transport_convergence.py`
-- `ambipolar_profile.py`
-- `ambipolar_profile_family.py`
-- `profile_control_optimization.py`
-- `profile_basis_optimization.py`
-- `profile_transport_loop.py`
-- `primitive_profile_transport.py`
+- `geometry_control_derivative_benchmark.py`
+- `neopax_autodiff_profiles.py`
+- `neopax_with_ntx.py`
 - `plot_output_file.py`
-- `cross_code_conversion.py`
+- `plot_output_npz.py`
+- `prepared_geometry_reuse_profile.py`
+- `prepared_scan_performance.py`
+- `primitive_profile_transport.py`
+- `profile_control_optimization.py`
+- `profile_transport_loop.py`
+- `validation_summary.py`
 
-The fixed-field validation script delegates reviewable artifact math to
-`examples/_fixed_field_validation_metrics.py` and
-`examples/_fixed_field_validation_plotting.py`, and
-`examples/_fixed_field_validation_summary.py`; the closure-specific diagnostic
-assembly lives in `examples/_fixed_field_validation_closure.py`. The expensive
-QA/QH simulation path remains in
-`examples/bootstrap_current_fixed_field_validation.py`.
-
-The figure bundle generator is:
-
-- `make_publication_figures.py`
-
-The benchmark-matrix artifact generator is:
-
-- `scripts/build_benchmark_matrix.py`
-
-Performance timing artifacts are generated by:
-
-- `scripts/benchmark_scaling.py`
-- `scripts/benchmark_strong_scaling.py`
+`scripts/benchmark_prepared_scan.py`, `scripts/profile_runtime.py`,
+`scripts/profile_parallel_runtime.py` and `scripts/profile_multiprocess_runtime.py` measure
+run times.

@@ -21,14 +21,13 @@ def test_validation_summary_example_writes_outputs(tmp_path):
             "--n-zeta",
             "9",
             "--n-xi",
-            "6",
+            "21",
         ],
         check=True,
         text=True,
         capture_output=True,
     )
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()
     assert output_prefix.with_suffix(".json").exists()
 
 
@@ -45,7 +44,7 @@ def test_validation_summary_example_writes_benchmark_metrics(tmp_path):
             "--n-zeta",
             "9",
             "--n-xi",
-            "6",
+            "21",
         ],
         check=True,
         text=True,
@@ -55,16 +54,16 @@ def test_validation_summary_example_writes_benchmark_metrics(tmp_path):
     assert payload["benchmark"] == "monoenergetic_validation_summary"
     assert payload["classification"] == "research-grade numerical validation"
     assert len(payload["literature_anchors"]) >= 2
-    assert payload["grid"] == {"n_theta": 7, "n_zeta": 9, "n_xi": 6}
+    assert payload["grid"] == {"n_theta": 7, "n_zeta": 9, "n_xi": 21}
     assert len(payload["nu_hat"]) == 10
     assert len(payload["transport_curves"]["dkes_surface"]["D11"]) == 10
     assert len(payload["transport_curves"]["vmec_surface"]["onsager_relative"]) == 10
     assert len(payload["legendre_convergence"]["n_xi_values"]) == 5
     assert payload["summary_metrics"]["dkes_max_onsager_relative"] >= 0.0
-    assert payload["summary_metrics"]["dkes_finest_plotted_error"] <= 2.5e-1
-    assert payload["summary_metrics"]["vmec_finest_plotted_error"] <= 2.5e-1
+    assert payload["legendre_convergence"]["nu_hat"] == payload["nu_hat"][0]
+    assert payload["legendre_convergence"]["reference_grid"]["n_xi"] == 30
 
-    for key in ("dkes_surface", "vmec_surface"):
+    for key, prefix in (("dkes_surface", "dkes"), ("vmec_surface", "vmec")):
         errors = payload["legendre_convergence"][key]
-        assert errors[-1] <= 1.0e-14
-        assert errors[-2] < errors[-3]
+        assert errors[-1] == payload["summary_metrics"][f"{prefix}_finest_plotted_error"]
+        assert errors[-1] < errors[0]

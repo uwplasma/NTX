@@ -293,19 +293,20 @@ For Boozer / DKES-style surfaces,
 \hat E_\psi = \hat E_r / \psi_p.
 ```
 
-For VMEC surfaces, NTX computes
+with `psi_p` equal to `dpsi/dr` if `er_hat` is `E_r / v`.
+
+For VMEC surfaces the radial coordinate of the solve is `s`, the normalized toroidal
+flux, and the effective radius is `r = a sqrt(s)` with `a = Aminor_p`:
 
 ```{math}
-r_n = \sqrt{\psi_n},
+\hat E_s = \hat E_r \left(\frac{ds}{dr}\right)^{-1},
 \qquad
-\hat r = a_\mathrm{minor} r_n,
-\qquad
-\frac{d\hat \psi}{d\hat r}
-=
-\frac{2 \hat \psi_a r_n}{a_\mathrm{minor}},
-\qquad
-\hat E_\psi = \hat E_r \left(\frac{d\hat \psi}{d\hat r}\right)^{-1}.
+\frac{ds}{dr} = \frac{2 \sqrt{s}}{a}.
 ```
+
+`epsi_hat` is the field per unit of the radial coordinate of the surface: per unit `s`
+on a VMEC surface, per unit `psi` on a Boozer surface with `psi_p = 1`. The same field
+on both is `epsi_hat(VMEC) = psi_edge * epsi_hat(Boozer)`, with `psi_edge = |phi_edge| / (2 pi)`.
 
 This conversion is implemented in:
 
@@ -543,6 +544,5 @@ For the closure side, the physically relevant gates are:
    W7-X workflow.
 
 These gates are now the design constraints for any higher-order closure work in
-the imported `NTX+NEOPAX` path. The runnable summary of the artifact-backed
-gates is in [`physics-gates.md`](physics-gates.md) and
-`python scripts/check_physics_gates.py`.
+the imported `NTX+NEOPAX` path. The checks that run today are in
+[physics gates](physics-gates.md).

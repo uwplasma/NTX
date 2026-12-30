@@ -55,11 +55,11 @@ def test_gpu_vmec_smoke_regression():
         MonoenergeticCase(nu_hat=1e-3, er_hat=1e-3),
     ).as_dict()
     expected = {
-        "D11": 0.004220692158278157,
-        "D31": 0.02890447770891442,
-        "D13": -0.02826287024440189,
-        "D33": 318.55527391966154,
-        "D33_spitzer": 665.6060710173264,
+        "D11": 0.007495754718402795,
+        "D31": 0.20071319161542203,
+        "D13": -0.20069758960025902,
+        "D33": 297.30404743362624,
+        "D33_spitzer": 665.5125909450112,
     }
     for key, reference in expected.items():
         assert np.isclose(result[key], reference, rtol=1e-6, atol=1e-9), (key, result[key])

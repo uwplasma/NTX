@@ -28,6 +28,8 @@ from ntx import (  # noqa: E402
     solve_monoenergetic_scan,
 )
 
+VMEC_PSI_N = 2.5 / 12.0  # a half-mesh surface of the file, so nothing is interpolated
+
 
 def _configure_style() -> None:
     plt.style.use("default")
@@ -53,27 +55,17 @@ def _configure_style() -> None:
     )
 
 
-def _convergence_metric(
-    surface,
-    n_theta: int,
-    n_zeta: int,
-    n_xi_values: list[int],
-    case,
-) -> np.ndarray:
-    reference_grid = GridSpec(n_theta=n_theta, n_zeta=n_zeta, n_xi=n_xi_values[-1])
-    reference = solve_monoenergetic(surface, reference_grid, case)
-    reference_vector = np.asarray(
-        [reference.D11, reference.D13, reference.D33],
-        dtype=float,
-    )
-    metric = []
-    for n_xi in n_xi_values:
-        grid = GridSpec(n_theta=n_theta, n_zeta=n_zeta, n_xi=n_xi)
+def _grid_errors(surface, grids: list[GridSpec], reference_grid: GridSpec, case) -> np.ndarray:
+    """Largest relative error of D11, D13, D31 and D33 of each grid against the reference."""
+
+    def coefficients(grid: GridSpec) -> np.ndarray:
         result = solve_monoenergetic(surface, grid, case)
-        vector = np.asarray([result.D11, result.D13, result.D33], dtype=float)
-        rel = np.abs(vector - reference_vector) / np.maximum(np.abs(reference_vector), 1.0e-30)
-        metric.append(float(np.max(rel)))
-    return np.asarray(metric, dtype=float)
+        return np.asarray([result.D11, result.D13, result.D31, result.D33], dtype=float)
+
+    reference = coefficients(reference_grid)
+    return np.asarray(
+        [np.max(np.abs(coefficients(grid) / reference - 1.0)) for grid in grids], dtype=float
+    )
 
 
 def _plot_transport_panel(
@@ -114,25 +106,25 @@ def main() -> None:
     parser.add_argument(
         "--output-prefix",
         type=Path,
-        default=ROOT / "docs" / "_static" / "validation_summary",
-        help="Prefix for PNG and PDF outputs.",
+        default=ROOT / "examples" / "outputs" / "validation_summary",
+        help="Prefix for the PNG and JSON outputs.",
     )
     parser.add_argument(
         "--n-theta",
         type=int,
-        default=11,
+        default=21,
         help="Poloidal grid points for the validation scans.",
     )
     parser.add_argument(
         "--n-zeta",
         type=int,
-        default=13,
+        default=25,
         help="Toroidal grid points for the validation scans.",
     )
     parser.add_argument(
         "--n-xi",
         type=int,
-        default=10,
+        default=140,
         help="Legendre resolution for the transport curves.",
     )
     args = parser.parse_args()
@@ -142,7 +134,7 @@ def main() -> None:
 
     fixture_dir = ROOT / "tests" / "fixtures"
     dkes_surface = load_dkes_surface(fixture_dir / "sample_surface.ddkes2.data")
-    vmec_surface = load_vmec_surface(fixture_dir / "sample_wout.nc", psi_n=0.25)
+    vmec_surface = load_vmec_surface(fixture_dir / "wout_vmex_seed_nfp2_ns13.nc", psi_n=VMEC_PSI_N)
     grid = GridSpec(args.n_theta, args.n_zeta, args.n_xi)
     nu_hat = np.geomspace(1.0e-4, 1.0e-1, 10)
     er_hat = np.full_like(nu_hat, 1.0e-3)
@@ -161,28 +153,20 @@ def main() -> None:
         1.0e-30,
     )
 
-    convergence_case = MonoenergeticCase(nu_hat=1.0e-3, er_hat=1.0e-3)
-    n_xi_values = [4, 6, 8, 10, 12]
-    dkes_convergence = _convergence_metric(
-        dkes_surface,
-        args.n_theta,
-        args.n_zeta,
-        n_xi_values,
-        convergence_case,
-    )
-    vmec_convergence = _convergence_metric(
-        vmec_surface,
-        args.n_theta,
-        args.n_zeta,
-        n_xi_values,
-        convergence_case,
-    )
-    dkes_convergence = np.maximum(dkes_convergence, 1.0e-15)
-    vmec_convergence = np.maximum(vmec_convergence, 1.0e-15)
+    convergence_case = MonoenergeticCase(nu_hat=float(nu_hat[0]), er_hat=float(er_hat[0]))
+    n_xi_values = [max(2, round(args.n_xi * part / 7)) for part in (1, 2, 3, 5, 7)]
+    grids = [GridSpec(args.n_theta, args.n_zeta, n_xi) for n_xi in n_xi_values]
+    reference_grid = GridSpec(args.n_theta + 6, args.n_zeta + 6, round(args.n_xi * 10 / 7))
+    dkes_convergence = _grid_errors(dkes_surface, grids, reference_grid, convergence_case)
+    vmec_convergence = _grid_errors(vmec_surface, grids, reference_grid, convergence_case)
 
     fig, axes = plt.subplots(2, 2, constrained_layout=True)
-    _plot_transport_panel(axes[0, 0], nu_hat, dkes_coeffs, "DKES-style validation scan")
-    _plot_transport_panel(axes[0, 1], nu_hat, vmec_coeffs, "VMEC validation scan")
+    _plot_transport_panel(
+        axes[0, 0], nu_hat, dkes_coeffs, "DKES-style surface, radial coordinate $r$"
+    )
+    _plot_transport_panel(
+        axes[0, 1], nu_hat, vmec_coeffs, "VMEX equilibrium, radial coordinate $s$"
+    )
 
     axes[1, 0].loglog(
         nu_hat,
@@ -226,19 +210,11 @@ def main() -> None:
         label="VMEC surface",
     )
     axes[1, 1].set_xlabel(r"$N_\xi$")
-    axes[1, 1].set_ylabel("Max relative coefficient error")
-    axes[1, 1].set_title(r"Low-order coefficient convergence at $\hat{\nu}=10^{-3}$")
+    axes[1, 1].set_ylabel(r"Max relative error of $D_{ij}$")
+    axes[1, 1].set_title(r"Error at the lowest collisionality, $\hat{\nu}=10^{-4}$")
     axes[1, 1].legend(loc="best")
-    axes[1, 1].text(
-        0.03,
-        0.96,
-        "Reference: finest plotted $N_\\xi$",
-        transform=axes[1, 1].transAxes,
-        ha="left",
-        va="top",
-        fontsize=9.2,
-        bbox={"boxstyle": "round,pad=0.25", "fc": "white", "ec": "#d1d5db", "alpha": 0.96},
-    )
+    axes[1, 1].axhline(1.0e-2, color="#6b7280", lw=1.0, ls="--")
+    axes[1, 1].text(n_xi_values[0], 1.0e-2, "1 %", ha="left", va="bottom", fontsize=9.2)
 
     for label, ax in zip(("a", "b", "c", "d"), axes.ravel(), strict=True):
         ax.text(
@@ -254,10 +230,8 @@ def main() -> None:
     output_prefix = args.output_prefix
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
     output_png = output_prefix.with_suffix(".png")
-    output_pdf = output_prefix.with_suffix(".pdf")
     output_json = output_prefix.with_suffix(".json")
     fig.savefig(output_png)
-    fig.savefig(output_pdf)
     payload = {
         "benchmark": "monoenergetic_validation_summary",
         "classification": "research-grade numerical validation",
@@ -276,6 +250,7 @@ def main() -> None:
             "n_zeta": int(args.n_zeta),
             "n_xi": int(args.n_xi),
         },
+        "vmec_surface": {"file": "wout_vmex_seed_nfp2_ns13.nc", "psi_n": VMEC_PSI_N},
         "nu_hat": np.asarray(nu_hat, dtype=float).tolist(),
         "er_hat": np.asarray(er_hat, dtype=float).tolist(),
         "transport_curves": {
@@ -305,6 +280,12 @@ def main() -> None:
             },
         },
         "legendre_convergence": {
+            "nu_hat": convergence_case.nu_hat,
+            "reference_grid": {
+                "n_theta": reference_grid.n_theta,
+                "n_zeta": reference_grid.n_zeta,
+                "n_xi": reference_grid.n_xi,
+            },
             "n_xi_values": list(map(int, n_xi_values)),
             "dkes_surface": np.asarray(dkes_convergence, dtype=float).tolist(),
             "vmec_surface": np.asarray(vmec_convergence, dtype=float).tolist(),
@@ -312,13 +293,12 @@ def main() -> None:
         "summary_metrics": {
             "dkes_max_onsager_relative": float(np.max(dkes_onsager_rel)),
             "vmec_max_onsager_relative": float(np.max(vmec_onsager_rel)),
-            "dkes_finest_plotted_error": float(dkes_convergence[-2]),
-            "vmec_finest_plotted_error": float(vmec_convergence[-2]),
+            "dkes_finest_plotted_error": float(dkes_convergence[-1]),
+            "vmec_finest_plotted_error": float(vmec_convergence[-1]),
         },
     }
     output_json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {output_png}")
-    print(f"Wrote {output_pdf}")
     print(f"Wrote {output_json}")
 
 

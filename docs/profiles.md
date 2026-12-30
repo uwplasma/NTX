@@ -188,8 +188,7 @@ python examples/ambipolar_profile.py
 writes:
 
 ```text
-docs/_static/ambipolar_profile.png
-docs/_static/ambipolar_profile.pdf
+examples/outputs/ambipolar_profile.png
 ```
 
 It shows:
@@ -220,28 +219,6 @@ Use:
   scalar optimization objective; `bootstrap_current_objective(...)` remains as
   a compatibility wrapper
 
-The repository example
-
-```bash
-python examples/ambipolar_profile_family.py
-```
-
-writes:
-
-```text
-docs/_static/ambipolar_profile_family.png
-docs/_static/ambipolar_profile_family.pdf
-```
-
-It shows:
-
-- the integrated residual across the control family
-- the resulting family of reduced bootstrap-current responses
-- a scalar objective as a function of the control parameter
-- the final ambipolar residual norm across that family
-
-![Ambipolar profile family](_static/ambipolar_profile_family.png)
-
 ## Differentiable Profile-Control Optimization
 
 On top of the family solve, NTX now exposes a scalar control optimization:
@@ -260,9 +237,7 @@ The corresponding helpers are:
 - `apply_profile_control(...)`
 - `optimize_profile_control(...)`
 
-The scalar-control implementation lives in
-`src/ntx/_profiles_control.py`; the compatibility facade
-`src/ntx/_profiles_control.py` preserves the existing public import surface.
+The implementation lives in `src/ntx/_profiles_control.py`.
 The fast test suite gates the intended linear response: zero control leaves
 `A1` and `A3` unchanged, and finite control multiplies each species profile by
 the prescribed response factor.
@@ -276,8 +251,7 @@ python examples/profile_control_optimization.py
 writes:
 
 ```text
-docs/_static/profile_control_optimization.png
-docs/_static/profile_control_optimization.pdf
+examples/outputs/profile_control_optimization.png
 ```
 
 It shows:
@@ -339,33 +313,6 @@ The radial-basis implementation lives in `src/ntx/_profiles_control.py`.
 The matching gate checks that the basis-control modifier is exactly the
 contracted response-basis map, with zero control again preserving the original
 thermodynamic-force profiles.
-
-The repository example
-
-```bash
-python examples/profile_basis_optimization.py
-```
-
-writes:
-
-```text
-docs/_static/profile_basis_optimization.png
-docs/_static/profile_basis_optimization.pdf
-docs/_static/profile_basis_optimization.json
-```
-
-It shows:
-
-- the basis-coefficient history
-- the basis functions and the final optimized modifier
-- the residual-profile reduction relative to the uncontrolled baseline
-- the optimized reduced bootstrap-current response profile
-
-The JSON sidecar records the objective improvement, residual norm ratio, and
-optimized basis coefficients so this profile-basis workflow can be tracked as a
-stress artifact rather than only as a picture.
-
-![Profile basis optimization](_static/profile_basis_optimization.png)
 
 ## Profile Transport Relaxation Loop
 
@@ -501,8 +448,7 @@ python examples/profile_transport_loop.py
 writes:
 
 ```text
-docs/_static/profile_transport_loop.png
-docs/_static/profile_transport_loop.pdf
+examples/outputs/profile_transport_loop.png
 ```
 
 It shows:
@@ -511,8 +457,6 @@ It shows:
 - the corresponding reduced bootstrap-current response history
 - the transport-loss and ambipolar-residual histories
 - the final `A1(r)` and `A3(r)` profiles for each species
-
-![Profile transport loop](_static/profile_transport_loop.png)
 
 ## Primitive Density And Temperature Transport
 
@@ -600,8 +544,7 @@ python examples/primitive_profile_transport.py
 writes:
 
 ```text
-docs/_static/primitive_profile_transport.png
-docs/_static/primitive_profile_transport.pdf
+examples/outputs/primitive_profile_transport.png
 ```
 
 and shows:
@@ -611,41 +554,6 @@ and shows:
 - final density and temperature profiles for each species
 
 ![Primitive profile transport](_static/primitive_profile_transport.png)
-
-## Literature-Anchored Primitive-To-Force Audit
-
-The repository also includes a benchmark-family audit for the primitive profile
-reconstruction itself:
-
-```bash
-python examples/profile_force_reconstruction_audit.py
-```
-
-This writes:
-
-```text
-docs/_static/profile_force_reconstruction_audit.png
-docs/_static/profile_force_reconstruction_audit.pdf
-docs/_static/profile_force_reconstruction_audit.json
-```
-
-It compares the reconstructed
-
-```{math}
-A_3 = \partial_\rho \ln T,
-\qquad
-A_1 = \partial_\rho \ln n - \tfrac32 \partial_\rho \ln T + Z \alpha \hat E_r
-```
-
-profiles against the exact derivatives implied by the archived precise-QS QA/QH
-profile family. This is the first literature-anchored validation surface for
-the imported primitive-profile workflow itself, but it should be read as a
-coarse benchmark-family stress test for the current reconstruction scheme, not
-as a parity gate. It is still the right figure to carry into the paper when
-discussing how NTX reconstructs monoenergetic force profiles from archived
-benchmark inputs.
-
-![Primitive-to-force reconstruction audit](_static/profile_force_reconstruction_audit.png)
 
 ## Ambipolar Roots And The Electron-Root Objective
 

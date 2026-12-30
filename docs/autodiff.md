@@ -104,7 +104,6 @@ window. That holds in double precision at `1e-3` and above. Below, any window, a
 full one, switches the forward solve to the block elimination, so the coefficients can
 differ from the default.
 
-
 ## Inverse Problem Example
 
 The script:
@@ -121,8 +120,7 @@ recover the amplitude.
 The figure is written to:
 
 ```text
-docs/_static/autodiff_inverse_problem.png
-docs/_static/autodiff_inverse_problem.pdf
+examples/outputs/autodiff_inverse_problem.png
 ```
 
 It shows:
@@ -175,8 +173,7 @@ finite-difference fit.
 The figure is written to:
 
 ```text
-docs/_static/derivative_audit.png
-docs/_static/derivative_audit.pdf
+examples/outputs/derivative_audit.png
 ```
 
 It shows:
@@ -282,8 +279,7 @@ The example is intentionally explicit. It shows how to:
 The figure is written to:
 
 ```text
-docs/_static/derivative_path_benchmark.png
-docs/_static/derivative_path_benchmark.pdf
+examples/outputs/derivative_path_benchmark.png
 ```
 
 It shows:
@@ -294,292 +290,53 @@ It shows:
 - and agreement of direct reverse mode, the audit's adjoint, forward mode, and
   finite differences.
 
-On the committed CPU artifact at scan size 32, the audit's adjoint needs
-`12.8 MiB` of XLA temporary memory and direct reverse mode `14.2 MiB`. Both take
-about the same time: over the scan sizes the adjoint is `0.91` to `1.11` times as
-fast. Selective recomputation needs more memory, `23.4 MiB`, and twice the time,
-so it is not enabled. These timings are machine-specific evidence, not release
-gates.
+At scan size 32 on a CPU the audit's adjoint needs `12.8 MiB` of XLA temporary memory
+against `14.2 MiB` for direct reverse mode. Both take about the same time: over the scan
+sizes the adjoint is `0.91` to `1.11` times as fast. Selective recomputation needs more
+memory, `23.4 MiB`, and twice the time, so it is not enabled.
 
-The lowest-collisionality audit point is intentionally marked invalid: its
-gradient methods agree, but its independently reconstructed primal residual is
-above `1e-10`. This prevents accidental promotion of an unconverged derivative.
-The separate non-degenerate `dD33/dnu_hat` resolution ladder passes all
-primal/transpose and method-agreement gates and changes by `8.0%` and `5.4%`
-over two successive `9 x 11 x 8 -> 11 x 13 x 10 -> 13 x 15 x 12`
-refinements. The near-zero `dD11/dEr` observable is not used to claim resolution
-convergence.
+The point at the lowest collisionality is marked invalid on purpose. All gradient methods
+agree there, but the residual of the solve itself is above `1e-10`. `dD33/dnu_hat` changes
+by `8.0%` and `5.4%` over two grid refinements.
 
-The JSON sidecar is now checked by the physics-gate registry. The promoted
-release claim is derivative agreement, not benchmark-machine timing: the maximum
-relative mismatch of the two must remain below `1e-4`. The reported
-speedup is retained as performance evidence.
+`tests/test_derivative_path_benchmark_example.py` runs this script and requires agreement
+within `1e-4`.
 
 ![Prepared derivative benchmark](_static/derivative_path_benchmark.png)
 
 ## Geometry-Control Derivative Benchmark
 
-The script:
-
 ```bash
 python examples/geometry_control_derivative_benchmark.py
 ```
 
-extends the derivative checks from one scalar control to three independent
-Boozer-harmonic amplitudes on the owned analytic surface. It compares direct
-JAX geometry-control derivatives against centered finite differences for
-`D11`, `D31`, and `D33` across collisionality.
-
-The figure is written to:
-
-```text
-docs/_static/geometry_control_derivative_benchmark.png
-docs/_static/geometry_control_derivative_benchmark.pdf
-docs/_static/geometry_control_derivative_benchmark.json
-```
-
-This is an artifact-backed autodiff stress benchmark. It is not yet a
-large-geometry-control validation claim; the non-promoted follow-up is to
-transfer the same audit to reusable VMEC/Boozer geometry-control families and to
-compare geometry pullbacks with a prepared implicit-adjoint path once that
-pullback exists.
-The JSON sidecar is checked by the physics-gate registry with a current
-acceptance threshold of `2e-4` maximum relative direct-AD/finite-difference
-mismatch on this owned analytic surface.
-
-![Geometry-control derivative benchmark](_static/geometry_control_derivative_benchmark.png)
+compares JAX derivatives of `D11`, `D31` and `D33` with central differences, for three
+Boozer harmonics of the analytic surface and several collisionalities. The test requires
+agreement within `2e-4`.
 
 ## File-Backed Geometry-Control Benchmark
-
-The script:
 
 ```bash
 python examples/file_backed_geometry_control_derivative_benchmark.py
 ```
 
-takes the next step on the geometry-control autodiff lane. Instead of the owned
-analytic surface, it loads two repository-owned file-backed cases:
-
-- a Boozer-file sample surface,
-- and a VMEC-backed sample surface.
-
-For each case, NTX selects the dominant non-axisymmetric harmonics, perturbs
-them through dimensionless scale factors, and compares direct JAX derivatives
-against centered finite differences for `D11`, `D31`, and `D33`.
-
-The figure is written to:
-
-```text
-docs/_static/file_backed_geometry_control_derivative_benchmark.png
-docs/_static/file_backed_geometry_control_derivative_benchmark.pdf
-docs/_static/file_backed_geometry_control_derivative_benchmark.json
-```
-
-This closes the first file-backed slice of the geometry-control derivative
-path: the derivative audit now transfers from an owned analytic surface to
-repository-owned file-backed magnetic geometry. It is still a stress benchmark
-rather than a promoted design claim, since the non-promoted follow-up is a
-reusable family of VMEC/Boozer controls plus prepared implicit-adjoint geometry
-pullbacks.
-The committed JSON sidecar is now a physics gate with a `5e-4` maximum relative
-direct-AD/finite-difference mismatch threshold on the file-backed samples.
-
-![File-backed geometry-control derivative benchmark](_static/file_backed_geometry_control_derivative_benchmark.png)
+does the same for the largest non-axisymmetric harmonics of a Boozer file and of a VMEC
+file. The test requires agreement within `5e-4`. The grid is `7x9x6`, so the coefficients
+are not physical values. The script tests derivatives.
 
 ## Boundary Forward-Mode Benchmark
-
-The script:
 
 ```bash
 python examples/boundary_forward_mode_current_derivative_benchmark.py
 ```
 
-checks the next imported differentiable lane built on the upstream
-`vmex` and `booz_xform_jax` packages. It treats two low-order boundary
-controls from the repository-owned sample input as independent variables,
-builds the boundary-projected VMEC state, transforms it to Boozer
-coordinates, and then differentiates two scalar outputs with respect to those
-controls:
+changes two low-order boundary modes, builds the VMEC state from the boundary without
+solving for equilibrium, and differentiates an NTX coefficient and an integrated
+NTX+NEOPAX current. It needs checkouts of VMEX, `booz_xform_jax` and NEOPAX. Its test is
+[opt-in](testing.md#opt-in-tests) and requires agreement with central differences within
+`1e-5`.
 
-- an NTX monoenergetic transport response,
-- and an NTX+NEOPAX integrated-current objective.
-
-The figure is written to:
-
-```text
-docs/_static/boundary_forward_mode_current_derivative_benchmark.png
-docs/_static/boundary_forward_mode_current_derivative_benchmark.pdf
-docs/_static/boundary_forward_mode_current_derivative_benchmark.json
-```
-
-This is an artifact-backed stress benchmark for the boundary-to-output lane.
-It is intentionally scoped to the boundary-projected geometry map, where
-forward-mode autodiff matches centered finite differences on the committed
-sample case. It does not yet claim a fully validated self-consistent
-equilibrium sensitivity workflow for bootstrap current.
-The committed JSON sidecar is checked with a `1e-5` maximum relative
-forward-mode/finite-difference mismatch threshold.
-
-![Boundary forward-mode current derivative benchmark](_static/boundary_forward_mode_current_derivative_benchmark.png)
-
-## Implicit Equilibrium Forward-Mode Benchmark
-
-The script:
-
-```bash
-python examples/implicit_equilibrium_forward_mode_derivative_benchmark.py
-```
-
-adds the next implicit-equilibrium diagnostic on the committed QA case. It uses
-the same low-order boundary controls, but now routes them through the implicit
-fixed-boundary `vmex` residual solve with
-`residual_tangent_mode="auto"`. The benchmark then differentiates three scalar
-outputs with respect to those controls:
-
-- equilibrium volume,
-- a Boozer-space scalar built from the implicit equilibrium,
-- and an NTX monoenergetic transport response.
-
-The figure is written to:
-
-```text
-docs/_static/implicit_equilibrium_forward_mode_derivative_benchmark.png
-docs/_static/implicit_equilibrium_forward_mode_derivative_benchmark.pdf
-docs/_static/implicit_equilibrium_forward_mode_derivative_benchmark.json
-```
-
-This closes the implicit-equilibrium lane as a non-shipping diagnostic, not as a
-supported optimization path. The current JSON artifact shows a mixed result on
-the committed QA case:
-
-- the equilibrium-volume derivative matches centered finite differences,
-- the Boozer scalar fails tangent parity on the implicit lane,
-- the NTX transport observable fails more strongly on the same lane,
-- the residual history does not contract under the committed iteration ladder,
-- and the matching reverse-mode Boozer-scalar diagnostic is unavailable because
-  the dynamic-loop implicit solve is not a valid promoted reverse-mode path.
-
-The JSON sidecar is intentionally registered as a monitored diagnostic, not an
-acceptance gate. The supported self-consistent equilibrium derivative route is
-the explicit-relaxed fixed-boundary lane below. The implicit lane should only be
-restored after the backend residual solve contracts and Boozer/NTX centered-FD
-tangent parity passes.
-
-![Implicit-equilibrium forward-mode derivative benchmark](_static/implicit_equilibrium_forward_mode_derivative_benchmark.png)
-
-## Explicit-Relaxed Equilibrium Benchmark
-
-The script:
-
-```bash
-python examples/explicit_relaxed_boundary_current_derivative_benchmark.py
-```
-
-closes the next imported lane on two repository-owned non-axisymmetric cases:
-a low-resolution QA family input and a lighter QH warm-start input. It uses
-the same low-order boundary controls, but instead of stopping at the
-boundary-projected VMEC state it runs an explicitly relaxed fixed-boundary
-`vmex` solve in a stable forward-mode regime and then differentiates three
-scalar outputs on each case:
-
-- a Boozer-space scalar built from the relaxed surface,
-- an NTX monoenergetic transport response,
-- and an `NTX+NEOPAX` integrated-current objective.
-
-The figure is written to:
-
-```text
-docs/_static/explicit_relaxed_boundary_current_derivative_benchmark.png
-docs/_static/explicit_relaxed_boundary_current_derivative_benchmark.pdf
-docs/_static/explicit_relaxed_boundary_current_derivative_benchmark.json
-```
-
-This is the first committed self-consistent boundary-to-current forward-mode
-benchmark family. The JSON artifact records that the ordinary and explicit
-relaxed primal volumes agree on both committed cases, so the benchmark is not
-just an internally consistent autodiff loop on a different equilibrium branch.
-The non-promoted follow-up is now narrower:
-
-- widen from the committed QA/QH cases to additional geometry families,
-- add integrated-current objectives on the supported explicit-relaxed lane,
-- and repair reverse mode on the relaxed-equilibrium lane.
-
-The committed JSON sidecar is now checked by the physics-gate registry with a
-`1e-4` maximum relative forward-mode/finite-difference mismatch threshold. The
-artifact also reports the ordinary-vs-explicit-relaxed volume difference, which
-is currently zero on the committed cases.
-
-At the moment, the reverse-mode implicit diagnostic remains non-shipping for a
-concrete reason: the matching QA Boozer-scalar probe is unavailable or guarded
-to zero while centered finite differences are nonzero, so it is not a promoted
-sensitivity workflow.
-
-![Explicit-relaxed boundary current derivative benchmark](_static/explicit_relaxed_boundary_current_derivative_benchmark.png)
-
-## Geometry-Family Breadth Summary
-
-The script:
-
-```bash
-python examples/geometry_family_breadth_summary.py
-```
-
-does not rerun expensive equilibrium solves. It reads the committed derivative
-artifacts and summarizes the current geometry-breadth status in one
-publication-ready figure:
-
-- analytic geometry-control derivatives,
-- file-backed Boozer and VMEC geometry-control derivatives,
-- boundary-projected current derivatives,
-- explicit-relaxed QA/QH boundary-to-current derivatives,
-- and the implicit-equilibrium diagnostic split into the validated volume
-  objective and the retired non-shipping Boozer/NTX transport diagnostics.
-
-The figure is written to:
-
-```text
-docs/_static/geometry_family_breadth_summary.png
-docs/_static/geometry_family_breadth_summary.pdf
-docs/_static/geometry_family_breadth_summary.json
-```
-
-This closes the artifact-backed geometry-breadth summary lane, not the full
-geometry-family validation lane. The remaining promotion requirements are
-explicit in the JSON sidecar: broader W7-X/QI/omnigenous inputs, direct
-`D11/D31/D33` parity and convergence ladders, and implicit Boozer/transport
-derivative parity.
-
-![Geometry-family breadth summary](_static/geometry_family_breadth_summary.png)
-
-## Geometry-Family Transport Convergence
-
-The script:
-
-```bash
-python examples/geometry_family_transport_convergence.py --preset production
-```
-
-discovers reusable VMEC `wout` examples from local `vmex`, STELLOPT, and
-SIMSOPT checkouts, loads each surface through the NTX VMEC path, and runs a
-production `D11/D31/D33` grid ladder. The JSON also stores `D13` and the
-normalized Onsager residual so coefficient convergence and reciprocity quality
-are audited together. The figure and JSON sidecar are written to:
-
-```text
-docs/_static/geometry_family_transport_convergence.png
-docs/_static/geometry_family_transport_convergence.pdf
-docs/_static/geometry_family_transport_convergence.json
-```
-
-The current artifact is a convergence stress diagnostic across the available
-public geometry families. It distinguishes cases that are below the tracked
-stress tolerance from cases that need profile-ladder or independent-reference
-promotion work.
-
-This figure predates the correction of the VMEC mode labels (see the changelog) and
-has not been recomputed.
-
-![Geometry-family transport convergence](_static/geometry_family_transport_convergence.png)
+Derivatives of NTX coefficients through the implicit equilibrium solve are not validated.
 
 ## NEOPAX-Style Profile Example
 
@@ -592,12 +349,7 @@ python examples/neopax_autodiff_profiles.py
 builds a small NTX scan, maps it into the NEOPAX monoenergetic data layout, and
 then solves a low-dimensional electric-field profile inversion using autodiff.
 
-The figure is written to:
-
-```text
-docs/_static/autodiff_neopax_profiles.png
-docs/_static/autodiff_neopax_profiles.pdf
-```
+The figure is written to `examples/outputs/autodiff_neopax_profiles.png`.
 
 It shows:
 
@@ -622,10 +374,7 @@ adds overhead and did not reduce memory for the small committed profile basis.
 On a separate 16-control, 96-output high-mode QH performance diagnostic,
 forward chunks of four reduced XLA temporary memory by about `3.6x` with a
 roughly `20%` warm-runtime cost; chunks of one reduced memory by about `10x`
-but approximately doubled runtime. This is execution guidance, not a promoted
-physics artifact.
-
-![Autodiff NEOPAX profiles](_static/autodiff_neopax_profiles.png)
+but approximately doubled runtime. This is a hint for execution, not physics.
 
 ## Profile Uncertainty Audit
 
@@ -643,20 +392,14 @@ parameters:
 - a linearized covariance propagation through the sensitivity matrix,
 - and a small Monte Carlo ensemble in the fitted profile-parameter space.
 
-The committed artifact uses a three-term odd-power radial basis by default and
-also records a local Fisher/Gauss-Newton matrix plus a Hessian-vector-product
-probe for the same combined `D11`/`D33` residual used by the fit. The HVP probe
-is evaluated at the recovered profile parameters, where the residual term
-vanishes, so it should agree with the Fisher/Gauss-Newton product. This
-provides a local mathematical gate for profile-UQ derivatives without promoting
-the synthetic profile family to a broad design claim.
+The profile has three odd powers of the radius. The script also compares the Fisher matrix
+with a Hessian-vector product at the fitted parameters, where both must agree.
 
 The figure is written to:
 
 ```text
-docs/_static/autodiff_profile_uncertainty.png
-docs/_static/autodiff_profile_uncertainty.pdf
-docs/_static/autodiff_profile_uncertainty.json
+examples/outputs/autodiff_profile_uncertainty.png
+examples/outputs/autodiff_profile_uncertainty.json
 ```
 
 It shows:
@@ -665,48 +408,11 @@ It shows:
 - linearized versus Monte Carlo standard deviations,
 - the fitted profile-parameter correlation matrix,
 - the relative mismatch between the two uncertainty paths,
-- and the Fisher/HVP consistency metrics stored in the JSON artifact.
+- and the check of the Fisher matrix, stored in the JSON file.
 
-This is the current artifact-backed uncertainty-propagation benchmark for the
-autodiff lane. It is intentionally synthetic and is tracked as a monitored
-stress benchmark rather than a parity gate, but it exercises the same
-differentiable profile map used in inverse-design and profile-control studies.
-Both the profile sensitivity and Fisher/Gauss-Newton residual Jacobians honor
-the optional `jacobian_chunk_size` setting.
+The profiles are synthetic. Both Jacobians honor the optional `jacobian_chunk_size`.
 
 ![Autodiff profile uncertainty](_static/autodiff_profile_uncertainty.png)
-
-## Risk-Adjusted Bootstrap-Current Optimization
-
-The script:
-
-```bash
-python examples/bootstrap_current_robust_optimization.py
-```
-
-adds a prescribed Gaussian uncertainty on the scalar geometry control used by
-the bootstrap-current response optimization and compares:
-
-- the deterministic objective,
-- the mean-minus-risk objective,
-- the optimized nominal current profile,
-- and the uncertainty band of that profile under the prescribed control
-  perturbation.
-
-The figure is written to:
-
-```text
-docs/_static/bootstrap_current_robust_optimization.png
-docs/_static/bootstrap_current_robust_optimization.pdf
-docs/_static/bootstrap_current_robust_optimization.json
-```
-
-This is a synthetic benchmark of design under uncertainty, anchored to the same differentiable
-current-response workflow as the main optimization example. It is currently a
-tracked stress diagnostic, not a literature-grade validation claim. The JSON artifact
-separates `robust_objective_relative_change`, which gates the optimization
-workflow, from `weighted_current_ratio`, which is a signed current-profile
-diagnostic and should not be interpreted as a standalone parity claim.
 
 ## Parallel Execution
 

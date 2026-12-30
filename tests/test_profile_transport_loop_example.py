@@ -21,4 +21,3 @@ def test_profile_transport_loop_example_writes_outputs(tmp_path):
     module.main(output_prefix)
 
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()

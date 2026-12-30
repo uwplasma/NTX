@@ -73,6 +73,7 @@ def test_source_modes_match_finite_legendre_projection():
 
     assert s1.shape == (spec.n_xi + 1, spec.n_fs)
     assert s3.shape == (spec.n_xi + 1, spec.n_fs)
+    assert jnp.all(jnp.isfinite(s1)) and jnp.all(jnp.isfinite(s3))
     assert jnp.allclose(s1[0, 0], 0.0)
     assert jnp.allclose(s1[0, 1:], -vm0[1:])
     assert jnp.allclose(s1[1], 0.0)
@@ -131,6 +132,7 @@ def test_parameter_derivative_blocks_match_operator_autodiff():
     autodiff_nu_block = jax.jacfwd(lambda value: diagonal_block(value, epsi_hat))(nu_hat)
     autodiff_epsi_block = jax.jacfwd(lambda value: diagonal_block(nu_hat, value))(epsi_hat)
 
+    assert jnp.all(jnp.isfinite(nu_block)) and jnp.all(jnp.isfinite(epsi_block))
     assert jnp.allclose(nu_block, autodiff_nu_block, rtol=1.0e-12, atol=1.0e-12)
     assert jnp.allclose(epsi_block, autodiff_epsi_block, rtol=1.0e-12, atol=1.0e-12)
 

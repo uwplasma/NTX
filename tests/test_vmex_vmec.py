@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import jax.numpy as jnp
+import pytest
 from vmex import read_wout
 
 from ntx import (
@@ -45,3 +48,9 @@ def test_surface_from_vmex_vmec_wout_file_preserves_metadata():
     assert direct.total_mode_count == 4
     assert direct.loaded_mode_count > 0
     assert direct.path == SAMPLE_WOUT.resolve()
+
+
+def test_a_wout_without_stellarator_symmetry_is_refused():
+    wout = replace(read_wout(SAMPLE_WOUT), lasym=True)
+    with pytest.raises(NotImplementedError, match="lasym=true"):
+        surface_from_vmex_vmec_wout(wout, s=0.25)

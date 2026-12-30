@@ -74,4 +74,3 @@ def test_plot_output_file_example(tmp_path):
         env=env,
     )
     assert output_prefix.with_suffix(".png").exists()
-    assert output_prefix.with_suffix(".pdf").exists()

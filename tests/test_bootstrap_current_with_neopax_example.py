@@ -71,11 +71,9 @@ def test_plot_and_summary_write_artifacts(tmp_path, monkeypatch):
     example.write_summary(data)
 
     png = tmp_path / "bootstrap_current_with_neopax.png"
-    pdf = tmp_path / "bootstrap_current_with_neopax.pdf"
     payload = json.loads((tmp_path / "bootstrap_current_with_neopax.json").read_text())
 
     assert png.exists()
-    assert pdf.exists()
     assert payload["use_momentum_correction"] is True
     assert payload["grid"] == {"n_theta": 17, "n_zeta": 25, "n_xi": 32}
     assert len(payload["current_total"]) == 5
