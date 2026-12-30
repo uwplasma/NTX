@@ -24,7 +24,6 @@ __all__ = [
     "VmecJaxBoundaryContext",
     "build_vmex_boundary_context",
     "initial_guess_vmex_boundary_state",
-    "relax_vmex_boundary_state_explicit",
     "solve_vmex_boundary_state",
     "surface_from_vmex_state",
     "surface_from_vmex_wout",
@@ -618,78 +617,6 @@ def solve_vmex_boundary_state(
         edge_Zcos=state0.Zcos[-1, :],
         edge_Zsin=state0.Zsin[-1, :],
     )
-
-
-def relax_vmex_boundary_state_explicit(
-    context: VmecJaxBoundaryContext,
-    params,
-    *,
-    vmec_project: bool = False,
-    max_iter: int = 10,
-    step_size: float = 1.0e-8,
-    pressure=None,
-    jacobian_penalty: float = 1.0e3,
-    preconditioner: str = "none",
-    precond_exponent: float = 1.0,
-    precond_radial_alpha: float = 0.0,
-    stop_grad_in_update: bool = False,
-    differentiable: bool = True,
-    verbose: bool = False,
-):
-    """Run the explicit fixed-step `vmex` boundary relaxation.
-
-    This is the forward-mode boundary-to-output lane that keeps the equilibrium
-    dependence inside an unrolled JAX-compatible solve. It is intentionally
-    separate from the implicit VMEC helper: this routine exposes the explicit
-    update path used by the self-consistent boundary-control derivative audit,
-    while the implicit helper exposes the upstream custom-VJP solve.
-    """
-
-    vmex = _import_vmex()
-    if context.backend == "core":
-        raise NotImplementedError(
-            "The current vmex API removed the experimental explicit "
-            "fixed-step relaxation. Use solve_vmex_boundary_state(), "
-            "which uses vmex.implicit.solve_implicit and its validated "
-            "custom-VJP equilibrium derivative."
-        )
-    state0 = initial_guess_vmex_boundary_state(
-        context,
-        params,
-        vmec_project=vmec_project,
-    )
-    flux = vmex.flux_profiles_from_indata(
-        context.indata,
-        context.static.s,
-        signgs=context.signgs,
-    )
-    pressure_value = (
-        jnp.zeros_like(jnp.asarray(context.static.s)) if pressure is None else jnp.asarray(pressure)
-    )
-    result = vmex.solve_fixed_boundary_gd(
-        state0,
-        context.static,
-        phipf=flux.phipf,
-        chipf=flux.chipf,
-        signgs=context.signgs,
-        lamscale=flux.lamscale,
-        pressure=pressure_value,
-        gamma=float(context.indata.get_float("GAMMA", 0.0)),
-        jacobian_penalty=float(jacobian_penalty),
-        max_iter=int(max_iter),
-        step_size=float(step_size),
-        preconditioner=preconditioner,
-        precond_exponent=float(precond_exponent),
-        precond_radial_alpha=float(precond_radial_alpha),
-        differentiable=bool(differentiable),
-        stop_grad_in_update=bool(stop_grad_in_update),
-        verbose=bool(verbose),
-        edge_Rcos=state0.Rcos[-1, :],
-        edge_Rsin=state0.Rsin[-1, :],
-        edge_Zcos=state0.Zcos[-1, :],
-        edge_Zsin=state0.Zsin[-1, :],
-    )
-    return result.state
 
 
 # --- _vmex_surfaces: Boozer-surface builders for optional ``vmex`` workflows. ---

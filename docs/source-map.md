@@ -195,32 +195,7 @@ the positivity-preserving explicit update itself lives in
 
 ## Example Scripts
 
-The scripts live in [`examples/`](../examples) and are described in [examples](examples.md):
-
-- `ambipolar_profile.py`
-- `autodiff_inverse_problem.py`
-- `autodiff_profile_uncertainty.py`
-- `bootstrap_current_from_vmec_or_boozmn.py`
-- `bootstrap_current_optimization.py`
-- `bootstrap_current_with_neopax.py`
-- `boundary_forward_mode_current_derivative_benchmark.py`
-- `build_neopax_scan_from_ertilde.py`
-- `cross_code_conversion.py`
-- `derivative_audit.py`
-- `derivative_path_benchmark.py`
-- `file_backed_geometry_control_derivative_benchmark.py`
-- `geometry_control_derivative_benchmark.py`
-- `neopax_autodiff_profiles.py`
-- `neopax_with_ntx.py`
-- `plot_output_file.py`
-- `plot_output_npz.py`
-- `prepared_geometry_reuse_profile.py`
-- `prepared_scan_performance.py`
-- `primitive_profile_transport.py`
-- `profile_control_optimization.py`
-- `profile_transport_loop.py`
-- `validation_summary.py`
-
+The scripts live in [`examples/`](../examples) and are described in [examples](examples.md).
 `scripts/benchmark_prepared_scan.py`, `scripts/profile_runtime.py`,
 `scripts/profile_parallel_runtime.py` and `scripts/profile_multiprocess_runtime.py` measure
 run times.
