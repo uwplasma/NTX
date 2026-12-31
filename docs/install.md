@@ -27,10 +27,10 @@ pip install -e ".[dev,docs,io]"
 ## Geometry Extras
 
 To use VMEC `wout` files and Boozer `boozmn` files through the JAX geometry
-helpers, install NTX from the current source with the optional geometry packages:
+helpers, install NTX with the optional geometry packages:
 
 ```bash
-pip install "ntx[vmex,booz] @ git+https://github.com/uwplasma/NTX"
+pip install "ntx[vmex,booz]"
 ```
 
 Those packages provide the dependencies used by:
