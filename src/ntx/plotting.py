@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from string import ascii_lowercase
 
 import numpy as np
 
@@ -85,7 +86,8 @@ def use_style(
 
 def label_panels(axes, *, x: float = -0.14) -> None:
     """Write (a), (b), ... above the left corner of each panel, row by row."""
-    for letter, ax in zip("abcdefghij", np.ravel(axes), strict=False):
+    for index, ax in enumerate(np.ravel(axes)):
+        letter = ascii_lowercase[index % 26] * (index // 26 + 1)
         ax.text(
             x,
             1.02,
@@ -122,7 +124,8 @@ def plot_ad_fd(ax, x, direct, finite_difference, controls) -> None:
 
 def plot_mismatch_heatmap(ax, mismatch, controls, coefficients, **imshow) -> None:
     """Show the largest AD/FD mismatch of each coefficient and harmonic."""
-    image = ax.imshow(mismatch, origin="lower", aspect="auto", cmap="viridis", **imshow)
+    options = {"origin": "lower", "aspect": "auto", "cmap": "viridis", **imshow}
+    image = ax.imshow(mismatch, **options)
     modes = [f"({control['m']},{control['n']})" for control in controls]
     ax.set_xticks(range(len(modes)), labels=modes)
     ax.set_yticks(range(len(coefficients)), labels=coefficients)

@@ -30,6 +30,7 @@ from ntx._checkout_paths import (
     find_neopax_root,
     find_vmex_example_input,
     portable_path,
+    refuse_arguments,
 )
 from ntx.autodiff import central_difference_jacobian, relative_error
 from ntx.config import enable_x64
@@ -308,4 +309,5 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
 
 
 if __name__ == "__main__":
+    refuse_arguments()
     main()

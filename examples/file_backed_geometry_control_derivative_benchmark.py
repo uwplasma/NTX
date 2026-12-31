@@ -14,7 +14,7 @@ import numpy as np
 from matplotlib.colors import LogNorm
 
 from ntx import GridSpec, load_boozmn_surface, solve_monoenergetic_scan
-from ntx._checkout_paths import fixture_path, portable_path
+from ntx._checkout_paths import fixture_path, portable_path, refuse_arguments
 from ntx.autodiff import central_difference_jacobian, relative_error
 from ntx.config import enable_x64
 from ntx.geometry import BoozerSurface
@@ -311,4 +311,5 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
 
 
 if __name__ == "__main__":
+    refuse_arguments()
     main()

@@ -50,13 +50,27 @@ __all__ = [
 def relative_error(reference, candidate, *, floor: float = 1.0e-30) -> np.ndarray:
     """`|candidate - reference| / max(|reference|, floor)`, element by element."""
 
-    reference = np.asarray(reference)
-    return np.abs(np.asarray(candidate) - reference) / np.maximum(np.abs(reference), floor)
+    if not 0.0 < floor < np.inf:
+        raise ValueError(f"floor must be finite and positive, got {floor}")
+    reference, candidate = np.asarray(reference), np.asarray(candidate)
+    dtype = np.result_type(reference.dtype, candidate.dtype, np.float32)
+    reference, candidate = reference.astype(dtype), candidate.astype(dtype)
+    return np.abs(candidate - reference) / np.maximum(np.abs(reference), floor)
 
 
 def central_difference_jacobian(function, params: Array, step: float) -> Array:
-    """Centered differences of `function` at the 1-D `params`, parameters on the last axis."""
+    """Centered differences of `function` at the 1-D `params`, parameters on the last axis.
 
+    `step` must be large enough to change each parameter in its floating-point dtype.
+    """
+
+    params = jnp.asarray(params)
+    if params.ndim != 1 or params.size == 0:
+        raise ValueError(f"params must be 1-D and not empty, got shape {params.shape}")
+    if not 0.0 < step < np.inf:
+        raise ValueError(f"step must be finite and positive, got {step}")
+    if not jnp.issubdtype(params.dtype, jnp.inexact):
+        params = params.astype(jnp.result_type(params.dtype, float))
     columns = []
     for index in range(params.size):
         shift = jnp.zeros_like(params).at[index].set(step)

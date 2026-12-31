@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+import jax
 import jax.numpy as jnp
 
 from ntx.geometry import (
@@ -114,3 +115,10 @@ def test_example_surface_family_scales_one_harmonic_with_radius():
 
     assert jnp.array_equal(family[0].b_cos, base.b_cos)
     assert jnp.allclose(family[1].b_cos, base.b_cos * jnp.asarray([1.0, 1.1, 1.0, 1.0]))
+
+
+def test_example_surface_family_is_differentiable_in_radius():
+    jacobian = jax.jacfwd(lambda rho: example_surface_family(rho, 0.1)[0].b_cos)(jnp.asarray([0.5]))
+
+    assert jnp.allclose(jacobian[1, 0], 0.1 * example_surface().b_cos[1])
+    assert jnp.allclose(jacobian[1, 0], 0.006)

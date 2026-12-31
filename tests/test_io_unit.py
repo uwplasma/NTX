@@ -135,3 +135,20 @@ def test_figure_helpers_style_and_fill_panels():
     assert [text.get_text() for text in axes[0].texts] == ["(a)", "note"]
     assert [label.get_text() for label in axes[1].get_xticklabels()] == ["(1,0)"]
     plt.close(fig)
+
+
+def test_panel_labels_cover_every_axes_and_heatmap_defaults_can_be_overridden():
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(3, 9)
+    label_panels(axes)
+    labels = [ax.texts[0].get_text() for ax in axes.ravel()]
+    assert labels[11] == "(l)" and labels[-1] == "(aa)"
+
+    ax = axes[0, 0]
+    options = {"cmap": "magma", "origin": "upper", "aspect": "equal"}
+    plot_mismatch_heatmap(ax, np.ones((1, 1)), ({"m": 1, "n": 0},), ("D11",), **options)
+    assert ax.images[0].get_cmap().name == "magma"
+    assert ax.images[0].origin == "upper"
+    assert ax.get_aspect() == 1.0
+    plt.close(fig)

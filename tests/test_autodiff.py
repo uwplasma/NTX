@@ -371,3 +371,26 @@ def test_relative_error_and_central_difference_jacobian():
     params = jnp.asarray([1.0, 2.0])
     jacobian = central_difference_jacobian(lambda p: jnp.stack([p[0] * p[1], p[1]]), params, 0.5)
     np.testing.assert_allclose(np.asarray(jacobian), [[2.0, 1.0], [0.0, 1.0]])
+
+
+def test_central_difference_jacobian_takes_integers_and_refuses_bad_input():
+    def function(p):
+        return jnp.stack([p[0] * p[0], p[0] * p[1], p[1]])
+
+    jacobian = central_difference_jacobian(function, jnp.asarray([1, 2]), 0.5)
+    np.testing.assert_allclose(np.asarray(jacobian), [[2.0, 0.0], [2.0, 1.0], [0.0, 1.0]])
+
+    for params, step in (([[1.0, 2.0]], 0.5), (1.0, 0.5), ([], 0.5), ([1.0], 0.0)):
+        with pytest.raises(ValueError, match="must be"):
+            central_difference_jacobian(function, jnp.asarray(params), step)
+    for step in (np.inf, np.nan):
+        with pytest.raises(ValueError, match="step must be"):
+            central_difference_jacobian(function, jnp.asarray([1.0, 2.0]), step)
+
+
+def test_relative_error_promotes_integers_and_refuses_a_bad_floor():
+    assert relative_error(np.uint8([2]), np.uint8([1])).tolist() == [0.5]
+    assert relative_error(np.complex64([1j]), np.complex64([2j])).tolist() == [1.0]
+    for floor in (0.0, -1.0, np.inf, np.nan):
+        with pytest.raises(ValueError, match="floor must be"):
+            relative_error(1.0, 1.0, floor=floor)

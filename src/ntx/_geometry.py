@@ -238,7 +238,7 @@ def example_surface_family(rho, slope: float, *, dtype=jnp.float64) -> tuple[Boo
 
     base = example_surface(dtype=dtype)
     return tuple(
-        replace(base, b_cos=base.b_cos.at[1].set(base.b_cos[1] * (1.0 + slope * float(value))))
+        replace(base, b_cos=base.b_cos.at[1].set(base.b_cos[1] * (1.0 + slope * value)))
         for value in rho
     )
 

@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from ntx import GridSpec, example_neopax_profile_autodiff, load_neopax_reference_scan
+from ntx._checkout_paths import refuse_arguments
 from ntx.autodiff import relative_error
 from ntx.config import enable_x64
 from ntx.plotting import label_panels, text_box, use_style
@@ -99,4 +100,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    refuse_arguments()
     main()

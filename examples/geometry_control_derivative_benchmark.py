@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from ntx import GridSpec, example_surface, solve_monoenergetic_scan
-from ntx._checkout_paths import portable_path
+from ntx._checkout_paths import portable_path, refuse_arguments
 from ntx.autodiff import central_difference_jacobian, relative_error
 from ntx.config import enable_x64
 from ntx.plotting import plot_ad_fd, plot_mismatch_heatmap, use_style
@@ -189,4 +189,5 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
 
 
 if __name__ == "__main__":
+    refuse_arguments()
     main()
