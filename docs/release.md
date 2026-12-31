@@ -1,6 +1,6 @@
 # Release
 
-The current release is `0.3.1`. Release notes are on the
+The current release is `0.4.0`. Release notes are on the
 [GitHub releases page](https://github.com/uwplasma/NTX/releases). The notes for 0.2.0 to 0.2.4 are in the docs of
 each tag, for example [0.2.4](https://github.com/uwplasma/NTX/blob/v0.2.4/docs/release-notes-0.2.4.md).
 
