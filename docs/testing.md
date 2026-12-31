@@ -33,6 +33,7 @@ python scripts/test_lane_manifest.py core_foundation
 | Lane | Content |
 | --- | --- |
 | `core_foundation` | geometry, operators, solver, documentation checks |
+| `core_low_collisionality` | values and derivatives of the solver at low collisionality |
 | `core_adjoint` | derivatives and adjoint windows |
 | `core_cli_workflows` | command line, packaging, example files |
 | `core_io_workflows` | input files and scans |

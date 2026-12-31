@@ -44,6 +44,12 @@ def prepared():
     return prepare_monoenergetic_system(_surface(), GRID)
 
 
+@pytest.fixture
+def low_limit(monkeypatch):
+    """A limit between the estimates at GOOD and BAD, about 1e-15 and 1e-7 to 1e-6."""
+    monkeypatch.setattr(_solver, "ERROR_LIMIT", 1e-10)
+
+
 def _warned(call):
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -54,7 +60,7 @@ def _warned(call):
 
 
 @pytest.mark.parametrize("route", ["solve", "internal", "vector", "compiled"])
-def test_single_solves_warn_only_when_digits_are_lost(prepared, route):
+def test_single_solves_warn_only_above_the_limit(prepared, route, low_limit):
     call = {
         "solve": lambda case: solve_prepared(prepared, case).D13,
         "internal": lambda case: solve_prepared_internal(prepared, case)[0],
@@ -83,10 +89,21 @@ def test_single_solves_warn_only_when_digits_are_lost(prepared, route):
     ],
     ids=["scan", "batches", "parallel", "compiled", "cases", "processes", "jit"],
 )
-def test_a_scan_warns_once_without_its_padding(scan):
+def test_a_scan_warns_once_without_its_padding(scan, low_limit):
     (message,) = _warned(lambda: scan(jnp.array([GOOD, BAD, GOOD])))[1]
     assert "1 of 3 points" in message
     assert _warned(lambda: scan(jnp.array([GOOD, GOOD])))[1] == []
+
+
+def test_the_pivoted_sweep_needs_no_warning_where_the_block_elimination_does(prepared):
+    """The two eliminations at the default limit.
+
+    The adjoint window selects block elimination, whose estimate exceeds the default limit here.
+    """
+    case = MonoenergeticCase(nu_hat=BAD)
+    assert _warned(lambda: solve_prepared(prepared, case).D13)[1] == []
+    (message,) = _warned(lambda: solve_prepared(prepared, case, adjoint_window=8).D13)[1]
+    assert "1 of 1 points" in message and "1e-09" in message
 
 
 def test_a_point_that_is_not_finite_counts_as_bad(prepared):

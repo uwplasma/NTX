@@ -43,7 +43,7 @@ The relative Onsager difference must stay below `1e-4`.
 
 | Check | Limit | Test |
 | --- | --- | --- |
-| Prepared adjoint against reverse mode | `1e-4` | `test_derivative_path_benchmark_example.py` |
+| The derivative audit's own adjoint against reverse mode | `1e-4` | `test_derivative_path_benchmark_example.py` |
 | Geometry controls on an analytic surface, against finite differences | `2e-4` | `test_geometry_control_derivative_benchmark_example.py` |
 | Geometry controls on a Boozer and a VMEC file | `5e-4` | `test_file_backed_geometry_control_derivative_benchmark_example.py` |
 | Derivative blocks of the operator against JAX | in the test | `test_operators.py` |

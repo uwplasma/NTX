@@ -11,11 +11,43 @@ drift-kinetic discretization. NTX treats three checks separately:
 
 The production solve eliminates the high Legendre tail by Schur complements
 and returns the three modes needed by the transport moments.
-`TransportResult.schur_residual_l2` is the root-mean-square residual of that
-complete tail-eliminated system, evaluated from its pivoted LU factors. It
-includes the high-mode Schur contribution to row 2 without reconstructing
-another mode. `TransportResult.residual_l2` remains as a compatibility alias;
-neither name denotes the full original DKE residual.
+In a value-only call `TransportResult.schur_residual_l2` is the root-mean-square
+residual of that complete tail-eliminated system, evaluated from its pivoted LU
+factors. It includes the high-mode Schur contribution to row 2 without reconstructing
+another mode, and it isn't the full original DKE residual.
+`TransportResult.residual_l2` remains as a compatibility alias.
+
+Below `nu_hat = 1e-3`, with the default `adjoint_window=None`, a value in double
+precision comes from an elimination with row exchanges. It leaves four
+equations: rows 0, 1 and 2, and one relation between modes 2 and 3 that stands
+for the whole tail. `schur_residual_l2` is then the root-mean-square residual
+over these four, for the first source. The elimination scales the relation, so
+don't compare the number with one from above `1e-3`.
+
+Under a derivative, with the default `adjoint_window=None`, the number below
+`1e-3` in double precision covers the same rows as in a value-only call. Everywhere else
+it is the root-mean-square residual of the whole chain, all `n_xi + 1` rows, for
+the first source. In both cases its own derivative is zero.
+
+A gradient below `1e-3` runs that elimination twice. A `vmap` over points on both
+sides runs both rules for every point. On a 9x11x24 grid, eight gradients took 5.4
+times as long below the limit as above it, and 6.3 times when half of the points were
+below. Split such a batch at `1e-3`.
+
+In double precision with the default `adjoint_window=None`, a solve compiled with
+`nu_hat` as an input holds both eliminations. XLA plans memory for the larger one,
+also when every `nu_hat` is above `1e-3`. Planned temporary memory on a 25x41x100
+grid, on a CPU:
+
+| | default | block elimination alone | ratio |
+| --- | --- | --- | --- |
+| value | 0.32 GB | 0.11 GB | 2.9 |
+| value, batch of 8 | 1.31 GB | 0.57 GB | 2.3 |
+| gradient | 2.89 GB | 1.70 GB | 1.7 |
+| gradient, batch of 8 | 22.9 GB | 13.6 GB | 1.7 |
+
+A CPU process can be seen to use less, because it doesn't touch all of it. A GPU was
+not measured. The numbers come from `benchmarks/bench_low_collisionality.py`.
 
 The test suite also factors and reconstructs every Legendre mode on a small
 system, applies every original block row independently, and requires both
@@ -23,7 +55,11 @@ residuals to reach roundoff. Full-mode reconstruction scales as
 `O(N_xi N_fs^2)` storage, so it is an audit path rather than the default
 production diagnostic.
 
-Run that audit explicitly on a prepared system:
+Run that audit explicitly on a prepared system. Its `full_system_residual_l2`
+belongs to a separate block elimination that keeps all block factors, not to the
+modes of the production solve. Below `nu_hat = 1e-3` in double precision the
+production solve exchanges rows and this one doesn't, so its modes can have larger
+rounding errors there. `retained_mode_max_abs_error` compares the two:
 
 ```python
 from ntx import audit_prepared_residuals

@@ -45,7 +45,7 @@ simpler and perfectly fine.
 | | How | Why it matters |
 | --- | --- | --- |
 | **Reverse memory independent of `n_xi`** | exact-window adjoint over the Legendre chain | refine pitch-angle resolution without the reverse pass growing with it |
-| **A window you can prove** | `certify_adjoint_window(prepared, case, rtol=1e-6)` | a window whose gradient error is *provably* within `rtol`, or the exact window when it cannot prove one |
+| **A window you can prove** | `certify_adjoint_window(prepared, case, rtol=1e-6)` | a window whose truncation error in the gradient is *provably* within `rtol` (rounding not included), or the exact window when it cannot prove one |
 | **Batched scans** | `compile_prepared_scan_solver` | one compilation, many collisionalities; CPU, GPU, or multiprocess |
 | **Double precision by default** | x64 enabled at import | geometry built before the first solve stays float64 instead of being silently truncated |
 | **Composable with JAX** | `jit`, `grad`, `vmap` throughout | drop the solve inside an optimizer or a UQ loop without a wrapper |
