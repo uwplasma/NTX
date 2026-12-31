@@ -150,8 +150,8 @@ python scripts/test_lane_manifest.py --check
 python -m sphinx -W -b html docs docs/_build/html
 ```
 
-Optional geometry backends:
+Optional geometry backends, installed from the current source:
 
 ```bash
-pip install "ntx[vmex,booz]"
+pip install "ntx[vmex,booz] @ git+https://github.com/uwplasma/NTX"
 ```

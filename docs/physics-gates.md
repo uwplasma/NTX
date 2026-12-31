@@ -71,6 +71,6 @@ numbers from both codes, so it checks the conversion and not the solver.
   NEOPAX files and is skipped in CI.
 - No running test covers NCSX or HSX.
 - The angular oversampling of `2.25` in `ntx.resolution` is provisional. It was measured
-  before the VMEC mode labels were corrected (see the changelog). Refine twice for research
+  before the VMEC mode labels were corrected. Refine twice for research
   results.
 - NTX does not promise agreement of species currents or of a full collision operator.

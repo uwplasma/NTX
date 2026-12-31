@@ -104,8 +104,6 @@ parallel-throughput workflows.
 - [Performance](performance.md): prepared scans, memory and timings
 - [Literature](literature.md): thesis and package links
 - [Release](release.md): how a version is released
-- [Release Notes 0.3.0](release-notes-0.3.0.md): current release notes
-- [Release Notes 0.2.4](release-notes-0.2.4.md): previous release notes
 
 ## Contents
 
@@ -133,10 +131,4 @@ gpu
 performance
 literature
 release
-release-notes-0.3.0
-release-notes-0.2.4
-release-notes-0.2.3
-release-notes-0.2.2
-release-notes-0.2.1
-release-notes-0.2.0
 ```
