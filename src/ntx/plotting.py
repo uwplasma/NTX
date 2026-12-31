@@ -78,9 +78,9 @@ def use_style(
             "ytick.labelsize": 10,
             "savefig.bbox": "tight",
             "savefig.pad_inches": pad_inches,
-            **rc,
         }
     )
+    plt.style.use(rc)
 
 
 def label_panels(axes, *, x: float = -0.14) -> None:

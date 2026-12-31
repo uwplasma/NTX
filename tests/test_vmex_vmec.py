@@ -13,7 +13,6 @@ from ntx import (
     surface_from_vmex_vmec_wout,
     surface_from_vmex_vmec_wout_file,
 )
-
 from ntx.vmex_vmec import surfaces_from_vmex_vmec_wout_file
 
 from .fixture_data import SAMPLE_WOUT
