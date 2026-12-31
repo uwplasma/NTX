@@ -129,7 +129,7 @@ silently filtering the assembled operator.
 
 NTX warns below `2.25` times the highest retained mode. The value is exported as
 `RECOMMENDED_ANGULAR_OVERSAMPLING`. It is provisional, because it was measured before the
-VMEC mode labels were corrected (see the changelog). Treat it as a starting grid and refine
+VMEC mode labels were corrected. Treat it as a starting grid and refine
 twice. To measure your own surface:
 
 ```python

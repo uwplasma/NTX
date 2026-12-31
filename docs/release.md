@@ -1,7 +1,7 @@
 # Release
 
-The current release is `0.3.0`. Release notes for each version are in this documentation,
-changes since then in `CHANGELOG.md`.
+The current release is `0.3.0`. Release notes for each version are on the
+[GitHub releases page](https://github.com/uwplasma/NTX/releases).
 
 ## Before A Release
 
