@@ -179,6 +179,7 @@ jobs:
             tests/test_inputfiles_unit.py \
             tests/test_solver.py \
             tests/test_neopax_arrays.py \
+            tests/test_vmec.py::test_solve_compiles_and_differentiates_with_the_surface_as_argument \
             -m "not gpu"
 
   docs:

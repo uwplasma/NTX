@@ -42,7 +42,7 @@ class BoozerSurface:
     Checked at construction because a length mismatch would otherwise surface as
     a silent broadcast far away in the operator build.
         """
-        if not hasattr(self.m, "__len__"):  # placeholder leaves of jax.vmap in older JAX
+        if type(self.m) is object:  # older JAX's vmap passes bare object() leaves
             return
         if len(self.m) != len(self.n) or len(self.m) != len(self.b_cos):
             msg = "m, n, and b_cos must have the same length"
@@ -103,7 +103,7 @@ class VmecSurface:
 
     def __post_init__(self) -> None:
         """Reject harmonic arrays of mismatched length."""
-        if not hasattr(self.m, "__len__"):  # placeholder leaves of jax.vmap in older JAX
+        if type(self.m) is object:  # older JAX's vmap passes bare object() leaves
             return
         size = len(self.m)
         for name in (
