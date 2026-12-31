@@ -2,7 +2,7 @@
 
 ## Basic Install
 
-Install NTX from PyPI:
+NTX needs Python 3.10 or newer. Install it from PyPI:
 
 ```bash
 pip install ntx
