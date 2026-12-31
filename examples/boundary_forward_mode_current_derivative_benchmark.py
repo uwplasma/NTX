@@ -3,24 +3,18 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import re
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+import jax
+import jax.numpy as jnp
+import matplotlib.pyplot as plt
+import numpy as np
 
-import jax  # noqa: E402
-import jax.numpy as jnp  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-
-from ntx import (  # noqa: E402
+from ntx import (
     GridSpec,
     build_differentiable_neopax_field_from_vmex_state,
     build_ntx_neopax_scan_from_vmex_state,
@@ -31,41 +25,22 @@ from ntx import (  # noqa: E402
     surface_from_vmex_state,
     to_neopax_monoenergetic,
 )
-from ntx._checkout_paths import (  # noqa: E402
+from ntx._checkout_paths import (
     find_booz_xform_jax_root,
     find_neopax_root,
     find_vmex_example_input,
     portable_path,
+    refuse_arguments,
 )
-from ntx.config import enable_x64  # noqa: E402
+from ntx.autodiff import central_difference_jacobian, relative_error
+from ntx.config import enable_x64
+from ntx.plotting import text_box, use_style
 
+# User inputs
+ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "boundary_forward_mode_current_derivative_benchmark"
 DEFAULT_GRID = GridSpec(5, 5, 4)
 DEFAULT_FD_STEP = 1.0e-4
-
-
-def _configure_style() -> None:
-    plt.style.use("default")
-    plt.rcParams.update(
-        {
-            "figure.figsize": (12.0, 7.8),
-            "figure.dpi": 220,
-            "font.size": 10.5,
-            "axes.grid": True,
-            "axes.grid.which": "major",
-            "grid.alpha": 0.18,
-            "grid.linewidth": 0.6,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "legend.frameon": False,
-            "axes.labelsize": 11,
-            "axes.titlesize": 11,
-            "xtick.labelsize": 10,
-            "ytick.labelsize": 10,
-            "savefig.bbox": "tight",
-            "savefig.pad_inches": 0.05,
-        }
-    )
 
 
 def _has_boundary_stack() -> bool:
@@ -120,18 +95,6 @@ def _make_species(NEOPAX, field):
         jnp.asarray([ne[-1], ni[-1]]),
         jnp.asarray([te[-1], ti[-1]]),
     )
-
-
-def _relative_error(reference: np.ndarray, candidate: np.ndarray) -> np.ndarray:
-    return np.abs(candidate - reference) / np.maximum(np.abs(reference), 1.0e-30)
-
-
-def _finite_difference_gradient(objective, params, *, fd_step: float) -> jnp.ndarray:
-    columns = []
-    for index in range(params.shape[0]):
-        step = jnp.zeros_like(params).at[index].set(fd_step)
-        columns.append((objective(params + step) - objective(params - step)) / (2.0 * fd_step))
-    return jnp.asarray(columns)
 
 
 def _boundary_context():
@@ -236,10 +199,9 @@ def _build_payload(*, fd_step: float, grid: GridSpec) -> dict[str, object]:
         value = float(objective(params0))
         direct = np.asarray(jax.jacfwd(objective)(params0), dtype=float)
         finite_difference = np.asarray(
-            _finite_difference_gradient(objective, params0, fd_step=fd_step),
-            dtype=float,
+            central_difference_jacobian(objective, params0, fd_step), dtype=float
         )
-        mismatch = _relative_error(finite_difference, direct)
+        mismatch = relative_error(finite_difference, direct)
         objective_payloads.append(
             {
                 "id": objective_id,
@@ -295,89 +257,48 @@ def _build_payload(*, fd_step: float, grid: GridSpec) -> dict[str, object]:
 
 
 def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
-    _configure_style()
+    use_style((12.0, 7.8), pad_inches=0.05)
     output_prefix = Path(output_prefix)
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
     payload = _build_payload(fd_step=DEFAULT_FD_STEP, grid=DEFAULT_GRID)
 
     objectives = payload["objectives"]
     parameter_names = payload["case"]["parameter_names"]
-    colors = {
-        "forward": "#0072B2",
-        "fd": "#D55E00",
-        "heatmap": "#56B4E9",
-    }
-
     fig, axes = plt.subplots(2, 2, constrained_layout=True)
     x = np.arange(len(parameter_names))
-    width = 0.34
     for axis, objective in zip(axes[0], objectives, strict=True):
-        direct = np.asarray(objective["direct_forward_mode"], dtype=float)
-        finite_difference = np.asarray(objective["finite_difference"], dtype=float)
-        axis.bar(x - width / 2, direct, width=width, color=colors["forward"], label="Forward mode")
-        axis.bar(
-            x + width / 2,
-            finite_difference,
-            width=width,
-            color=colors["fd"],
-            label="Centered FD",
-        )
+        direct = objective["direct_forward_mode"]
+        finite_difference = objective["finite_difference"]
+        axis.bar(x - 0.17, direct, width=0.34, color="#0072B2", label="Forward mode")
+        axis.bar(x + 0.17, finite_difference, width=0.34, color="#D55E00", label="Centered FD")
         axis.set_xticks(x, parameter_names)
         axis.set_title(objective["id"].replace("_", " "))
         axis.set_ylabel("Derivative")
         axis.legend(loc="best")
 
-    mismatch_matrix = np.asarray(
-        [objective["relative_mismatch"] for objective in objectives],
-        dtype=float,
-    )
-    image = axes[1, 0].imshow(
-        mismatch_matrix,
-        aspect="auto",
-        cmap="Blues",
-        vmin=0.0,
-        vmax=max(float(np.max(mismatch_matrix)), 1.0e-12),
-    )
-    axes[1, 0].set_xticks(np.arange(len(parameter_names)), parameter_names)
-    axes[1, 0].set_yticks(np.arange(len(objectives)), [obj["id"] for obj in objectives])
-    axes[1, 0].set_title("Relative mismatch")
-    for row in range(mismatch_matrix.shape[0]):
-        for col in range(mismatch_matrix.shape[1]):
-            axes[1, 0].text(
-                col,
-                row,
-                f"{mismatch_matrix[row, col]:.1e}",
-                ha="center",
-                va="center",
-                color="#111827",
-                fontsize=9.0,
-            )
-    fig.colorbar(image, ax=axes[1, 0], fraction=0.046, pad=0.04)
+    table, note_ax = axes[1]
+    mismatch = np.asarray([objective["relative_mismatch"] for objective in objectives], dtype=float)
+    top = max(float(np.max(mismatch)), 1.0e-12)
+    image = table.imshow(mismatch, aspect="auto", cmap="Blues", vmin=0.0, vmax=top)
+    table.set_xticks(x, parameter_names)
+    table.set_yticks(np.arange(len(objectives)), [objective["id"] for objective in objectives])
+    table.set_title("Relative mismatch")
+    for (row, col), value in np.ndenumerate(mismatch):
+        table.text(col, row, f"{value:.1e}", ha="center", va="center", fontsize=9.0)
+    fig.colorbar(image, ax=table, fraction=0.046, pad=0.04)
 
-    axes[1, 1].axis("off")
-    axes[1, 1].text(
-        0.03,
-        0.97,
-        (
-            "Boundary-projected geometry benchmark\n"
-            f"Input: {Path(payload['case']['input_path']).name}\n"
-            "Grid: "
-            f"({payload['grid']['n_theta']}, {payload['grid']['n_zeta']}, "
-            f"{payload['grid']['n_xi']})\n"
-            "Max relative mismatch: "
-            f"{payload['summary_metrics']['max_relative_mismatch']:.2e}\n"
-            "Median relative mismatch: "
-            f"{payload['summary_metrics']['median_relative_mismatch']:.2e}\n\n"
-            "This validates the fast forward-mode boundary-control lane.\n"
-            "It does not yet claim self-consistent equilibrium sensitivity."
-        ),
-        transform=axes[1, 1].transAxes,
-        ha="left",
-        va="top",
-        fontsize=9.4,
-        bbox={"boxstyle": "round,pad=0.3", "fc": "white", "ec": "#d1d5db", "alpha": 0.98},
+    note_ax.axis("off")
+    grid, metrics = payload["grid"], payload["summary_metrics"]
+    note = (
+        "Boundary-projected geometry benchmark\n"
+        f"Input: {Path(payload['case']['input_path']).name}\n"
+        f"Grid: ({grid['n_theta']}, {grid['n_zeta']}, {grid['n_xi']})\n"
+        f"Max relative mismatch: {metrics['max_relative_mismatch']:.2e}\n"
+        f"Median relative mismatch: {metrics['median_relative_mismatch']:.2e}\n\n"
+        "This validates the fast forward-mode boundary-control lane.\n"
+        "It does not yet claim self-consistent equilibrium sensitivity."
     )
-
+    text_box(note_ax, note, 0.03, 0.97)
     fig.suptitle("Boundary-to-output forward-mode derivative benchmark", fontsize=13)
 
     output_png = output_prefix.with_suffix(".png")
@@ -388,12 +309,5 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output-prefix",
-        type=Path,
-        default=OUTPUT_PREFIX,
-        help="Prefix for the PNG and JSON outputs.",
-    )
-    args = parser.parse_args()
-    main(args.output_prefix)
+    refuse_arguments()
+    main()

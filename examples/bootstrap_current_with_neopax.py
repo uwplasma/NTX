@@ -12,50 +12,41 @@ import os
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+import matplotlib.pyplot as plt
+import numpy as np
 
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-
-from ntx import (  # noqa: E402
+from ntx import (
     GridSpec,
     build_ntx_neopax_scan,
     load_neopax_reference_scan,
     to_neopax_monoenergetic,
 )
-from ntx._checkout_paths import find_neopax_root, portable_path  # noqa: E402
-from ntx.vmex_vmec import surface_from_vmex_vmec_wout_file  # noqa: E402
+from ntx._checkout_paths import find_neopax_input, find_neopax_root, portable_path
+from ntx.plotting import use_style
+from ntx.vmex_vmec import surface_from_vmex_vmec_wout_file
 
 NEOPAX_ROOT = find_neopax_root()
 if NEOPAX_ROOT is not None and str(NEOPAX_ROOT) not in sys.path:
     sys.path.insert(0, str(NEOPAX_ROOT))
 
 try:
-    import NEOPAX  # noqa: E402
+    import NEOPAX
 except ModuleNotFoundError:  # pragma: no cover - exercised in CI import path
     NEOPAX = None
 
 # ---------------------------------------------------------------------------
 # User inputs
 # ---------------------------------------------------------------------------
-WOUT_PATH = (
-    NEOPAX_ROOT / "tests" / "inputs" / "wout_W7-X_standard_configuration.nc"
-    if NEOPAX_ROOT is not None
-    else Path("/missing/wout_W7-X_standard_configuration.nc")
-)
-BOOZMN_PATH = (
-    NEOPAX_ROOT / "tests" / "inputs" / "boozmn_wout_W7-X_standard_configuration.nc"
-    if NEOPAX_ROOT is not None
-    else Path("/missing/boozmn_wout_W7-X_standard_configuration.nc")
-)
-REFERENCE_PATH = (
-    NEOPAX_ROOT / "tests" / "inputs" / "Dij_NEOPAX_FULL_S_NEW_W7X.h5"
-    if NEOPAX_ROOT is not None
-    else Path("/missing/Dij_NEOPAX_FULL_S_NEW_W7X.h5")
-)
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _w7x_input(name: str) -> Path:
+    return find_neopax_input(name) or Path("/missing") / name
+
+
+WOUT_PATH = _w7x_input("wout_W7-X_standard_configuration.nc")
+BOOZMN_PATH = _w7x_input("boozmn_wout_W7-X_standard_configuration.nc")
+REFERENCE_PATH = _w7x_input("Dij_NEOPAX_FULL_S_NEW_W7X.h5")
 GRID = GridSpec(n_theta=17, n_zeta=25, n_xi=32)
 NU_INDICES = np.arange(16)
 # The profile has no radial electric field, so only the first column enters the current.
@@ -186,57 +177,45 @@ def solve_profiles() -> dict[str, np.ndarray | float | bool]:
 
 
 def plot_profiles(data: dict[str, np.ndarray | float | bool]) -> None:
+    use_style((10.6, 7.4))
     rho = np.asarray(data["rho"], dtype=float)
-    fig, axes = plt.subplots(2, 2, figsize=(10.6, 7.4), constrained_layout=True)
+    fig, axes = plt.subplots(2, 2, constrained_layout=True)
+    inputs, geometry, coefficient, current = axes.ravel()
 
-    axes[0, 0].plot(rho, np.asarray(data["ne"], dtype=float) / 1.0e20, lw=2.3, color="#1f77b4")
-    axes[0, 0].set_ylabel(r"$n_e$ [$10^{20}\,\mathrm{m}^{-3}$]")
-    ax_te = axes[0, 0].twinx()
-    ax_te.plot(rho, np.asarray(data["te"], dtype=float) / 1.0e3, lw=2.0, ls="--", color="#d62728")
-    ax_te.set_ylabel(r"$T_e$ [keV]")
-    axes[0, 0].set_title("Profile inputs")
+    inputs.plot(rho, np.asarray(data["ne"], dtype=float) / 1.0e20, color="#1f77b4")
+    inputs.set(ylabel=r"$n_e$ [$10^{20}\,\mathrm{m}^{-3}$]", title="Profile inputs")
+    twin = inputs.twinx()
+    twin.plot(rho, np.asarray(data["te"], dtype=float) / 1.0e3, "--", color="#d62728")
+    twin.set_ylabel(r"$T_e$ [keV]")
+    twin.grid(False)
 
-    axes[0, 1].plot(rho, np.asarray(data["iota"], dtype=float), lw=2.3, color="#2ca02c")
-    axes[0, 1].set_title("Geometry")
-    axes[0, 1].set_ylabel(r"$\iota$")
+    geometry.plot(rho, data["iota"], color="#2ca02c")
+    geometry.set(ylabel=r"$\iota$", title="Geometry")
 
-    axes[1, 0].plot(rho, np.asarray(data["d33_electron"], dtype=float), lw=2.3, color="#9467bd")
-    axes[1, 0].set_title(r"Electron $L_{33}$")
-    axes[1, 0].set_xlabel(r"$\rho$")
-    axes[1, 0].set_ylabel("SI normalization")
+    coefficient.plot(rho, data["d33_electron"], color="#9467bd")
+    coefficient.set(xlabel=r"$\rho$", ylabel="SI normalization", title=r"Electron $L_{33}$")
 
     scale = np.max(np.abs(data["current_nomom"]))
     if not (np.isfinite(scale) and scale > 0.0):
         raise ValueError("the current profile must be finite and not zero everywhere")
-    axes[1, 1].plot(
-        rho,
-        np.asarray(data["current_nomom"], dtype=float) / scale,
-        lw=2.3,
-        color="#111111",
-        label="NTX+NEOPAX no-momentum",
-    )
+    nomom = np.asarray(data["current_nomom"], dtype=float) / scale
+    current.plot(rho, nomom, color="#111111", label="NTX+NEOPAX no-momentum")
     if bool(data["use_momentum_correction"]):
-        axes[1, 1].plot(
-            rho,
-            np.asarray(data["current_total"], dtype=float) / scale,
-            lw=2.0,
-            color="#ff7f0e",
-            label="NTX+NEOPAX total",
-        )
-    axes[1, 1].set_title(r"NEOPAX current proxy $J=\Sigma_s\, q_s U_{\parallel,s}$")
-    axes[1, 1].axvspan(rho[0], np.min(data["table_rho"]), color="0.9", lw=0, zorder=0)
-    axes[1, 1].axvspan(np.max(data["table_rho"]), rho[-1], color="0.9", lw=0, zorder=0)
-    axes[1, 1].set_xlabel(r"$\rho$  (grey: outside the scan's radii)")
-    axes[1, 1].set_ylabel(r"$J/\max|J|$ of the no-momentum curve")
-    axes[1, 1].legend(frameon=False, loc="best")
+        total = np.asarray(data["current_total"], dtype=float) / scale
+        current.plot(rho, total, color="#ff7f0e", label="NTX+NEOPAX total")
+    current.axvspan(rho[0], np.min(data["table_rho"]), color="0.9", lw=0, zorder=0)
+    current.axvspan(np.max(data["table_rho"]), rho[-1], color="0.9", lw=0, zorder=0)
+    current.set_title(r"NEOPAX current proxy $J=\Sigma_s\, q_s U_{\parallel,s}$")
+    current.set(xlabel=r"$\rho$  (grey: outside the scan's radii)")
+    current.set_ylabel(r"$J/\max|J|$ of the no-momentum curve")
+    current.legend(loc="best")
 
     for ax in axes.flat:
-        ax.grid(alpha=0.22, lw=0.6)
         ax.set_xlim(rho[0], rho[-1])
 
     fig.suptitle("Radial bootstrap-current profile from NTX + NEOPAX", fontsize=14, y=1.02)
     OUTPUT_PREFIX.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUTPUT_PREFIX.with_suffix(".png"), dpi=220, bbox_inches="tight")
+    fig.savefig(OUTPUT_PREFIX.with_suffix(".png"))
     plt.close(fig)
 
 

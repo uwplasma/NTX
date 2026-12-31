@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+import jax
 import jax.numpy as jnp
 
 from ntx.geometry import (
@@ -10,6 +11,7 @@ from ntx.geometry import (
     evaluate_boozer_modes,
     evaluate_fourier_series,
     example_surface,
+    example_surface_family,
     geometry_on_grid,
 )
 from ntx.grids import GridSpec, flux_surface_average
@@ -105,3 +107,18 @@ def test_harmonics_beyond_the_grid_nyquist_do_not_alias():
                 assert jnp.allclose(got, want, atol=1e-13)
         seen = geometry_on_grid(extra, fine).b - geometry_on_grid(base, fine).b
         assert jnp.max(jnp.abs(seen)) > 0.04
+
+
+def test_example_surface_family_scales_one_harmonic_with_radius():
+    base = example_surface()
+    family = example_surface_family((0.0, 0.5), 0.2)
+
+    assert jnp.array_equal(family[0].b_cos, base.b_cos)
+    assert jnp.allclose(family[1].b_cos, base.b_cos * jnp.asarray([1.0, 1.1, 1.0, 1.0]))
+
+
+def test_example_surface_family_is_differentiable_in_radius():
+    jacobian = jax.jacfwd(lambda rho: example_surface_family(rho, 0.1)[0].b_cos)(jnp.asarray([0.5]))
+
+    assert jnp.allclose(jacobian[1, 0], 0.1 * example_surface().b_cos[1])
+    assert jnp.allclose(jacobian[1, 0], 0.006)

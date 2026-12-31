@@ -14,32 +14,12 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
+import matplotlib.pyplot as plt
+import numpy as np
+
+from ntx.plotting import label_panels, text_box, use_style
+
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
-
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-
-
-def _configure_style() -> None:
-    plt.style.use("default")
-    plt.rcParams.update(
-        {
-            "figure.figsize": (12.0, 5.4),
-            "figure.dpi": 220,
-            "font.size": 10.0,
-            "axes.grid": True,
-            "grid.alpha": 0.18,
-            "grid.linewidth": 0.6,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "legend.frameon": False,
-            "savefig.bbox": "tight",
-            "savefig.pad_inches": 0.04,
-        }
-    )
 
 
 def _max_rss_mb() -> float:
@@ -210,90 +190,32 @@ def _warm_up_solver(surface: Any, grid: Any) -> float:
 
 
 def _plot(payload: dict[str, Any], output_prefix: Path) -> None:
-    _configure_style()
+    use_style((12.0, 5.4), **{"font.size": 10.0})
     results = payload["results"]
     cases = np.asarray([row["num_cases"] for row in results], dtype=float)
-    direct = np.asarray([row["direct_seconds"] for row in results], dtype=float)
-    prepared = np.asarray([row["prepared_total_seconds"] for row in results], dtype=float)
-    compiled = np.asarray([row["compiled_steady_seconds"] for row in results], dtype=float)
-    prepared_speedup = np.asarray(
-        [row["prepared_speedup_vs_direct"] for row in results],
-        dtype=float,
-    )
-    compiled_speedup = np.asarray(
-        [row["compiled_steady_speedup_vs_direct"] for row in results],
-        dtype=float,
-    )
-
     fig, axes = plt.subplots(1, 2, constrained_layout=True)
-    axes[0].loglog(cases, direct, marker="o", lw=2.2, color="#111827", label="Direct")
-    axes[0].loglog(
-        cases,
-        prepared,
-        marker="s",
-        lw=2.2,
-        color="#0072B2",
-        label="Prepared total",
-    )
-    axes[0].loglog(
-        cases,
-        compiled,
-        marker="^",
-        lw=2.2,
-        color="#D55E00",
-        label="Compiled steady",
-    )
+    times, speedups = axes
+    for ax, key, style, color, label in (
+        (times, "direct_seconds", "o-", "#111827", "Direct"),
+        (times, "prepared_total_seconds", "s-", "#0072B2", "Prepared total"),
+        (times, "compiled_steady_seconds", "^-", "#D55E00", "Compiled steady"),
+        (speedups, "prepared_speedup_vs_direct", "s-", "#0072B2", "Prepared total"),
+        (speedups, "compiled_steady_speedup_vs_direct", "^-", "#D55E00", "Compiled steady"),
+    ):
+        ax.loglog(cases, [row[key] for row in results], style, color=color, label=label)
+        ax.set_xlabel("Repeated monoenergetic cases")
+
     grid = payload["grid"]
-    axes[0].set_title(
-        f"Prepared geometry reuse ({grid['n_theta']}x{grid['n_zeta']}x{grid['n_xi']})"
-    )
-    axes[0].set_xlabel("Repeated monoenergetic cases")
-    axes[0].set_ylabel("Wall time [s]")
-    axes[0].legend(loc="upper left")
-
-    axes[1].loglog(
-        cases,
-        prepared_speedup,
-        marker="s",
-        lw=2.2,
-        color="#0072B2",
-        label="Prepared total",
-    )
-    axes[1].loglog(
-        cases,
-        compiled_speedup,
-        marker="^",
-        lw=2.2,
-        color="#D55E00",
-        label="Compiled steady",
-    )
-    axes[1].axhline(1.0, color="#111827", lw=1.1, ls="--")
-    axes[1].set_title("Speedup against direct repeated solves")
-    axes[1].set_xlabel("Repeated monoenergetic cases")
-    axes[1].set_ylabel("Speedup")
-    axes[1].legend(loc="center left")
-    axes[1].text(
-        0.03,
-        0.08,
-        (
-            "Agreement max rel. mismatch: "
-            f"{payload['summary_metrics']['max_compiled_relative_mismatch']:.1e}"
-        ),
-        transform=axes[1].transAxes,
-        fontsize=9.2,
-        bbox={"boxstyle": "round,pad=0.25", "fc": "white", "ec": "#d1d5db", "alpha": 0.96},
-    )
-
-    for label, ax in zip(("a", "b"), axes, strict=True):
-        ax.text(
-            -0.12,
-            1.02,
-            f"({label})",
-            transform=ax.transAxes,
-            fontsize=12,
-            fontweight="bold",
-            va="bottom",
-        )
+    size = f"{grid['n_theta']}x{grid['n_zeta']}x{grid['n_xi']}"
+    times.set(ylabel="Wall time [s]", title=f"Prepared geometry reuse ({size})")
+    times.legend(loc="upper left")
+    speedups.axhline(1.0, color="#111827", lw=1.1, ls="--")
+    speedups.set(ylabel="Speedup", title="Speedup against direct repeated solves")
+    speedups.legend(loc="center left")
+    mismatch = payload["summary_metrics"]["max_compiled_relative_mismatch"]
+    note = f"Agreement max rel. mismatch: {mismatch:.1e}"
+    text_box(speedups, note, 0.03, 0.08, va="bottom")
+    label_panels(axes, x=-0.12)
 
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_prefix.with_suffix(".png"))

@@ -3,29 +3,26 @@
 
 from __future__ import annotations
 
-import argparse
 import json
-import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import jax
+import jax.numpy as jnp
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.colors import LogNorm
+
+from ntx import GridSpec, load_boozmn_surface, solve_monoenergetic_scan
+from ntx._checkout_paths import fixture_path, portable_path, refuse_arguments
+from ntx.autodiff import central_difference_jacobian, relative_error
+from ntx.config import enable_x64
+from ntx.geometry import BoozerSurface
+from ntx.plotting import plot_ad_fd, plot_mismatch_heatmap, use_style
+from ntx.vmex_vmec import surface_from_vmex_vmec_wout_file
+
+# User inputs
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
-
-import jax  # noqa: E402
-import jax.numpy as jnp  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib.colors import LogNorm  # noqa: E402
-
-from ntx import GridSpec, load_boozmn_surface, solve_monoenergetic_scan  # noqa: E402
-from ntx._checkout_paths import fixture_path, portable_path  # noqa: E402
-from ntx.config import enable_x64  # noqa: E402
-from ntx.geometry import BoozerSurface  # noqa: E402
-from ntx.vmex_vmec import surface_from_vmex_vmec_wout_file  # noqa: E402
-
 OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "file_backed_geometry_control_derivative_benchmark"
 DEFAULT_GRID = GridSpec(7, 9, 6)
 DEFAULT_NU_HAT = jnp.asarray([3.0e-5, 1.0e-4, 3.0e-4, 1.0e-3, 3.0e-3])
@@ -61,34 +58,6 @@ CASE_SPECS = (
         s=0.25,
     ),
 )
-
-
-def _configure_style() -> None:
-    plt.style.use("default")
-    plt.rcParams.update(
-        {
-            "figure.figsize": (12.2, 8.2),
-            "figure.dpi": 220,
-            "font.size": 10.5,
-            "axes.grid": True,
-            "axes.grid.which": "major",
-            "grid.alpha": 0.18,
-            "grid.linewidth": 0.6,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "legend.frameon": False,
-            "axes.labelsize": 11,
-            "axes.titlesize": 11,
-            "xtick.labelsize": 10,
-            "ytick.labelsize": 10,
-            "savefig.bbox": "tight",
-            "savefig.pad_inches": 0.05,
-        }
-    )
-
-
-def _relative_error(reference: np.ndarray, candidate: np.ndarray) -> np.ndarray:
-    return np.abs(candidate - reference) / np.maximum(np.abs(reference), 1.0e-30)
 
 
 def _load_surface(case: FileBackedCase) -> tuple[BoozerSurface, dict[str, float | str]]:
@@ -150,43 +119,6 @@ def _response(
     return jnp.stack([scan[name].reshape(-1) for name in COEFFICIENTS])
 
 
-def _finite_difference_jacobian(
-    surface: BoozerSurface,
-    control_indices: tuple[int, ...],
-    scales,
-    *,
-    grid: GridSpec,
-    nu_hat,
-    er_hat: float,
-    fd_step: float,
-):
-    columns = []
-    for index in range(len(control_indices)):
-        step = jnp.zeros_like(scales).at[index].set(fd_step)
-        columns.append(
-            (
-                _response(
-                    surface,
-                    control_indices,
-                    scales + step,
-                    grid=grid,
-                    nu_hat=nu_hat,
-                    er_hat=er_hat,
-                )
-                - _response(
-                    surface,
-                    control_indices,
-                    scales - step,
-                    grid=grid,
-                    nu_hat=nu_hat,
-                    er_hat=er_hat,
-                )
-            )
-            / (2.0 * fd_step)
-        )
-    return jnp.stack(columns, axis=-1)
-
-
 def _case_payload(
     case: FileBackedCase,
     *,
@@ -200,42 +132,20 @@ def _case_payload(
     control_indices = _select_control_indices(surface, max_controls=max_controls)
     scales = jnp.ones(len(control_indices), dtype=grid.jax_dtype)
 
-    def response_flat(values):
-        return _response(
-            surface,
-            control_indices,
-            values,
-            grid=grid,
-            nu_hat=nu_hat,
-            er_hat=er_hat,
-        ).reshape(-1)
+    def response(values):
+        return _response(surface, control_indices, values, grid=grid, nu_hat=nu_hat, er_hat=er_hat)
 
-    direct_jacobian = jax.jacrev(response_flat)(scales).reshape(
+    direct_jacobian = jax.jacrev(lambda values: response(values).reshape(-1))(scales).reshape(
         len(COEFFICIENTS),
         nu_hat.size,
         len(control_indices),
     )
-    finite_difference_jacobian = _finite_difference_jacobian(
-        surface,
-        control_indices,
-        scales,
-        grid=grid,
-        nu_hat=nu_hat,
-        er_hat=er_hat,
-        fd_step=fd_step,
-    )
-    baseline = _response(
-        surface,
-        control_indices,
-        scales,
-        grid=grid,
-        nu_hat=nu_hat,
-        er_hat=er_hat,
-    )
+    finite_difference_jacobian = central_difference_jacobian(response, scales, fd_step)
+    baseline = response(scales)
 
     direct = np.asarray(direct_jacobian)
     finite_difference = np.asarray(finite_difference_jacobian)
-    mismatch = _relative_error(finite_difference, direct)
+    mismatch = relative_error(finite_difference, direct)
     return {
         "id": case.id,
         "label": case.label,
@@ -345,75 +255,31 @@ def run_benchmark(
 
 
 def write_outputs(payload: dict[str, object], output_prefix: Path) -> None:
-    _configure_style()
+    use_style((12.2, 8.2), pad_inches=0.05)
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
 
     cases = payload["cases"]
     coefficient_index = COEFFICIENTS.index("D33")
-    colors = ["#0072B2", "#D55E00", "#009E73"]
     fig, axes = plt.subplots(len(cases), 2, constrained_layout=True)
     if len(cases) == 1:
         axes = np.asarray([axes])
 
-    for row, case in enumerate(cases):
+    for (curves, heat), case in zip(axes, cases, strict=True):
         nu_hat = np.asarray(case["nu_hat"], dtype=float)
         direct = np.asarray(case["direct_jacobian"], dtype=float)
         finite_difference = np.asarray(case["finite_difference_jacobian"], dtype=float)
         mismatch = np.asarray(case["relative_mismatch"], dtype=float)
         controls = case["control_modes"]
 
-        for control_index, control in enumerate(controls):
-            label = rf"$(m,n)=({control['m']},{control['n']})$"
-            axes[row, 0].loglog(
-                nu_hat,
-                np.abs(direct[coefficient_index, :, control_index]),
-                color=colors[control_index],
-                lw=2.1,
-                marker="o",
-                ms=4.2,
-                label=rf"AD {label}",
-            )
-            axes[row, 0].loglog(
-                nu_hat,
-                np.abs(finite_difference[coefficient_index, :, control_index]),
-                color=colors[control_index],
-                lw=1.5,
-                ls="--",
-                marker="s",
-                ms=3.6,
-                label=rf"FD {label}",
-            )
-        axes[row, 0].set_xlabel(r"$\hat{\nu}$")
-        axes[row, 0].set_ylabel(r"$|\partial D_{33}/\partial \alpha|$")
-        axes[row, 0].set_title(case["label"])
-        axes[row, 0].legend(loc="best", fontsize=8.2, ncols=1)
+        d33_fd = finite_difference[coefficient_index]
+        plot_ad_fd(curves, nu_hat, direct[coefficient_index], d33_fd, controls)
+        curves.set(ylabel=r"$|\partial D_{33}/\partial \alpha|$", title=case["label"])
 
         heatmap = np.maximum(np.max(mismatch, axis=1), 1.0e-16)
-        vmin = float(np.min(heatmap))
-        vmax = float(np.max(heatmap))
-        if vmax <= vmin:
-            vmax = vmin * 10.0
-        im = axes[row, 1].imshow(
-            heatmap,
-            origin="lower",
-            aspect="auto",
-            cmap="viridis",
-            norm=LogNorm(vmin=vmin, vmax=vmax),
-        )
-        axes[row, 1].set_xticks(range(len(controls)))
-        axes[row, 1].set_xticklabels(
-            [f"({control['m']},{control['n']})" for control in controls],
-            rotation=0,
-        )
-        axes[row, 1].set_yticks(range(len(COEFFICIENTS)))
-        axes[row, 1].set_yticklabels(COEFFICIENTS)
-        axes[row, 1].set_xlabel("Controlled harmonic")
-        axes[row, 1].set_ylabel("Coefficient")
-        axes[row, 1].set_title(
-            "Max AD/FD mismatch over collisionality"
-        )
-        cbar = fig.colorbar(im, ax=axes[row, 1], fraction=0.046, pad=0.04)
-        cbar.set_label("relative mismatch")
+        vmin, vmax = float(np.min(heatmap)), float(np.max(heatmap))
+        norm = LogNorm(vmin=vmin, vmax=vmax if vmax > vmin else vmin * 10.0)
+        plot_mismatch_heatmap(heat, heatmap, controls, COEFFICIENTS, norm=norm)
+        heat.set_xlabel("Controlled harmonic")
 
     axes[-1, 1].text(
         0.02,
@@ -440,40 +306,10 @@ def write_outputs(payload: dict[str, object], output_prefix: Path) -> None:
     print(f"Wrote {figure_json}")
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-prefix", type=Path, default=OUTPUT_PREFIX)
-    parser.add_argument("--n-theta", type=int, default=DEFAULT_GRID.n_theta)
-    parser.add_argument("--n-zeta", type=int, default=DEFAULT_GRID.n_zeta)
-    parser.add_argument("--n-xi", type=int, default=DEFAULT_GRID.n_xi)
-    parser.add_argument("--er-hat", type=float, default=DEFAULT_ER_HAT)
-    parser.add_argument("--fd-step", type=float, default=DEFAULT_FD_STEP)
-    parser.add_argument("--max-controls", type=int, default=DEFAULT_MAX_CONTROLS)
-    return parser.parse_args()
-
-
-def main(output_prefix: Path | None = None) -> None:
-    args = parse_args() if output_prefix is None else None
-    if args is None:
-        grid = DEFAULT_GRID
-        target = output_prefix if output_prefix is not None else OUTPUT_PREFIX
-        er_hat = DEFAULT_ER_HAT
-        fd_step = DEFAULT_FD_STEP
-        max_controls = DEFAULT_MAX_CONTROLS
-    else:
-        grid = GridSpec(args.n_theta, args.n_zeta, args.n_xi)
-        target = args.output_prefix
-        er_hat = args.er_hat
-        fd_step = args.fd_step
-        max_controls = args.max_controls
-    payload = run_benchmark(
-        grid=grid,
-        er_hat=er_hat,
-        fd_step=fd_step,
-        max_controls=max_controls,
-    )
-    write_outputs(payload, target)
+def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
+    write_outputs(run_benchmark(), output_prefix)
 
 
 if __name__ == "__main__":
+    refuse_arguments()
     main()

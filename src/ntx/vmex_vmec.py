@@ -128,6 +128,12 @@ def surface_from_vmex_vmec_wout_file(
     )
 
 
+def surfaces_from_vmex_vmec_wout_file(path: str | Path, rho) -> tuple[VmecSurface, ...]:
+    """Read one surface of a `wout` file at each radius, at `s = rho**2`."""
+
+    return tuple(surface_from_vmex_vmec_wout_file(path, s=float(value**2)) for value in rho)
+
+
 def _interp_mode_columns(x: np.ndarray, values: np.ndarray, xq: float) -> np.ndarray:
     """Interpolate every harmonic column to one radius."""
     if values.ndim != 2:

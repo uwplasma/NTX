@@ -3,20 +3,13 @@
 
 from __future__ import annotations
 
-import sys
-from dataclasses import replace
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+import jax.numpy as jnp
+import matplotlib.pyplot as plt
+import numpy as np
 
-import jax.numpy as jnp  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-
-from ntx import (  # noqa: E402
+from ntx import (
     GridSpec,
     MonoenergeticSpeciesProfile,
     ProfileControlSpec,
@@ -26,55 +19,20 @@ from ntx import (  # noqa: E402
     optimize_profile_control,
     solve_ambipolar_er_profile,
 )
-from ntx.config import enable_x64  # noqa: E402
+from ntx.config import enable_x64
+from ntx.geometry import example_surface_family
+from ntx.plotting import text_box, use_style
 
+# User inputs
+ROOT = Path(__file__).resolve().parents[1]
 GRID = GridSpec(9, 11, 8)
 OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "profile_control_optimization"
-HARMONIC_INDEX = 1
-
-
-def _configure_style() -> None:
-    plt.style.use("default")
-    plt.rcParams.update(
-        {
-            "figure.figsize": (11.8, 7.2),
-            "figure.dpi": 220,
-            "font.size": 10.5,
-            "axes.grid": True,
-            "axes.grid.which": "major",
-            "grid.alpha": 0.16,
-            "grid.linewidth": 0.6,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "legend.frameon": False,
-            "axes.labelsize": 11,
-            "axes.titlesize": 11,
-            "xtick.labelsize": 10,
-            "ytick.labelsize": 10,
-            "savefig.bbox": "tight",
-            "savefig.pad_inches": 0.05,
-        }
-    )
-
-
-def _surface_family(rho_values):
-    base = example_surface(dtype=GRID.jax_dtype)
-    return tuple(
-        base
-        if index == 0
-        else replace(
-            base,
-            b_cos=base.b_cos.at[HARMONIC_INDEX].set(
-                base.b_cos[HARMONIC_INDEX] * (1.0 + 0.15 * float(rho))
-            )
-        )
-        for index, rho in enumerate(np.asarray(rho_values))
-    )
+HARMONIC_SLOPE = 0.15  # radial growth of the (1, 0) harmonic of the example surface
 
 
 def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     enable_x64(True)
-    _configure_style()
+    use_style((11.8, 7.2), pad_inches=0.05, **{"grid.alpha": 0.16})
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
 
     rho = jnp.linspace(0.2, 0.8, 6, dtype=GRID.jax_dtype)
@@ -98,8 +56,13 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         dtype=GRID.jax_dtype,
     )
     er_grid = jnp.tile(er_axis[None, :], (rho.size, 1))
+    # The innermost surface is the unperturbed example surface.
+    surfaces = (
+        example_surface(dtype=GRID.jax_dtype),
+        *example_surface_family(rho[1:], HARMONIC_SLOPE, dtype=GRID.jax_dtype),
+    )
     scan = build_ntx_neopax_scan_from_surfaces(
-        _surface_family(rho),
+        surfaces,
         rho=rho,
         nu_v=nu_v,
         Es=er_grid,
@@ -176,115 +139,35 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     )
 
     fig, axes = plt.subplots(2, 2, constrained_layout=True)
+    objective, control, residual, current = axes.ravel()
+    iterations = np.arange(1, objective_history.size + 1)
 
-    axes[0, 0].plot(
-        np.arange(1, objective_history.size + 1),
-        objective_history,
-        color="#D55E00",
-        lw=2.3,
-        marker="o",
-        ms=4.5,
-        label="total objective",
-    )
-    axes[0, 0].plot(
-        np.arange(1, bootstrap_history.size + 1),
-        bootstrap_history,
-        color="#0072B2",
-        lw=1.8,
-        marker="s",
-        ms=4.0,
-        label="bootstrap term",
-    )
-    axes[0, 0].set_xlabel("Optimization iteration")
-    axes[0, 0].set_ylabel("Objective")
-    axes[0, 0].set_title("Control optimization history")
-    axes[0, 0].set_yscale("log")
-    axes[0, 0].legend(loc="best")
+    objective.plot(iterations, objective_history, "o-", color="#D55E00", label="total objective")
+    objective.plot(iterations, bootstrap_history, "s-", color="#0072B2", label="bootstrap term")
+    objective.set(xlabel="Optimization iteration", ylabel="Objective", yscale="log")
+    objective.set_title("Control optimization history")
+    objective.legend(loc="best")
 
-    axes[0, 1].plot(
-        np.arange(1, control_history.size + 1),
-        control_history,
-        color="#009E73",
-        lw=2.3,
-        marker="D",
-        ms=4.5,
-    )
-    axes[0, 1].axhline(float(result.best_control), color="#111827", lw=1.2, ls=":")
-    axes[0, 1].set_xlabel("Optimization iteration")
-    axes[0, 1].set_ylabel(control_spec.control_name)
-    axes[0, 1].set_title("Scalar control evolution")
+    control.plot(np.arange(1, control_history.size + 1), control_history, "D-", color="#009E73")
+    control.axhline(float(result.best_control), color="#111827", lw=1.2, ls=":")
+    control.set(xlabel="Optimization iteration", ylabel=control_spec.control_name)
+    control.set_title("Scalar control evolution")
 
-    axes[1, 0].plot(
-        rho_np,
-        baseline_residual,
-        color="#9ca3af",
-        lw=2.0,
-        marker="o",
-        ms=4.5,
-        label="baseline",
-    )
-    axes[1, 0].plot(
-        rho_np,
-        best_residual,
-        color="#CC79A7",
-        lw=2.3,
-        marker="D",
-        ms=4.5,
-        label="optimized",
-    )
-    axes[1, 0].set_xlabel(r"$\rho$")
-    axes[1, 0].set_ylabel(r"$R(\rho)$")
-    axes[1, 0].set_title("Residual-profile reduction")
-    axes[1, 0].legend(loc="best")
+    residual.plot(rho_np, baseline_residual, "o-", color="#9ca3af", label="baseline")
+    residual.plot(rho_np, best_residual, "D-", color="#CC79A7", label="optimized")
+    residual.set(xlabel=r"$\rho$", ylabel=r"$R(\rho)$", title="Residual-profile reduction")
+    residual.legend(loc="best")
 
-    axes[1, 1].plot(
-        rho_np,
-        baseline_current,
-        color="#9ca3af",
-        lw=2.0,
-        marker="o",
-        ms=4.5,
-        label="baseline",
-    )
-    axes[1, 1].plot(
-        rho_np,
-        best_current,
-        color="#0072B2",
-        lw=2.3,
-        marker="s",
-        ms=5,
-        label="optimized",
-    )
-    axes[1, 1].fill_between(
-        rho_np,
-        0.0,
-        weight_np * best_current,
-        color="#0072B2",
-        alpha=0.12,
-        linewidth=0.0,
-    )
-    axes[1, 1].set_xlabel(r"$\rho$")
-    axes[1, 1].set_ylabel("Reduced current response")
-    axes[1, 1].set_title("Best current profile")
-    axes[1, 1].legend(loc="best")
-    axes[1, 1].text(
-        0.04,
-        0.95,
-        (
-            rf"$N_\theta={GRID.n_theta}$, $N_\zeta={GRID.n_zeta}$, $N_\xi={GRID.n_xi}$" "\n"
-            + (
-                rf"$c_\star={float(result.best_control):+.3f}$, "
-                rf"$\mathcal{{J}}_\star={best_objective:.3e}$"
-            )
-            + "\n"
-            + rf"$\|R\|_2={float(residual_history[-1]):.3e}$"
-        ),
-        transform=axes[1, 1].transAxes,
-        ha="left",
-        va="top",
-        fontsize=9,
-        bbox={"boxstyle": "round,pad=0.22", "fc": "white", "ec": "#d1d5db", "alpha": 0.96},
-    )
+    current.plot(rho_np, baseline_current, "o-", color="#9ca3af", label="baseline")
+    current.plot(rho_np, best_current, "s-", color="#0072B2", label="optimized")
+    current.fill_between(rho_np, 0.0, weight_np * best_current, color="#0072B2", alpha=0.12, lw=0)
+    current.set(xlabel=r"$\rho$", ylabel="Reduced current response", title="Best current profile")
+    current.legend(loc="best")
+    note = rf"$N_\theta={GRID.n_theta}$, $N_\zeta={GRID.n_zeta}$, $N_\xi={GRID.n_xi}$" "\n"
+    note += rf"$c_\star={float(result.best_control):+.3f}$, "
+    note += rf"$\mathcal{{J}}_\star={best_objective:.3e}$" "\n"
+    note += rf"$\|R\|_2={float(residual_history[-1]):.3e}$"
+    text_box(current, note, 0.04, 0.95, fontsize=9)
 
     fig.savefig(output_prefix.with_suffix(".png"))
     plt.close(fig)
