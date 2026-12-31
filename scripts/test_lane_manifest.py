@@ -10,6 +10,7 @@ from typing import Literal
 
 Lane = Literal[
     "core_foundation",
+    "core_low_collisionality",
     "core_adjoint",
     "core_cli_workflows",
     "core_io_workflows",
@@ -91,6 +92,11 @@ CORE_FOUNDATION_TESTS: tuple[str, ...] = (
     "tests/test_vmex_backend.py",
     "tests/test_vmex_vmec.py",
     "tests/test_vmec_physics.py",
+)
+
+CORE_LOW_COLLISIONALITY_TESTS: tuple[str, ...] = (
+    "tests/test_low_collisionality.py",
+    "tests/test_low_collisionality_derivatives.py",
 )
 
 CORE_ADJOINT_TESTS: tuple[str, ...] = (
@@ -175,6 +181,7 @@ CORE_VALIDATION_TESTS: tuple[str, ...] = (
 
 LANES: dict[Lane, tuple[str, ...]] = {
     "core_foundation": CORE_FOUNDATION_TESTS,
+    "core_low_collisionality": CORE_LOW_COLLISIONALITY_TESTS,
     "core_adjoint": CORE_ADJOINT_TESTS,
     "core_cli_workflows": CORE_CLI_WORKFLOW_TESTS,
     "core_io_workflows": CORE_IO_WORKFLOW_TESTS,

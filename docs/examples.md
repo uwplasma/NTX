@@ -88,8 +88,8 @@ python examples/file_backed_geometry_control_derivative_benchmark.py
 ```
 
 The first recovers a Boozer harmonic from transport data. The others compare JAX
-derivatives with central differences and with the prepared adjoint. They are explained on the
-[autodiff](autodiff.md) page.
+derivatives with central differences. The third also compares with the derivative audit's own
+adjoint. They are explained on the [autodiff](autodiff.md) page.
 
 One more script differentiates from the plasma boundary to the current. It needs checkouts
 of VMEX, `booz_xform_jax` and NEOPAX in the versions named under

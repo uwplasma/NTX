@@ -5,14 +5,19 @@ be embedded in inverse problems, sensitivity analysis, and profile workflows.
 
 ## Bounding the reverse pass
 
-The default differentiates the solve implicitly: it factors the block-tridiagonal
-Legendre chain once and solves for the derivative with the same factors. **Both**
-AD modes work there, which the derivative audits need for `jax.jacfwd`. The
-factors take `(n_xi + 1) * n_fs**2` numbers, with `n_fs = n_theta * n_zeta`:
-397 MB per solve on `GridSpec(15, 37, 160)` in float64. A reverse pass through a
-scan holds them for every point of the scan. `residual_l2` is the residual of the
-retained rows in a value-only call and of all `n_xi + 1` rows under a derivative,
-and has a zero derivative.
+The default differentiates the solve implicitly. With the block elimination it
+factors the block-tridiagonal Legendre chain once and solves for the derivative
+with the same factors. Below `nu_hat = 1e-3` in double precision an elimination
+with row exchanges runs twice instead, see
+[Resolution and convergence](convergence.md). **Both** AD modes work in either
+case, which the derivative audits need for `jax.jacfwd`. With
+`n_fs = n_theta * n_zeta`, the factors of the block elimination take
+`(n_xi + 1) * n_fs**2` numbers, and those of the elimination with row exchanges about
+three times as many. On `GridSpec(15, 37, 160)` in float64 that is 0.4 and 1.2 GB per
+solve. A gradient compiled with `nu_hat` as an input reserves the larger amount, see
+[Resolution and convergence](convergence.md#residual-semantics). A reverse pass through
+a scan reserves this for every point of the scan.
+`residual_l2` has a zero derivative. Which rows it covers depends on the rule.
 
 Passing a window opts into the bounded reverse pass. It retains
 `3 + adjoint_window` rows, so the reverse pass stops growing with the Legendre
@@ -73,8 +78,11 @@ One restriction comes with the window, and it is not negotiable: the exact-windo
 rule is a `custom_vjp`, so it is **reverse-mode only**. `jax.jacfwd` and
 `jax.jvp` through a windowed solve raise. Leave `adjoint_window` at `None` where
 forward mode is needed. `adjoint_window = n_xi + 1` retains every row and is
-exact, matching the taped gradient to rounding while still costing less than the
-tape.
+the exact derivative of the block elimination, matching the taped gradient to
+rounding while still costing less than the tape. Below `nu_hat = 1e-3` in double
+precision the default solve uses another elimination. A window, also a full one,
+then gives the value and gradient of the block elimination, with its
+[rounding errors](numerics.md#rounding-errors-at-low-collisionality).
 
 Treat the advised value as an initializer and widen it until the gradient stops
 moving. On the example surface at `nu_hat = 1e-2`, `m = 81`, against reverse mode
@@ -91,8 +99,10 @@ The full-window gradient agrees with the taped one to between 1.3e-14 and
 4.1e-14; the advised window costs 6.1e-07 and its memory is flat. Regenerate the
 table with `benchmarks/bench_exact_window_adjoint.py`.
 
-The forward solve is untouched in every case, and so are the transport
-coefficients: a window bounds the derivative, not the answer.
+At this `nu_hat` the coefficients come from the block elimination with and without a
+window. That holds in double precision at `1e-3` and above. Below, any window, also a
+full one, switches the forward solve to the block elimination, so the coefficients can
+differ from the default.
 
 ## Inverse Problem Example
 
@@ -149,11 +159,11 @@ from ntx import (
 )
 ```
 
-That is the contract point for the prepared implicit-adjoint derivative path:
-the forward solve remains the same, while the backward rule stays isolated from
-user-facing optimization scripts.
+`solve_prepared_coefficient_vector_vjp` is the same function as
+`solve_prepared_coefficient_vector`, kept for existing callers. Both can be
+differentiated in the case and in the surface, in forward and in reverse mode.
 
-The low-level operator derivative used by this path is now test-gated directly:
+The low-level operator derivative used by the audit below is test-gated directly:
 `tests/test_operators.py` requires the hand-coded `dD_k/dnu_hat` and
 `dD_k/depsi_hat` blocks to match JAX differentiation of the assembled
 Legendre-space operator. This keeps the collisionality and radial-electric-field
@@ -190,8 +200,8 @@ the tangent equation is
 A f_p = s_p-A_p f.
 ```
 
-For a scalar coefficient or objective `J(f,p)`, NTX instead reuses the primal
-block factors to solve
+For a scalar coefficient or objective `J(f,p)`, the validity audit reuses the
+primal factors of the block elimination to solve
 
 ```{math}
 A^T\lambda=J_f,
@@ -223,11 +233,19 @@ if not bool(audit.valid):
 
 `valid` requires all of the following:
 
+- an independent adjoint, see below,
 - finite primal, adjoint, and derivative values;
 - full-system `||Af-s||/||s||` and `||A^T lambda-g||/||g||` below the requested
   residual tolerance;
 - prepared-adjoint, forward-mode, and centered-finite-difference gradients
   within the requested tolerance of direct reverse mode.
+
+The prepared adjoint is a separate solve by block elimination with a derivative
+rule written out by hand. The default solve takes another elimination below
+`nu_hat = 1e-3` in double precision, and the audit has no independent adjoint for
+it. There `independent_adjoint_available` and `valid` are `False`, and the prepared
+adjoint, its error and both residuals are NaN. `valid` is also `False` for a
+`nu_hat` stencil that reaches below `1e-3` from above.
 
 The default centered-difference step is
 `eps**(1/3) * max(abs(p), 1)`, which balances second-order truncation error
@@ -244,8 +262,8 @@ keeps the same prepared surface and coefficient derivatives, then compares:
 
 - direct reverse-mode through `solve_prepared_coefficient_vector(...)`,
 - selective recomputation through `jax.checkpoint(...)`,
-- the factor-reusing custom VJP through
-  `solve_prepared_coefficient_vector_vjp(...)`,
+- the audit's factor-reusing adjoint of the block elimination, called "audit
+  adjoint" in the figure, at `nu_hat` above `1e-3`,
 - forward mode,
 - and centered finite differences.
 
@@ -266,15 +284,16 @@ examples/outputs/derivative_path_benchmark.png
 
 It shows:
 
-- best-of-three wall times versus scan size,
-- speedup and direct/prepared agreement,
+- best-of-20 wall times versus scan size,
+- speedup and agreement of the audit's adjoint and direct reverse mode,
 - independent primal and transpose residuals across collisionality,
-- and direct-reverse, prepared-adjoint, forward, and finite-difference
-  agreement.
+- and agreement of direct reverse mode, the audit's adjoint, forward mode, and
+  finite differences.
 
-At scan size 32 on a CPU the prepared adjoint needs `13.2 MiB` of XLA temporary memory
-against `49.2 MiB` for direct reverse mode, and is about `2.6x` faster. Selective
-recomputation does not save memory here, so it is not enabled.
+At scan size 32 on a CPU the audit's adjoint needs `12.8 MiB` of XLA temporary memory
+against `14.2 MiB` for direct reverse mode. Both take about the same time: over the scan
+sizes the adjoint is `0.91` to `1.11` times as fast. Selective recomputation needs more
+memory, `23.4 MiB`, and twice the time, so it is not enabled.
 
 The point at the lowest collisionality is marked invalid on purpose. All gradient methods
 agree there, but the residual of the solve itself is above `1e-10`. `dD33/dnu_hat` changes
