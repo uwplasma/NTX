@@ -22,7 +22,7 @@ python scripts/build_coverage_report.py \
 
 ## Lanes
 
-CI runs the tests in lanes, on Python 3.13. Python 3.11 and 3.12 run a short subset. The
+CI runs the tests in lanes, on Python 3.13. Python 3.10, 3.11 and 3.12 run a short subset. The
 lanes are listed in `scripts/test_lane_manifest.py`:
 
 ```bash

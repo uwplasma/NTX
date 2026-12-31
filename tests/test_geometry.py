@@ -5,9 +5,11 @@ from pathlib import Path
 
 import jax
 import jax.numpy as jnp
+import pytest
 
 from ntx.geometry import (
     BoozerSurface,
+    VmecSurface,
     evaluate_boozer_modes,
     evaluate_fourier_series,
     example_surface,
@@ -122,3 +124,12 @@ def test_example_surface_family_is_differentiable_in_radius():
 
     assert jnp.allclose(jacobian[1, 0], 0.1 * example_surface().b_cos[1])
     assert jnp.allclose(jacobian[1, 0], 0.006)
+
+
+@pytest.mark.parametrize("surface_type", [BoozerSurface, VmecSurface])
+def test_surface_skips_length_checks_only_for_jax_placeholders(surface_type):
+    fields = dict.fromkeys(surface_type.__dataclass_fields__, 0)
+    for invalid in (None, 3, 3.0, jnp.asarray(3)):
+        with pytest.raises(TypeError):
+            surface_type(**{**fields, "m": invalid})
+    assert surface_type(**dict.fromkeys(fields, object())).m is not None
