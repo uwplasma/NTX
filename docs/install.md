@@ -2,7 +2,9 @@
 
 ## Basic Install
 
-NTX needs Python 3.10 or newer. Install it from PyPI:
+NTX needs Python 3.10 or newer. Python 3.10 gets JAX 0.6.2, which has a
+[constant folding bug on CPU](https://github.com/jax-ml/jax/issues/33479) that
+is fixed in JAX 0.8.2. Install NTX from PyPI:
 
 ```bash
 pip install ntx
