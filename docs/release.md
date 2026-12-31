@@ -53,5 +53,5 @@ The base package depends only on packages from PyPI. Geometry packages are optio
 
 ```bash
 pip install ntx
-pip install "ntx[vmex,booz]"
+pip install "ntx[vmex,booz] @ git+https://github.com/uwplasma/NTX"
 ```
