@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from ntx.io import (
@@ -11,6 +12,13 @@ from ntx.io import (
     load_dkes_surface,
     load_magnetic_configuration_surface,
     write_result_jsonable,
+)
+from ntx.plotting import (
+    label_panels,
+    plot_ad_fd,
+    plot_mismatch_heatmap,
+    text_box,
+    use_style,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -106,3 +114,41 @@ def test_parse_scalar_and_float_helpers():
     assert _parse_float("1.5d+0") == 1.5
     with pytest.raises(ValueError, match="missing `x`"):
         _parse_scalar("value = 1", "x")
+
+
+def test_figure_helpers_style_and_fill_panels():
+    import matplotlib.pyplot as plt
+
+    use_style((4.0, 3.0), dpi=100, **{"grid.alpha": 0.5})
+    assert plt.rcParams["grid.alpha"] == 0.5
+    assert tuple(plt.rcParams["figure.figsize"]) == (4.0, 3.0)
+
+    fig, axes = plt.subplots(1, 2)
+    controls = ({"m": 1, "n": 0},)
+    x = np.asarray([1.0, 2.0])
+    plot_ad_fd(axes[0], x, np.asarray([[-1.0], [2.0]]), np.asarray([[1.0], [2.0]]), controls)
+    plot_mismatch_heatmap(axes[1], np.ones((1, 1)), controls, ("D11",))
+    label_panels(axes)
+    text_box(axes[0], "note")
+
+    assert [line.get_ydata().tolist() for line in axes[0].lines] == [[1.0, 2.0], [1.0, 2.0]]
+    assert [text.get_text() for text in axes[0].texts] == ["(a)", "note"]
+    assert [label.get_text() for label in axes[1].get_xticklabels()] == ["(1,0)"]
+    plt.close(fig)
+
+
+def test_panel_labels_cover_every_axes_and_heatmap_defaults_can_be_overridden():
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(3, 9)
+    label_panels(axes)
+    labels = [ax.texts[0].get_text() for ax in axes.ravel()]
+    assert labels[11] == "(l)" and labels[-1] == "(aa)"
+
+    ax = axes[0, 0]
+    options = {"cmap": "magma", "origin": "upper", "aspect": "equal"}
+    plot_mismatch_heatmap(ax, np.ones((1, 1)), ({"m": 1, "n": 0},), ("D11",), **options)
+    assert ax.images[0].get_cmap().name == "magma"
+    assert ax.images[0].origin == "upper"
+    assert ax.get_aspect() == 1.0
+    plt.close(fig)

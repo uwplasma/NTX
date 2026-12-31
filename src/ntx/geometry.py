@@ -7,6 +7,7 @@ from ._geometry import (
     evaluate_boozer_modes,
     evaluate_fourier_series,
     example_surface,
+    example_surface_family,
     geometry_on_grid,
 )
 
@@ -17,5 +18,6 @@ __all__ = [
     "evaluate_boozer_modes",
     "evaluate_fourier_series",
     "example_surface",
+    "example_surface_family",
     "geometry_on_grid",
 ]

@@ -1,58 +1,28 @@
 from __future__ import annotations
 
-import sys
-from dataclasses import replace
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+import jax.numpy as jnp
+import matplotlib.pyplot as plt
 
-import jax.numpy as jnp  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-
-from ntx import (  # noqa: E402
+from ntx import (
     GridSpec,
     PrimitiveSpeciesProfile,
     ProfileTransportClosureSpec,
     build_ntx_neopax_scan_from_surfaces,
     build_species_profiles_from_primitives,
-    example_surface,
     solve_primitive_profile_transport_loop,
 )
-from ntx.config import enable_x64  # noqa: E402
+from ntx.config import enable_x64
+from ntx.geometry import example_surface_family
+from ntx.plotting import use_style
 
+# User inputs
+ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "primitive_profile_transport"
 GRID = GridSpec(3, 5, 4, dtype="float32")
 ITERATIONS = 3
-
-
-def _configure_style() -> None:
-    plt.style.use("default")
-    plt.rcParams.update(
-        {
-            "figure.figsize": (11.5, 8.0),
-            "figure.dpi": 220,
-            "font.size": 10.5,
-            "axes.grid": True,
-            "grid.alpha": 0.16,
-            "grid.linewidth": 0.6,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "legend.frameon": False,
-            "savefig.bbox": "tight",
-            "savefig.pad_inches": 0.05,
-        }
-    )
-
-
-def _surface_family(rho):
-    base = example_surface(dtype=GRID.jax_dtype)
-    return tuple(
-        replace(base, b_cos=base.b_cos.at[1].set(base.b_cos[1] * (1.0 + 0.08 * float(rho))))
-        for rho in rho
-    )
+HARMONIC_SLOPE = 0.08  # radial growth of the (1, 0) harmonic of the example surface
 
 
 def _primitives(rho):
@@ -156,7 +126,7 @@ def _closure(rho):
 
 def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     enable_x64(False)
-    _configure_style()
+    use_style((11.5, 8.0), pad_inches=0.05, **{"grid.alpha": 0.16})
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
     rho = jnp.linspace(0.15, 0.82, 7, dtype=GRID.jax_dtype)
     nu_v = jnp.asarray([3.0e-4, 2.0e-3], dtype=GRID.jax_dtype)
@@ -167,7 +137,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
 
     er_grid = jnp.tile(er_axis[None, :], (rho.size, 1))
     scan = build_ntx_neopax_scan_from_surfaces(
-        _surface_family(rho),
+        example_surface_family(rho, HARMONIC_SLOPE, dtype=GRID.jax_dtype),
         rho=rho,
         nu_v=nu_v,
         Es=er_grid,
@@ -187,25 +157,13 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     )
 
     fig, axes = plt.subplots(2, 2, constrained_layout=True)
+    residual, current, forces, profiles = axes.ravel()
     colors = plt.cm.cividis(jnp.linspace(0.15, 0.9, ITERATIONS))
 
-    selected = [0, ITERATIONS - 1]
-    labels = ("initial", "final")
-    for idx, label in zip(selected, labels, strict=True):
-        axes[0, 0].plot(
-            rho,
-            result.ambipolar_residual_history[idx],
-            color=colors[idx],
-            lw=2.2,
-            label=label,
-        )
-        axes[0, 1].plot(
-            rho,
-            result.bootstrap_current_response_history[idx],
-            color=colors[idx],
-            lw=2.2,
-            label=label,
-        )
+    for index, label in ((0, "initial"), (ITERATIONS - 1, "final")):
+        style = {"color": colors[index], "label": label}
+        residual.plot(rho, result.ambipolar_residual_history[index], **style)
+        current.plot(rho, result.bootstrap_current_response_history[index], **style)
 
     final_primitives = tuple(
         PrimitiveSpeciesProfile(
@@ -225,37 +183,27 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         final_primitives,
         er_profile=result.best_profile.er_profile,
     )
-    axes[1, 0].plot(rho, final_species[0].A1, lw=2.2, label="electron A1")
-    axes[1, 0].plot(rho, final_species[0].A3, lw=2.0, label="electron A3")
-    axes[1, 0].plot(rho, final_species[1].A1, lw=2.0, label="ion A1")
-    axes[1, 0].plot(rho, final_species[1].A3, lw=1.9, label="ion A3")
+    for name, species in zip(("electron", "ion"), final_species, strict=True):
+        forces.plot(rho, species.A1, label=f"{name} A1")
+        forces.plot(rho, species.A3, label=f"{name} A3")
 
-    final_density = result.species_density_history[-1]
-    final_temperature = result.species_temperature_history[-1]
-    axes[1, 1].plot(rho, final_density[0], lw=2.2, label="electron density")
-    axes[1, 1].plot(rho, final_temperature[0], lw=2.2, label="electron temperature")
-    axes[1, 1].plot(rho, final_density[1], lw=2.2, label="ion density")
-    axes[1, 1].plot(rho, final_temperature[1], lw=2.2, label="ion temperature")
+    for index, name in enumerate(("electron", "ion")):
+        profiles.plot(rho, result.species_density_history[-1][index], label=f"{name} density")
+        temperature = result.species_temperature_history[-1][index]
+        profiles.plot(rho, temperature, label=f"{name} temperature")
 
-    axes[0, 0].set_title("Primitive Ambipolar Residual Evolution")
-    axes[0, 0].set_xlabel(r"$\rho$")
-    axes[0, 0].set_ylabel(r"$R(\rho)$")
-    axes[0, 0].legend(loc="best")
-
-    axes[0, 1].set_title("Primitive Transport Current Evolution")
-    axes[0, 1].set_xlabel(r"$\rho$")
-    axes[0, 1].set_ylabel(r"$J_{\mathrm{red}}$")
-    axes[0, 1].legend(loc="best")
-
-    axes[1, 0].set_title("Derived Monoenergetic Forces")
-    axes[1, 0].set_xlabel(r"$\rho$")
-    axes[1, 0].set_ylabel("profile amplitude")
-    axes[1, 0].legend(loc="best")
-
-    axes[1, 1].set_title("Final Primitive Profiles")
-    axes[1, 1].set_xlabel(r"$\rho$")
-    axes[1, 1].set_ylabel("normalized amplitude")
-    axes[1, 1].legend(loc="best", fontsize=8, ncol=2)
+    residual.set_title("Primitive Ambipolar Residual Evolution")
+    residual.set(xlabel=r"$\rho$", ylabel=r"$R(\rho)$")
+    residual.legend(loc="best")
+    current.set_title("Primitive Transport Current Evolution")
+    current.set(xlabel=r"$\rho$", ylabel=r"$J_{\mathrm{red}}$")
+    current.legend(loc="best")
+    forces.set_title("Derived Monoenergetic Forces")
+    forces.set(xlabel=r"$\rho$", ylabel="profile amplitude")
+    forces.legend(loc="best")
+    profiles.set_title("Final Primitive Profiles")
+    profiles.set(xlabel=r"$\rho$", ylabel="normalized amplitude")
+    profiles.legend(loc="best", fontsize=8, ncol=2)
 
     fig.savefig(output_prefix.with_suffix(".png"))
     plt.close(fig)

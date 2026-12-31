@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import sys
 
+import jax.numpy as jnp
+import numpy as np
 from jax import Array
 
 from ._autodiff import (
@@ -33,14 +35,47 @@ __all__ = [
     "NeopaxProfileAutodiffResult",
     "NeopaxProfileUncertaintyResult",
     "RobustBootstrapOptimizationResult",
+    "central_difference_jacobian",
     "example_bootstrap_current_optimization",
     "example_bootstrap_current_robust_optimization",
     "example_derivative_audit",
     "example_inverse_problem",
     "example_neopax_profile_autodiff",
     "example_neopax_profile_uncertainty",
+    "relative_error",
     "_maybe_import_neopax",
 ]
+
+
+def relative_error(reference, candidate, *, floor: float = 1.0e-30) -> np.ndarray:
+    """`|candidate - reference| / max(|reference|, floor)`, element by element."""
+
+    if not 0.0 < floor < np.inf:
+        raise ValueError(f"floor must be finite and positive, got {floor}")
+    reference, candidate = np.asarray(reference), np.asarray(candidate)
+    dtype = np.result_type(reference.dtype, candidate.dtype, np.float32)
+    reference, candidate = reference.astype(dtype), candidate.astype(dtype)
+    return np.abs(candidate - reference) / np.maximum(np.abs(reference), floor)
+
+
+def central_difference_jacobian(function, params: Array, step: float) -> Array:
+    """Centered differences of `function` at the 1-D `params`, parameters on the last axis.
+
+    `step` must be large enough to change each parameter in its floating-point dtype.
+    """
+
+    params = jnp.asarray(params)
+    if params.ndim != 1 or params.size == 0:
+        raise ValueError(f"params must be 1-D and not empty, got shape {params.shape}")
+    if not 0.0 < step < np.inf:
+        raise ValueError(f"step must be finite and positive, got {step}")
+    if not jnp.issubdtype(params.dtype, jnp.inexact):
+        params = params.astype(jnp.result_type(params.dtype, float))
+    columns = []
+    for index in range(params.size):
+        shift = jnp.zeros_like(params).at[index].set(step)
+        columns.append((function(params + shift) - function(params - shift)) / (2.0 * step))
+    return jnp.stack(columns, axis=-1)
 
 
 def example_neopax_profile_autodiff(

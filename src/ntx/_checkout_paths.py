@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 
@@ -52,6 +53,19 @@ def find_booz_xform_jax_root() -> Path | None:
 def find_neopax_root() -> Path | None:
     """Locate a NEOPAX checkout, or None."""
     return _discover("NEOPAX_ROOT", "tests/NEOPAX", "NEOPAX")
+
+
+def find_neopax_input(name: str) -> Path | None:
+    """Path of a named input in the NEOPAX checkout, which may not hold it, or None."""
+    root = find_neopax_root()
+    return None if root is None else root / "tests" / "inputs" / name
+
+
+def refuse_arguments() -> None:
+    """Stop a script that takes no command-line arguments when it is given some."""
+    if len(sys.argv) > 1:
+        name = Path(sys.argv[0]).name
+        raise SystemExit(f"{name} takes no arguments: edit the settings at the top of the file.")
 
 
 def find_vmex_root() -> Path | None:

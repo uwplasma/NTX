@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import runpy
+import sys
 from pathlib import Path
 
 import jax.numpy as jnp
+import pytest
 
 from ntx import GridSpec, load_dkes_surface, load_run_config, load_vmec_surface, solve_monoenergetic
 from ntx.geometry import example_surface
@@ -41,3 +44,21 @@ def test_example_tomls_parse_and_solve():
         result = solve_monoenergetic(surface, grid, case)
         values = jnp.asarray([result.D11, result.D31, result.D13, result.D33, result.D33_spitzer])
         assert jnp.all(jnp.isfinite(values)), path.name
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "autodiff_inverse_problem",
+        "autodiff_profile_uncertainty",
+        "boundary_forward_mode_current_derivative_benchmark",
+        "file_backed_geometry_control_derivative_benchmark",
+        "geometry_control_derivative_benchmark",
+        "neopax_autodiff_profiles",
+    ],
+)
+def test_examples_without_options_refuse_arguments(name, monkeypatch):
+    script = Path(__file__).resolve().parents[1] / "examples" / f"{name}.py"
+    monkeypatch.setattr(sys, "argv", [str(script), "--output-prefix", "elsewhere"])
+    with pytest.raises(SystemExit, match="takes no arguments: edit the settings"):
+        runpy.run_path(str(script), run_name="__main__")

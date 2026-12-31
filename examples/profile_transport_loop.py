@@ -1,40 +1,28 @@
 from __future__ import annotations
 
-import sys
-from dataclasses import replace
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+import jax.numpy as jnp
+import matplotlib.pyplot as plt
 
-import jax.numpy as jnp  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-
-from ntx import (  # noqa: E402
+from ntx import (
     GridSpec,
     MonoenergeticSpeciesProfile,
     ProfileTransportClosureSpec,
     build_ntx_neopax_scan_from_surfaces,
-    example_surface,
     solve_profile_transport_loop,
 )
-from ntx.config import enable_x64  # noqa: E402
+from ntx.config import enable_x64
+from ntx.geometry import example_surface_family
+from ntx.plotting import use_style
 
+# User inputs
+ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "profile_transport_loop"
-
 GRID = GridSpec(5, 7, 5, dtype="float32")
 SOLVE_STEPS = 6
 TRANSPORT_ITERATIONS = 5
-
-
-def _surface_family(rho_values):
-    base = example_surface(dtype=GRID.jax_dtype)
-    return tuple(
-        replace(base, b_cos=base.b_cos.at[1].set(base.b_cos[1] * (1.0 + 0.12 * float(rho))))
-        for rho in rho_values
-    )
+HARMONIC_SLOPE = 0.12  # radial growth of the (1, 0) harmonic of the example surface
 
 
 def _species_profiles(rho):
@@ -127,7 +115,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         ],
         dtype=GRID.jax_dtype,
     )
-    surfaces = _surface_family(rho)
+    surfaces = example_surface_family(rho, HARMONIC_SLOPE, dtype=GRID.jax_dtype)
     er_grid = jnp.tile(er_axis[None, :], (rho.size, 1))
     scan = build_ntx_neopax_scan_from_surfaces(
         surfaces,
@@ -149,77 +137,42 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
         smoothing_strength=0.55,
     )
 
-    fig, axes = plt.subplots(2, 2, figsize=(11.0, 8.0), constrained_layout=True)
+    use_style((11.0, 8.0))
+    fig, axes = plt.subplots(2, 2, constrained_layout=True)
+    residual, current, metrics, forces = axes.ravel()
     colors = plt.cm.cividis(jnp.linspace(0.15, 0.9, TRANSPORT_ITERATIONS))
 
-    for idx in range(TRANSPORT_ITERATIONS):
-        label = f"iter {idx + 1}"
-        axes[0, 0].plot(
-            rho,
-            result.ambipolar_residual_history[idx],
-            color=colors[idx],
-            lw=2.0,
-            label=label,
-        )
-        axes[0, 1].plot(
-            rho,
-            result.bootstrap_current_response_history[idx],
-            color=colors[idx],
-            lw=2.0,
-        )
+    for index, color in enumerate(colors):
+        label = f"iter {index + 1}"
+        residual.plot(rho, result.ambipolar_residual_history[index], color=color, label=label)
+        current.plot(rho, result.bootstrap_current_response_history[index], color=color)
 
     iterations = jnp.arange(1, TRANSPORT_ITERATIONS + 1)
     ambipolar_norm = jnp.linalg.norm(result.ambipolar_residual_history, axis=1)
-    relative_transport_loss = result.transport_loss_history / result.transport_loss_history[0]
-    relative_ambipolar_norm = ambipolar_norm / ambipolar_norm[0]
-    axes[1, 0].plot(
-        iterations,
-        relative_transport_loss,
-        marker="o",
-        lw=2.5,
-        label="relative transport loss",
-    )
-    axes[1, 0].plot(
-        iterations,
-        relative_ambipolar_norm,
-        marker="s",
-        lw=2.0,
-        label="relative ambipolar residual",
-    )
+    loss = result.transport_loss_history / result.transport_loss_history[0]
+    metrics.plot(iterations, loss, "o-", label="relative transport loss")
+    relative_norm = ambipolar_norm / ambipolar_norm[0]
+    metrics.plot(iterations, relative_norm, "s-", label="relative ambipolar residual")
 
-    species_names = ("electron A1", "electron A3", "ion A1", "ion A3")
     final_a1 = result.species_a1_history[-1]
     final_a3 = result.species_a3_history[-1]
-    axes[1, 1].plot(rho, final_a1[0], lw=2.5, label=species_names[0])
-    axes[1, 1].plot(rho, final_a3[0], lw=2.5, label=species_names[1])
-    axes[1, 1].plot(rho, final_a1[1], lw=2.5, label=species_names[2])
-    axes[1, 1].plot(rho, final_a3[1], lw=2.5, label=species_names[3])
+    for index, name in enumerate(("electron", "ion")):
+        forces.plot(rho, final_a1[index], label=f"{name} A1")
+        forces.plot(rho, final_a3[index], label=f"{name} A3")
 
-    axes[0, 0].set_title("Ambipolar Residual Evolution")
-    axes[0, 0].set_xlabel(r"$\rho$")
-    axes[0, 0].set_ylabel(r"$R(\rho)$")
-    axes[0, 0].legend(frameon=False, fontsize=8, ncol=2)
+    residual.set_title("Ambipolar Residual Evolution")
+    residual.set(xlabel=r"$\rho$", ylabel=r"$R(\rho)$")
+    residual.legend(fontsize=8, ncol=2)
+    current.set_title("Reduced Current-Response Evolution")
+    current.set(xlabel=r"$\rho$", ylabel=r"$J_{\mathrm{red}}$")
+    metrics.set_title("Transport Iteration Metrics")
+    metrics.set(xlabel="iteration", ylabel="relative metric", yscale="log")
+    metrics.legend()
+    forces.set_title("Final Thermodynamic-Force Profiles")
+    forces.set(xlabel=r"$\rho$", ylabel="profile amplitude")
+    forces.legend(fontsize=8, ncol=2)
 
-    axes[0, 1].set_title("Reduced Current-Response Evolution")
-    axes[0, 1].set_xlabel(r"$\rho$")
-    axes[0, 1].set_ylabel(r"$J_{\mathrm{red}}$")
-
-    axes[1, 0].set_title("Transport Iteration Metrics")
-    axes[1, 0].set_xlabel("iteration")
-    axes[1, 0].set_ylabel("relative metric")
-    axes[1, 0].set_yscale("log")
-    axes[1, 0].legend(frameon=False)
-
-    axes[1, 1].set_title("Final Thermodynamic-Force Profiles")
-    axes[1, 1].set_xlabel(r"$\rho$")
-    axes[1, 1].set_ylabel("profile amplitude")
-    axes[1, 1].legend(frameon=False, fontsize=8, ncol=2)
-
-    for ax in axes.ravel():
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
-
-    fig.savefig(output_prefix.with_suffix(".png"), dpi=220)
+    fig.savefig(output_prefix.with_suffix(".png"))
     plt.close(fig)
 
 
