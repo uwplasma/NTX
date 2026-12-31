@@ -4,50 +4,33 @@
 Edit the configuration block below, run the script, and inspect the figure and
 JSON summary written next to ``OUTPUT_PREFIX``.
 """
-# ruff: noqa: I001
 
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
+import matplotlib.pyplot as plt
+import numpy as np
+
+from ntx import GridSpec, MonoenergeticCase, load_boozmn_surface, solve_monoenergetic
+from ntx._checkout_paths import find_neopax_input, fixture_path
+from ntx.plotting import use_style
+from ntx.vmex_vmec import surface_from_vmex_vmec_wout_file
+
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
-
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-
-from ntx import (  # noqa: E402
-    GridSpec,
-    MonoenergeticCase,
-    load_boozmn_surface,
-    solve_monoenergetic,
-)
-from ntx._checkout_paths import find_neopax_root, fixture_path  # noqa: E402
-from ntx.vmex_vmec import surface_from_vmex_vmec_wout_file  # noqa: E402
-
-
-NEOPAX_ROOT = find_neopax_root()
-DEFAULT_WOUT = (
-    NEOPAX_ROOT / "tests" / "inputs" / "wout_W7-X_standard_configuration.nc"
-    if NEOPAX_ROOT is not None
-    else fixture_path("sample_wout.nc")
-)
-DEFAULT_BOOZMN = (
-    NEOPAX_ROOT / "tests" / "inputs" / "boozmn_wout_W7-X_standard_configuration.nc"
-    if NEOPAX_ROOT is not None
-    else fixture_path("sample_boozmn.nc")
-)
 
 # ---------------------------------------------------------------------------
 # User inputs
 # ---------------------------------------------------------------------------
 SURFACE_SOURCE = "auto"  # "auto", "vmec", or "boozmn"
-WOUT_PATH = DEFAULT_WOUT
-BOOZMN_PATH = DEFAULT_BOOZMN
+# W7-X from a NEOPAX checkout when there is one, else the sample files.
+WOUT_PATH = find_neopax_input("wout_W7-X_standard_configuration.nc") or fixture_path(
+    "sample_wout.nc"
+)
+BOOZMN_PATH = find_neopax_input("boozmn_wout_W7-X_standard_configuration.nc") or fixture_path(
+    "sample_boozmn.nc"
+)
 RHO_GRID = np.linspace(0.15, 0.72, 10)
 NU_HAT = 1.0e-5
 ER_HAT = 0.0
@@ -124,84 +107,43 @@ def solve_profiles() -> dict[str, np.ndarray | str | float]:
 
 
 def plot_profiles(data: dict[str, np.ndarray | str | float]) -> None:
+    use_style((10.4, 7.6))
     rho = np.asarray(data["rho"])
     density = np.asarray(data["density"])
     temperature = np.asarray(data["temperature"])
-    fig, axes = plt.subplots(2, 2, figsize=(10.4, 7.6), constrained_layout=True)
+    response = np.asarray(data["current_response"])
+    fig, axes = plt.subplots(2, 2, constrained_layout=True)
+    geometry, inputs, drive, current = axes.ravel()
 
-    axes[0, 0].plot(rho, np.asarray(data["b0"]), color="#1f77b4", lw=2.3)
-    axes[0, 0].set_ylabel(r"$B_{00}$ [T]")
-    axes[0, 0].set_title("Magnetic Geometry")
-    ax_iota = axes[0, 0].twinx()
-    ax_iota.plot(rho, np.abs(np.asarray(data["iota"])), color="#ff7f0e", lw=2.0, ls="--")
-    ax_iota.set_ylabel(r"$|\iota|$")
+    geometry.plot(rho, data["b0"], color="#1f77b4")
+    geometry.set(ylabel=r"$B_{00}$ [T]", title="Magnetic Geometry")
+    twin = geometry.twinx()
+    twin.plot(rho, np.abs(data["iota"]), "--", color="#ff7f0e")
+    twin.set_ylabel(r"$|\iota|$")
+    twin.grid(False)
 
-    axes[0, 1].plot(
-        rho,
-        density / density.max(),
-        color="#2ca02c",
-        lw=2.3,
-        label=r"$n / n(0)$",
-    )
-    axes[0, 1].plot(
-        rho,
-        temperature / temperature.max(),
-        color="#d62728",
-        lw=2.3,
-        label=r"$T / T(0)$",
-    )
-    axes[0, 1].set_title("Radial profile inputs")
-    axes[0, 1].set_ylabel("Normalized amplitude")
-    axes[0, 1].legend(frameon=False)
+    inputs.plot(rho, density / density.max(), color="#2ca02c", label=r"$n / n(0)$")
+    inputs.plot(rho, temperature / temperature.max(), color="#d62728", label=r"$T / T(0)$")
+    inputs.set(ylabel="Normalized amplitude", title="Radial profile inputs")
+    inputs.legend()
 
-    axes[1, 0].plot(
-        rho,
-        np.asarray(data["d33_hat"]),
-        color="#9467bd",
-        lw=2.4,
-        label=rf"$\hat{{\nu}} D_{{33}}$ at $\hat{{\nu}}={NU_HAT:.0e}$",
-    )
-    axes[1, 0].plot(
-        rho,
-        np.asarray(data["d11"]),
-        color="#1f77b4",
-        lw=2.0,
-        ls="--",
-        label=r"$D_{11}$",
-    )
-    axes[1, 0].set_title("Parallel-Flow Drive")
-    axes[1, 0].set_xlabel(r"$\rho$")
-    axes[1, 0].set_ylabel("Scaled coefficient")
-    axes[1, 0].legend(frameon=False, loc="best")
+    d33_label = rf"$\hat{{\nu}} D_{{33}}$ at $\hat{{\nu}}={NU_HAT:.0e}$"
+    drive.plot(rho, data["d33_hat"], color="#9467bd", label=d33_label)
+    drive.plot(rho, data["d11"], "--", color="#1f77b4", label=r"$D_{11}$")
+    drive.set(xlabel=r"$\rho$", ylabel="Scaled coefficient", title="Parallel-Flow Drive")
+    drive.legend(loc="best")
 
-    axes[1, 1].plot(
-        rho,
-        np.asarray(data["current_response"]),
-        color="#111111",
-        lw=2.6,
-    )
-    axes[1, 1].fill_between(
-        rho,
-        0.0,
-        np.asarray(data["current_response"]),
-        color="#111111",
-        alpha=0.12,
-    )
-    axes[1, 1].set_title("Reduced Current Response")
-    axes[1, 1].set_xlabel(r"$\rho$")
-    axes[1, 1].set_ylabel("Normalized profile")
+    current.plot(rho, response, color="#111111")
+    current.fill_between(rho, 0.0, response, color="#111111", alpha=0.12)
+    current.set(xlabel=r"$\rho$", ylabel="Normalized profile", title="Reduced Current Response")
 
     for ax in axes.flat:
         ax.set_xlim(rho[0], rho[-1])
-        ax.grid(alpha=0.22, lw=0.6)
 
-    fig.suptitle(
-        f"NTX reduced current response from {data['mode']} geometry",
-        fontsize=14,
-        y=1.02,
-    )
+    title = f"NTX reduced current response from {data['mode']} geometry"
+    fig.suptitle(title, fontsize=14, y=1.02)
     OUTPUT_PREFIX.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUTPUT_PREFIX.with_suffix(".png"), dpi=220, bbox_inches="tight")
+    fig.savefig(OUTPUT_PREFIX.with_suffix(".png"))
     plt.close(fig)
 
 

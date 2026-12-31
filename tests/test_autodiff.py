@@ -5,6 +5,7 @@ from types import ModuleType
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
 from ntx import (
@@ -31,7 +32,7 @@ from ntx._autodiff import (
     example_neopax_profile_autodiff as _example_neopax_profile_autodiff,
 )
 from ntx._neopax import NeopaxMonoenergeticArrays
-from ntx.autodiff import _maybe_import_neopax
+from ntx.autodiff import _maybe_import_neopax, central_difference_jacobian, relative_error
 
 from .fixture_data import SAMPLE_NEOPAX, SAMPLE_WOUT
 
@@ -361,3 +362,12 @@ def test_autodiff_profile_interpolant_gradient_matches_finite_difference():
         rtol=2.0e-2,
         atol=2.0e-4,
     )
+
+
+def test_relative_error_and_central_difference_jacobian():
+    np.testing.assert_allclose(relative_error([2.0, -4.0], [2.5, -3.0]), [0.25, 0.25])
+    assert relative_error(0.0, 1.0, floor=0.5) == 2.0
+
+    params = jnp.asarray([1.0, 2.0])
+    jacobian = central_difference_jacobian(lambda p: jnp.stack([p[0] * p[1], p[1]]), params, 0.5)
+    np.testing.assert_allclose(np.asarray(jacobian), [[2.0, 1.0], [0.0, 1.0]])

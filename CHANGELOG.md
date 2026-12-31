@@ -4,6 +4,7 @@ Release notes for tagged versions live in `docs/release-notes-*.md`.
 
 ## Unreleased
 
+- The example scripts run against an installed NTX and no longer add `src/` to `sys.path`. Shared helpers moved into the library: `use_style`, `label_panels`, `text_box`, `plot_ad_fd` and `plot_mismatch_heatmap` in `ntx.plotting`, `relative_error` and `central_difference_jacobian` in `ntx.autodiff`, `example_surface_family` in `ntx.geometry` and `surfaces_from_vmex_vmec_wout_file` in `ntx.vmex_vmec`. Command-line flags that no test or page used are replaced by parameters at the top of the script.
 - **Breaking:** the registries of stored results are removed. Gone are the module `ntx.physics_gates`, the names `ANALYTICAL_GATES`, `ARTIFACT_GATES`, `PhysicsGate`, `PhysicsGateResult`, `evaluate_artifact_gates` and `physics_gate_registry` in `ntx` and `ntx.validation`, and `BenchmarkEntry`, `BenchmarkEvaluation`, `BenchmarkPathStatus`, `benchmark_matrix`, `evaluate_benchmark_matrix` and `write_benchmark_matrix_json` in `ntx.validation`. They only worked inside a checkout. `docs/physics-gates.md` lists the tests that run instead. `ntx.validation` keeps `audit_angular_oversampling`.
 - Manuscript files, stored results, PDF copies and the scripts of single studies are no longer part of the repository. Example scripts write png and data to `examples/outputs/`.
 - `examples/validation_summary.py` plots resolved coefficients on a `21x25x140` grid, with a VMEX equilibrium in place of the synthetic sample file.

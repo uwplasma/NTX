@@ -233,6 +233,16 @@ def example_surface(dtype=jnp.float64) -> BoozerSurface:
     )
 
 
+def example_surface_family(rho, slope: float, *, dtype=jnp.float64) -> tuple[BoozerSurface, ...]:
+    """One `example_surface` per radius, its (1, 0) harmonic times `1 + slope * rho`."""
+
+    base = example_surface(dtype=dtype)
+    return tuple(
+        replace(base, b_cos=base.b_cos.at[1].set(base.b_cos[1] * (1.0 + slope * float(value))))
+        for value in rho
+    )
+
+
 def evaluate_boozer_modes(
     surface: BoozerSurface,
     theta: Array,

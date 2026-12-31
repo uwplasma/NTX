@@ -3,73 +3,42 @@
 
 from __future__ import annotations
 
-import argparse
 import json
-import sys
 from pathlib import Path
 
+import matplotlib.pyplot as plt
+import numpy as np
+
+from ntx import GridSpec, example_neopax_profile_uncertainty, load_neopax_reference_scan
+from ntx.autodiff import relative_error
+from ntx.config import enable_x64
+from ntx.plotting import label_panels, text_box, use_style
+from ntx.vmex_vmec import surfaces_from_vmex_vmec_wout_file
+
+# User inputs
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
-
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-
-from ntx import (  # noqa: E402
-    GridSpec,
-    example_neopax_profile_uncertainty,
-    load_neopax_reference_scan,
-    surface_from_vmex_vmec_wout_file,
-)
-from ntx.config import enable_x64  # noqa: E402
-
-
-def _configure_style() -> None:
-    plt.style.use("default")
-    plt.rcParams.update(
-        {
-            "figure.figsize": (12.0, 8.2),
-            "figure.dpi": 220,
-            "font.size": 10.5,
-            "axes.grid": True,
-            "axes.grid.which": "major",
-            "grid.alpha": 0.18,
-            "grid.linewidth": 0.6,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "legend.frameon": False,
-            "axes.labelsize": 11,
-            "axes.titlesize": 11,
-            "xtick.labelsize": 10,
-            "ytick.labelsize": 10,
-            "savefig.bbox": "tight",
-            "savefig.pad_inches": 0.04,
-        }
-    )
+REFERENCE_PATH = ROOT / "tests" / "fixtures" / "sample_neopax_scan.h5"
+WOUT_PATH = ROOT / "tests" / "fixtures" / "sample_wout.nc"
+OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "autodiff_profile_uncertainty"
+GRID = GridSpec(7, 9, 6)
+MONTE_CARLO_SAMPLES = 96  # samples compared with the linearized propagation
+STEPS = 48  # profile-fit iterations before the propagation
+BASIS_SIZE = 3  # odd-power radial electric-field basis functions
 
 
 def main(
     *,
-    output_prefix: Path | None = None,
-    monte_carlo_samples: int = 96,
-    steps: int = 48,
-    basis_size: int = 3,
+    output_prefix: Path = OUTPUT_PREFIX,
+    monte_carlo_samples: int = MONTE_CARLO_SAMPLES,
+    steps: int = STEPS,
+    basis_size: int = BASIS_SIZE,
 ) -> None:
     enable_x64(True)
     if basis_size < 2:
         raise ValueError("basis_size must be at least 2")
-    _configure_style()
-    output_prefix = (
-        ROOT / "examples" / "outputs" / "autodiff_profile_uncertainty"
-        if output_prefix is None
-        else output_prefix
-    )
-    scan = load_neopax_reference_scan(ROOT / "tests" / "fixtures" / "sample_neopax_scan.h5")
-    wout = ROOT / "tests" / "fixtures" / "sample_wout.nc"
-    surfaces = tuple(
-        surface_from_vmex_vmec_wout_file(wout, s=float(rho_value**2)) for rho_value in scan.rho
-    )
+    use_style((12.0, 8.2))
+    scan = load_neopax_reference_scan(REFERENCE_PATH)
+    surfaces = surfaces_from_vmex_vmec_wout_file(WOUT_PATH, scan.rho)
     target_params = np.zeros((basis_size,), dtype=float)
     initial_params = np.zeros((basis_size,), dtype=float)
     parameter_std = np.zeros((basis_size,), dtype=float)
@@ -86,7 +55,7 @@ def main(
         Es=scan.Es,
         Er=scan.Er,
         drds=scan.drds,
-        grid=GridSpec(7, 9, 6),
+        grid=GRID,
         a_b=1.0,
         learning_rate=0.35,
         steps=steps,
@@ -115,117 +84,47 @@ def main(
     hessian_probe = np.asarray(result.hessian_vector_probe)
     gauss_newton_probe = np.asarray(result.gauss_newton_vector_probe)
     hessian_probe_relative_error = float(result.hessian_probe_relative_error)
-    std_rel_mismatch = np.abs(linear_std - mc_std) / np.maximum(mc_std, 1.0e-30)
-    mean_shift_rel = np.abs(mc_mean - fitted) / np.maximum(np.abs(fitted), 1.0e-30)
+    std_rel_mismatch = relative_error(mc_std, linear_std)
+    mean_shift_rel = relative_error(fitted, mc_mean)
 
     fig, axes = plt.subplots(2, 2, constrained_layout=True)
-    colors = {
-        "target": "#111827",
-        "fit": "#0072B2",
-        "linear": "#009E73",
-        "mc": "#D55E00",
-        "error": "#CC79A7",
-    }
+    band, spread, matrix, checks = axes.ravel()
 
-    axes[0, 0].plot(rho, target, lw=2.2, color=colors["target"], label="Target")
-    axes[0, 0].plot(rho, fitted, lw=2.1, color=colors["fit"], label="Fitted")
-    axes[0, 0].fill_between(
-        rho,
-        fitted - linear_std,
-        fitted + linear_std,
-        color=colors["linear"],
-        alpha=0.18,
-        label="Linearized $1\\sigma$",
-    )
-    axes[0, 0].fill_between(
-        rho,
-        q_low,
-        q_high,
-        color=colors["mc"],
-        alpha=0.12,
-        label="Monte Carlo 16-84%",
-    )
-    axes[0, 0].set_xlabel(r"$\rho$")
-    axes[0, 0].set_ylabel(r"$D_{33}$")
-    axes[0, 0].set_title("Profile uncertainty band")
-    axes[0, 0].legend(loc="upper right")
+    band.plot(rho, target, color="#111827", label="Target")
+    band.plot(rho, fitted, color="#0072B2", label="Fitted")
+    low, high = fitted - linear_std, fitted + linear_std
+    band.fill_between(rho, low, high, color="#009E73", alpha=0.18, label="Linearized $1\\sigma$")
+    band.fill_between(rho, q_low, q_high, color="#D55E00", alpha=0.12, label="Monte Carlo 16-84%")
+    band.set(xlabel=r"$\rho$", ylabel=r"$D_{33}$", title="Profile uncertainty band")
+    band.legend(loc="upper right")
 
-    axes[0, 1].plot(rho, linear_std, lw=2.2, color=colors["linear"], label="Linearized")
-    axes[0, 1].plot(rho, mc_std, lw=2.2, ls="--", color=colors["mc"], label="Monte Carlo")
-    axes[0, 1].set_xlabel(r"$\rho$")
-    axes[0, 1].set_ylabel(r"$\sigma(D_{33})$")
-    axes[0, 1].set_title("Linearized vs Monte Carlo standard deviation")
-    axes[0, 1].legend(loc="upper right")
-    axes[0, 1].text(
-        0.03,
-        0.96,
-        (
-            rf"max std mismatch$={std_rel_mismatch.max():.2e}$" "\n"
-            rf"sample count$={int(result.sample_count)}$"
-        ),
-        transform=axes[0, 1].transAxes,
-        ha="left",
-        va="top",
-        fontsize=9.2,
-        bbox={"boxstyle": "round,pad=0.25", "fc": "white", "ec": "#d1d5db", "alpha": 0.96},
-    )
+    spread.plot(rho, linear_std, color="#009E73", label="Linearized")
+    spread.plot(rho, mc_std, "--", color="#D55E00", label="Monte Carlo")
+    spread.set(xlabel=r"$\rho$", ylabel=r"$\sigma(D_{33})$")
+    spread.set_title("Linearized vs Monte Carlo standard deviation")
+    spread.legend(loc="upper right")
+    note = rf"max std mismatch$={std_rel_mismatch.max():.2e}$" "\n"
+    text_box(spread, note + rf"sample count$={int(result.sample_count)}$")
 
-    im = axes[1, 0].imshow(correlation, vmin=-1.0, vmax=1.0, cmap="coolwarm")
+    image = matrix.imshow(correlation, vmin=-1.0, vmax=1.0, cmap="coolwarm")
     parameter_labels = [f"$p_{index}$" for index in range(correlation.shape[0])]
-    axes[1, 0].set_xticks(range(correlation.shape[0]), labels=parameter_labels)
-    axes[1, 0].set_yticks(range(correlation.shape[0]), labels=parameter_labels)
-    axes[1, 0].set_title("Gauss-Newton parameter correlation")
-    for row in range(correlation.shape[0]):
-        for col in range(correlation.shape[1]):
-            axes[1, 0].text(
-                col,
-                row,
-                f"{correlation[row, col]:.2f}",
-                ha="center",
-                va="center",
-                fontsize=9.0,
-                color="white" if abs(correlation[row, col]) > 0.45 else "black",
-            )
-    fig.colorbar(im, ax=axes[1, 0], shrink=0.86, label="Correlation")
+    matrix.set_xticks(range(correlation.shape[0]), labels=parameter_labels)
+    matrix.set_yticks(range(correlation.shape[0]), labels=parameter_labels)
+    matrix.set_title("Gauss-Newton parameter correlation")
+    for (row, col), value in np.ndenumerate(correlation):
+        color = "white" if abs(value) > 0.45 else "black"
+        matrix.text(col, row, f"{value:.2f}", ha="center", va="center", color=color)
+    fig.colorbar(image, ax=matrix, shrink=0.86, label="Correlation")
 
-    axes[1, 1].plot(rho, std_rel_mismatch, lw=2.2, color=colors["error"], label="Std mismatch")
-    axes[1, 1].plot(
-        rho,
-        mean_shift_rel,
-        lw=2.0,
-        ls="--",
-        color=colors["fit"],
-        label="Mean shift",
-    )
-    axes[1, 1].set_xlabel(r"$\rho$")
-    axes[1, 1].set_ylabel("Relative metric")
-    axes[1, 1].set_title("Uncertainty-closure quality checks")
-    axes[1, 1].legend(loc="upper right")
-    axes[1, 1].text(
-        0.03,
-        0.96,
-        (
-            rf"basis size$={basis_size}$" "\n"
-            rf"$\lambda_{{\max}}(F)={fisher_eigenvalues.max():.2e}$" "\n"
-            rf"HVP rel. error$={hessian_probe_relative_error:.2e}$"
-        ),
-        transform=axes[1, 1].transAxes,
-        ha="left",
-        va="top",
-        fontsize=9.2,
-        bbox={"boxstyle": "round,pad=0.25", "fc": "white", "ec": "#d1d5db", "alpha": 0.96},
-    )
-
-    for label, ax in zip(("a", "b", "c", "d"), axes.ravel(), strict=True):
-        ax.text(
-            -0.14,
-            1.02,
-            f"({label})",
-            transform=ax.transAxes,
-            fontsize=12,
-            fontweight="bold",
-            va="bottom",
-        )
+    checks.plot(rho, std_rel_mismatch, color="#CC79A7", label="Std mismatch")
+    checks.plot(rho, mean_shift_rel, "--", color="#0072B2", label="Mean shift")
+    checks.set(xlabel=r"$\rho$", ylabel="Relative metric")
+    checks.set_title("Uncertainty-closure quality checks")
+    checks.legend(loc="upper right")
+    note = rf"basis size$={basis_size}$" "\n"
+    note += rf"$\lambda_{{\max}}(F)={fisher_eigenvalues.max():.2e}$" "\n"
+    text_box(checks, note + rf"HVP rel. error$={hessian_probe_relative_error:.2e}$")
+    label_panels(axes)
 
     fig.savefig(output_png)
 
@@ -255,35 +154,4 @@ def main(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output-prefix",
-        type=Path,
-        default=ROOT / "examples" / "outputs" / "autodiff_profile_uncertainty",
-        help="Prefix for PNG and JSON outputs.",
-    )
-    parser.add_argument(
-        "--monte-carlo-samples",
-        type=int,
-        default=96,
-        help="Number of Monte Carlo samples used in the comparison.",
-    )
-    parser.add_argument(
-        "--steps",
-        type=int,
-        default=48,
-        help="Autodiff profile-fit iterations before uncertainty propagation.",
-    )
-    parser.add_argument(
-        "--basis-size",
-        type=int,
-        default=3,
-        help="Number of odd-power radial electric-field basis functions.",
-    )
-    cli_args = parser.parse_args()
-    main(
-        output_prefix=cli_args.output_prefix,
-        monte_carlo_samples=cli_args.monte_carlo_samples,
-        steps=cli_args.steps,
-        basis_size=cli_args.basis_size,
-    )
+    main()

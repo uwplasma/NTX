@@ -23,6 +23,8 @@ def test_helper_discovery_from_env(monkeypatch, tmp_path):
     assert cp.find_neopax_root() == neopax_root.resolve()
     assert cp.find_vmex_root() == vmec_root.resolve()
     assert cp.find_vmex_example_input() == example_input
+    wout = neopax_root.resolve() / "tests" / "inputs" / "wout.nc"
+    assert cp.find_neopax_input("wout.nc") == wout
 
     assert cp.portable_path(example_input) == "vmex:examples/data/input.circular_tokamak"
     assert cp.portable_path(neopax_root) == "NEOPAX:"

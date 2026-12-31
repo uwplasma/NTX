@@ -10,6 +10,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+from ntx.plotting import label_panels, use_style
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -20,18 +22,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cpu = json.loads(args.cpu_json.read_text(encoding="utf-8"))
     gpu = json.loads(args.gpu_json.read_text(encoding="utf-8"))
-    plt.style.use("default")
-    plt.rcParams.update(
-        {
-            "figure.figsize": (15.0, 7.5),
-            "figure.dpi": 220,
-            "axes.grid": True,
-            "grid.alpha": 0.2,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "legend.frameon": False,
-        }
-    )
+    use_style((15.0, 7.5), **{"grid.alpha": 0.2})
     fig, axes = plt.subplots(2, 3, constrained_layout=True)
     _runtime_panel(axes[0, 0], cpu, "CPU warm execution")
     _runtime_panel(axes[0, 1], gpu, "GPU warm execution")
@@ -39,8 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     _memory_panel(axes[1, 0], cpu, "CPU executable memory")
     _memory_panel(axes[1, 1], gpu, "GPU executable memory")
     _parity_panel(axes[1, 2], gpu, "GPU coefficient parity")
-    for label, ax in zip(("a", "b", "c", "d", "e", "f"), axes.ravel(), strict=True):
-        ax.text(-0.13, 1.02, f"({label})", transform=ax.transAxes, fontweight="bold")
+    label_panels(axes, x=-0.13)
 
     args.output_prefix.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.output_prefix.with_suffix(".png"), bbox_inches="tight")

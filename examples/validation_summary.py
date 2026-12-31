@@ -5,19 +5,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.ticker import LogLocator, NullFormatter
 
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib.ticker import LogLocator, NullFormatter  # noqa: E402
-
-from ntx import (  # noqa: E402
+from ntx import (
     GridSpec,
     MonoenergeticCase,
     enable_x64,
@@ -27,32 +21,10 @@ from ntx import (  # noqa: E402
     solve_monoenergetic,
     solve_monoenergetic_scan,
 )
+from ntx.plotting import label_panels, use_style
 
+ROOT = Path(__file__).resolve().parents[1]
 VMEC_PSI_N = 2.5 / 12.0  # a half-mesh surface of the file, so nothing is interpolated
-
-
-def _configure_style() -> None:
-    plt.style.use("default")
-    plt.rcParams.update(
-        {
-            "figure.figsize": (12.2, 8.1),
-            "figure.dpi": 220,
-            "font.size": 10.5,
-            "axes.grid": True,
-            "axes.grid.which": "major",
-            "grid.alpha": 0.18,
-            "grid.linewidth": 0.6,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "legend.frameon": False,
-            "axes.labelsize": 11,
-            "axes.titlesize": 11,
-            "xtick.labelsize": 10,
-            "ytick.labelsize": 10,
-            "savefig.bbox": "tight",
-            "savefig.pad_inches": 0.04,
-        }
-    )
 
 
 def _grid_errors(surface, grids: list[GridSpec], reference_grid: GridSpec, case) -> np.ndarray:
@@ -74,21 +46,10 @@ def _plot_transport_panel(
     coeffs: dict[str, np.ndarray],
     title: str,
 ) -> None:
-    colors = {"D11": "#0072B2", "D13": "#D55E00", "D33": "#009E73"}
-    labels = {"D11": r"$|D_{11}|$", "D13": r"$|D_{13}|$", "D33": r"$|D_{33}|$"}
-    for key in ("D11", "D13", "D33"):
-        ax.loglog(
-            nu_hat,
-            np.abs(np.asarray(coeffs[key])),
-            lw=2.2,
-            marker="o",
-            ms=3.8,
-            color=colors[key],
-            label=labels[key],
-        )
-    ax.set_xlabel(r"$\hat{\nu}$")
-    ax.set_ylabel("Transport coefficient magnitude")
-    ax.set_title(title)
+    for key, color in (("D11", "#0072B2"), ("D13", "#D55E00"), ("D33", "#009E73")):
+        label = rf"$|D_{{{key[1:]}}}|$"
+        ax.loglog(nu_hat, np.abs(np.asarray(coeffs[key])), "o-", color=color, label=label)
+    ax.set(xlabel=r"$\hat{\nu}$", ylabel="Transport coefficient magnitude", title=title)
     ax.legend(loc="best")
     ax.xaxis.set_minor_locator(LogLocator(base=10.0, subs=np.arange(2, 10) * 0.1))
     ax.xaxis.set_minor_formatter(NullFormatter())
@@ -130,7 +91,7 @@ def main() -> None:
     args = parser.parse_args()
 
     enable_x64(True)
-    _configure_style()
+    use_style((12.2, 8.1))
 
     fixture_dir = ROOT / "tests" / "fixtures"
     dkes_surface = load_dkes_surface(fixture_dir / "sample_surface.ddkes2.data")
@@ -168,64 +129,22 @@ def main() -> None:
         axes[0, 1], nu_hat, vmec_coeffs, "VMEX equilibrium, radial coordinate $s$"
     )
 
-    axes[1, 0].loglog(
-        nu_hat,
-        dkes_onsager_rel,
-        lw=2.2,
-        marker="o",
-        ms=3.8,
-        color="#0072B2",
-        label="DKES-style surface",
-    )
-    axes[1, 0].loglog(
-        nu_hat,
-        vmec_onsager_rel,
-        lw=2.2,
-        marker="s",
-        ms=3.6,
-        color="#CC79A7",
-        label="VMEC surface",
-    )
-    axes[1, 0].set_xlabel(r"$\hat{\nu}$")
-    axes[1, 0].set_ylabel(r"$|D_{13} + D_{31}| / \max(|D_{13}|, |D_{31}|)$")
-    axes[1, 0].set_title("Onsager residual across the scan")
-    axes[1, 0].legend(loc="best")
-
-    axes[1, 1].semilogy(
-        n_xi_values,
-        dkes_convergence,
-        lw=2.2,
-        marker="o",
-        ms=4.0,
-        color="#0072B2",
-        label="DKES-style surface",
-    )
-    axes[1, 1].semilogy(
-        n_xi_values,
-        vmec_convergence,
-        lw=2.2,
-        marker="s",
-        ms=3.8,
-        color="#CC79A7",
-        label="VMEC surface",
-    )
-    axes[1, 1].set_xlabel(r"$N_\xi$")
-    axes[1, 1].set_ylabel(r"Max relative error of $D_{ij}$")
-    axes[1, 1].set_title(r"Error at the lowest collisionality, $\hat{\nu}=10^{-4}$")
-    axes[1, 1].legend(loc="best")
-    axes[1, 1].axhline(1.0e-2, color="#6b7280", lw=1.0, ls="--")
-    axes[1, 1].text(n_xi_values[0], 1.0e-2, "1 %", ha="left", va="bottom", fontsize=9.2)
-
-    for label, ax in zip(("a", "b", "c", "d"), axes.ravel(), strict=True):
-        ax.text(
-            -0.14,
-            1.02,
-            f"({label})",
-            transform=ax.transAxes,
-            fontsize=12,
-            fontweight="bold",
-            va="bottom",
-        )
+    onsager, legendre = axes[1]
+    for label, color, marker, residual, errors in (
+        ("DKES-style surface", "#0072B2", "o-", dkes_onsager_rel, dkes_convergence),
+        ("VMEC surface", "#CC79A7", "s-", vmec_onsager_rel, vmec_convergence),
+    ):
+        onsager.loglog(nu_hat, residual, marker, color=color, label=label)
+        legendre.semilogy(n_xi_values, errors, marker, color=color, label=label)
+    onsager.set(xlabel=r"$\hat{\nu}$", ylabel=r"$|D_{13} + D_{31}| / \max(|D_{13}|, |D_{31}|)$")
+    onsager.set_title("Onsager residual across the scan")
+    onsager.legend(loc="best")
+    legendre.set(xlabel=r"$N_\xi$", ylabel=r"Max relative error of $D_{ij}$")
+    legendre.set_title(r"Error at the lowest collisionality, $\hat{\nu}=10^{-4}$")
+    legendre.legend(loc="best")
+    legendre.axhline(1.0e-2, color="#6b7280", lw=1.0, ls="--")
+    legendre.text(n_xi_values[0], 1.0e-2, "1 %", ha="left", va="bottom", fontsize=9.2)
+    label_panels(axes)
 
     output_prefix = args.output_prefix
     output_prefix.parent.mkdir(parents=True, exist_ok=True)

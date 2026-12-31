@@ -1,4 +1,4 @@
-"""Plotting helpers for NTX file-backed run outputs."""
+"""Figure style and panel helpers, and the summary figure of an NTX run output."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def plot_run_output(
 
     import matplotlib.pyplot as plt
 
-    _configure_style(plt)
+    use_style()
     output_path = Path(path).expanduser().resolve()
     data = load_run_output(output_path)
     prefix = (
@@ -44,22 +44,31 @@ def plot_run_output(
     return tuple(written)
 
 
-def _configure_style(plt) -> None:
-    """Apply the plot style, from a reset baseline.
+def use_style(
+    figsize: tuple[float, float] = (12.0, 8.0),
+    *,
+    dpi: int = 220,
+    pad_inches: float = 0.04,
+    **rc,
+) -> None:
+    """Apply the NTX figure style, from a reset baseline.
 
     Starts from `default` so a caller's own rcParams cannot leak in and change
-    what the figure looks like.
+    what the figure looks like. Keywords in `rc` are further rcParams.
     """
+    import matplotlib.pyplot as plt
+
     plt.style.use("default")
     plt.rcParams.update(
         {
-            "figure.figsize": (12.0, 8.0),
-            "figure.dpi": 220,
+            "figure.figsize": figsize,
+            "figure.dpi": dpi,
             "font.size": 10.5,
             "axes.grid": True,
             "axes.grid.which": "major",
             "grid.alpha": 0.18,
             "grid.linewidth": 0.6,
+            "lines.linewidth": 2.0,
             "axes.spines.top": False,
             "axes.spines.right": False,
             "legend.frameon": False,
@@ -68,9 +77,58 @@ def _configure_style(plt) -> None:
             "xtick.labelsize": 10,
             "ytick.labelsize": 10,
             "savefig.bbox": "tight",
-            "savefig.pad_inches": 0.04,
+            "savefig.pad_inches": pad_inches,
+            **rc,
         }
     )
+
+
+def label_panels(axes, *, x: float = -0.14) -> None:
+    """Write (a), (b), ... above the left corner of each panel, row by row."""
+    for letter, ax in zip("abcdefghij", np.ravel(axes), strict=False):
+        ax.text(
+            x,
+            1.02,
+            f"({letter})",
+            transform=ax.transAxes,
+            fontsize=12,
+            fontweight="bold",
+            va="bottom",
+        )
+
+
+def text_box(ax, text: str, x: float = 0.03, y: float = 0.96, **kwargs) -> None:
+    """Write a boxed note at `(x, y)` in axes coordinates, hanging from the top left."""
+    box = {"boxstyle": "round,pad=0.25", "fc": "white", "ec": "#d1d5db", "alpha": 0.96}
+    options = {"ha": "left", "va": "top", "fontsize": 9.2, "bbox": box, **kwargs}
+    ax.text(x, y, text, transform=ax.transAxes, **options)
+
+
+def plot_ad_fd(ax, x, direct, finite_difference, controls) -> None:
+    """Overlay automatic and finite-difference derivatives, one color per harmonic.
+
+    Both arrays have shape `(x.size, len(controls))` and each control maps `m` and
+    `n` to the mode numbers of the harmonic.
+    """
+    colors = ("#0072B2", "#D55E00", "#009E73")
+    for index, control in enumerate(controls):
+        mode = rf"$(m,n)=({control['m']},{control['n']})$"
+        color = colors[index % len(colors)]
+        ax.loglog(x, np.abs(direct[:, index]), "o-", color=color, label=f"AD {mode}")
+        ax.loglog(x, np.abs(finite_difference[:, index]), "s--", color=color, label=f"FD {mode}")
+    ax.set_xlabel(r"$\hat{\nu}$")
+    ax.legend(loc="best", fontsize=8.5)
+
+
+def plot_mismatch_heatmap(ax, mismatch, controls, coefficients, **imshow) -> None:
+    """Show the largest AD/FD mismatch of each coefficient and harmonic."""
+    image = ax.imshow(mismatch, origin="lower", aspect="auto", cmap="viridis", **imshow)
+    modes = [f"({control['m']},{control['n']})" for control in controls]
+    ax.set_xticks(range(len(modes)), labels=modes)
+    ax.set_yticks(range(len(coefficients)), labels=coefficients)
+    ax.set_ylabel("Coefficient")
+    ax.set_title("Max AD/FD mismatch over collisionality")
+    ax.figure.colorbar(image, ax=ax, fraction=0.046, pad=0.04).set_label("relative mismatch")
 
 
 def _run_output_figure(plt, data: dict[str, np.ndarray], output_path: Path):
@@ -145,16 +203,7 @@ def _run_output_figure(plt, data: dict[str, np.ndarray], output_path: Path):
     )
     axes[1, 1].set_title("Run summary")
 
-    for label_text, ax in zip(("a", "b", "c", "d"), axes.ravel(), strict=True):
-        ax.text(
-            -0.14,
-            1.02,
-            f"({label_text})",
-            transform=ax.transAxes,
-            fontsize=12,
-            fontweight="bold",
-            va="bottom",
-        )
+    label_panels(axes)
     return fig
 
 
@@ -163,4 +212,11 @@ def _scalar(value) -> float:
     return float(np.asarray(value))
 
 
-__all__ = ["plot_run_output"]
+__all__ = [
+    "label_panels",
+    "plot_ad_fd",
+    "plot_mismatch_heatmap",
+    "plot_run_output",
+    "text_box",
+    "use_style",
+]

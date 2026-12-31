@@ -54,6 +54,12 @@ def find_neopax_root() -> Path | None:
     return _discover("NEOPAX_ROOT", "tests/NEOPAX", "NEOPAX")
 
 
+def find_neopax_input(name: str) -> Path | None:
+    """Path of a named input in the NEOPAX checkout, which may not hold it, or None."""
+    root = find_neopax_root()
+    return None if root is None else root / "tests" / "inputs" / name
+
+
 def find_vmex_root() -> Path | None:
     """Locate a VMEX checkout, or None."""
     return _discover("VMEX_ROOT", "VMEX", "vmex", "tests/vmex")

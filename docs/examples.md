@@ -1,7 +1,8 @@
 # Examples
 
-Every script runs from the root of a checkout. Pictures and data go to `examples/outputs/`,
-which git ignores. The pictures on these pages are compressed copies.
+Install NTX from the checkout first, `pip install -e ".[dev,io,vmex]"`, then run the scripts
+from its root. Change the parameters at the top of a script. Pictures and data go to
+`examples/outputs/`, which git ignores. The pictures on these pages are compressed copies.
 
 ## 1. Command Line
 

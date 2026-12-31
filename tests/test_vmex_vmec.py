@@ -14,6 +14,8 @@ from ntx import (
     surface_from_vmex_vmec_wout_file,
 )
 
+from ntx.vmex_vmec import surfaces_from_vmex_vmec_wout_file
+
 from .fixture_data import SAMPLE_WOUT
 
 
@@ -54,3 +56,12 @@ def test_a_wout_without_stellarator_symmetry_is_refused():
     wout = replace(read_wout(SAMPLE_WOUT), lasym=True)
     with pytest.raises(NotImplementedError, match="lasym=true"):
         surface_from_vmex_vmec_wout(wout, s=0.25)
+
+
+def test_surfaces_from_wout_file_are_read_at_rho_squared():
+    family = surfaces_from_vmex_vmec_wout_file(SAMPLE_WOUT, (0.3, 0.6))
+
+    for surface, rho in zip(family, (0.3, 0.6), strict=True):
+        single = surface_from_vmex_vmec_wout_file(SAMPLE_WOUT, s=rho**2)
+        assert jnp.array_equal(surface.b_cos, single.b_cos)
+        assert surface.iota == single.iota

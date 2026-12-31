@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import sys
 
+import jax.numpy as jnp
+import numpy as np
 from jax import Array
 
 from ._autodiff import (
@@ -33,14 +35,33 @@ __all__ = [
     "NeopaxProfileAutodiffResult",
     "NeopaxProfileUncertaintyResult",
     "RobustBootstrapOptimizationResult",
+    "central_difference_jacobian",
     "example_bootstrap_current_optimization",
     "example_bootstrap_current_robust_optimization",
     "example_derivative_audit",
     "example_inverse_problem",
     "example_neopax_profile_autodiff",
     "example_neopax_profile_uncertainty",
+    "relative_error",
     "_maybe_import_neopax",
 ]
+
+
+def relative_error(reference, candidate, *, floor: float = 1.0e-30) -> np.ndarray:
+    """`|candidate - reference| / max(|reference|, floor)`, element by element."""
+
+    reference = np.asarray(reference)
+    return np.abs(np.asarray(candidate) - reference) / np.maximum(np.abs(reference), floor)
+
+
+def central_difference_jacobian(function, params: Array, step: float) -> Array:
+    """Centered differences of `function` at the 1-D `params`, parameters on the last axis."""
+
+    columns = []
+    for index in range(params.size):
+        shift = jnp.zeros_like(params).at[index].set(step)
+        columns.append((function(params + shift) - function(params - shift)) / (2.0 * step))
+    return jnp.stack(columns, axis=-1)
 
 
 def example_neopax_profile_autodiff(

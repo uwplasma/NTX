@@ -3,74 +3,33 @@
 
 from __future__ import annotations
 
-import sys
-from dataclasses import replace
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+import jax.numpy as jnp
+import matplotlib.pyplot as plt
+import numpy as np
 
-import jax.numpy as jnp  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-
-from ntx import (  # noqa: E402
+from ntx import (
     GridSpec,
     MonoenergeticSpeciesProfile,
     ambipolar_residual_profile,
     build_ntx_neopax_scan_from_surfaces,
-    example_surface,
     solve_ambipolar_er_profile,
 )
-from ntx.config import enable_x64  # noqa: E402
+from ntx.config import enable_x64
+from ntx.geometry import example_surface_family
+from ntx.plotting import text_box, use_style
 
+# User inputs
+ROOT = Path(__file__).resolve().parents[1]
 GRID = GridSpec(7, 9, 6)
 OUTPUT_PREFIX = ROOT / "examples" / "outputs" / "ambipolar_profile"
-HARMONIC_INDEX = 1
-
-
-def _configure_style() -> None:
-    plt.style.use("default")
-    plt.rcParams.update(
-        {
-            "figure.figsize": (11.6, 7.0),
-            "figure.dpi": 220,
-            "font.size": 10.5,
-            "axes.grid": True,
-            "axes.grid.which": "major",
-            "grid.alpha": 0.18,
-            "grid.linewidth": 0.6,
-            "axes.spines.top": False,
-            "axes.spines.right": False,
-            "legend.frameon": False,
-            "axes.labelsize": 11,
-            "axes.titlesize": 11,
-            "xtick.labelsize": 10,
-            "ytick.labelsize": 10,
-            "savefig.bbox": "tight",
-            "savefig.pad_inches": 0.05,
-        }
-    )
-
-
-def _surface_family(rho_values):
-    base = example_surface(dtype=GRID.jax_dtype)
-    return tuple(
-        replace(
-            base,
-            b_cos=base.b_cos.at[HARMONIC_INDEX].set(
-                base.b_cos[HARMONIC_INDEX] * (1.0 + 0.18 * float(rho))
-            ),
-        )
-        for rho in np.asarray(rho_values)
-    )
+HARMONIC_SLOPE = 0.18  # radial growth of the (1, 0) harmonic of the example surface
 
 
 def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     enable_x64(True)
-    _configure_style()
+    use_style((11.6, 7.0), pad_inches=0.05)
     output_prefix.parent.mkdir(parents=True, exist_ok=True)
     rho = jnp.linspace(0.2, 0.8, 6, dtype=GRID.jax_dtype)
     nu_v = jnp.asarray([3.0e-4, 1.0e-3, 3.0e-3, 1.0e-2], dtype=GRID.jax_dtype)
@@ -98,7 +57,7 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
     )
 
     scan = build_ntx_neopax_scan_from_surfaces(
-        _surface_family(rho),
+        example_surface_family(rho, HARMONIC_SLOPE, dtype=GRID.jax_dtype),
         rho=rho,
         nu_v=nu_v,
         Es=er_grid,
@@ -137,84 +96,41 @@ def main(output_prefix: Path = OUTPUT_PREFIX) -> None:
 
     fig, axes = plt.subplots(2, 2, constrained_layout=True)
 
-    im = axes[0, 0].imshow(
+    landscape, current, flux, norm = axes.ravel()
+
+    image = landscape.imshow(
         np.abs(residual_scan),
         aspect="auto",
         origin="lower",
         extent=(rho_np[0], rho_np[-1], float(er_axis[0]), float(er_axis[-1])),
         cmap="magma_r",
     )
-    axes[0, 0].plot(rho_np, er_profile, color="white", lw=2.2, marker="o", ms=4.5)
-    axes[0, 0].set_xlabel(r"$\rho$")
-    axes[0, 0].set_ylabel(r"$\hat E_r$")
-    axes[0, 0].set_title("Residual landscape and selected profile")
-    cbar = fig.colorbar(im, ax=axes[0, 0], fraction=0.048, pad=0.03)
-    cbar.set_label(r"$|R(\rho,\hat E_r)|$")
+    landscape.plot(rho_np, er_profile, "o-", color="white")
+    landscape.set(xlabel=r"$\rho$", ylabel=r"$\hat E_r$")
+    landscape.set_title("Residual landscape and selected profile")
+    fig.colorbar(image, ax=landscape, fraction=0.048, pad=0.03, label=r"$|R(\rho,\hat E_r)|$")
 
-    axes[0, 1].plot(rho_np, jbs, color="#D55E00", lw=2.3, marker="s", ms=5, label="total")
-    axes[0, 1].plot(rho_np, electron_current, color="#0072B2", lw=1.7, ls="--", label="electron")
-    axes[0, 1].plot(rho_np, ion_current, color="#009E73", lw=1.7, ls="--", label="ion")
-    axes[0, 1].set_xlabel(r"$\rho$")
-    axes[0, 1].set_ylabel("Reduced current response")
-    axes[0, 1].set_title("Current-response closure")
-    axes[0, 1].legend(loc="best")
+    current.plot(rho_np, jbs, "s-", color="#D55E00", label="total")
+    current.plot(rho_np, electron_current, "--", color="#0072B2", label="electron")
+    current.plot(rho_np, ion_current, "--", color="#009E73", label="ion")
+    current.set(xlabel=r"$\rho$", ylabel="Reduced current response")
+    current.set_title("Current-response closure")
+    current.legend(loc="best")
 
-    axes[1, 0].plot(
-        rho_np,
-        electron_flux,
-        color="#0072B2",
-        lw=2.0,
-        marker="o",
-        ms=4,
-        label="electron",
-    )
-    axes[1, 0].plot(
-        rho_np,
-        ion_flux,
-        color="#009E73",
-        lw=2.0,
-        marker="s",
-        ms=4,
-        label="ion",
-    )
-    axes[1, 0].plot(
-        rho_np,
-        residual,
-        color="#111827",
-        lw=1.8,
-        ls=":",
-        label="charge-weighted sum",
-    )
-    axes[1, 0].set_xlabel(r"$\rho$")
-    axes[1, 0].set_ylabel("Particle-flux response")
-    axes[1, 0].set_title("Ambipolar residual closure")
-    axes[1, 0].legend(loc="best")
+    flux.plot(rho_np, electron_flux, "o-", color="#0072B2", label="electron")
+    flux.plot(rho_np, ion_flux, "s-", color="#009E73", label="ion")
+    flux.plot(rho_np, residual, ":", color="#111827", label="charge-weighted sum")
+    flux.set(xlabel=r"$\rho$", ylabel="Particle-flux response")
+    flux.set_title("Ambipolar residual closure")
+    flux.legend(loc="best")
 
-    axes[1, 1].plot(
-        np.asarray(er_axis),
-        residual_norm_scan,
-        color="#CC79A7",
-        lw=2.3,
-        marker="D",
-        ms=4.5,
-    )
-    axes[1, 1].axvline(float(np.mean(er_profile)), color="#111827", lw=1.5, ls=":")
-    axes[1, 1].set_xlabel(r"Uniform trial $\hat E_r$")
-    axes[1, 1].set_ylabel(r"$\|R(\rho,\hat E_r)\|_2$")
-    axes[1, 1].set_title("Integrated ambipolar landscape")
-    axes[1, 1].text(
-        0.04,
-        0.95,
-        (
-            rf"$N_\theta={GRID.n_theta}$, $N_\zeta={GRID.n_zeta}$, $N_\xi={GRID.n_xi}$" "\n"
-            + f"$N_\\rho={rho.size}$, $N_\\nu={nu_v.size}$, $N_{{E_r}}={er_axis.size}$"
-        ),
-        transform=axes[1, 1].transAxes,
-        ha="left",
-        va="top",
-        fontsize=9,
-        bbox={"boxstyle": "round,pad=0.22", "fc": "white", "ec": "#d1d5db", "alpha": 0.96},
-    )
+    norm.plot(np.asarray(er_axis), residual_norm_scan, "D-", color="#CC79A7")
+    norm.axvline(float(np.mean(er_profile)), color="#111827", ls=":")
+    norm.set(xlabel=r"Uniform trial $\hat E_r$", ylabel=r"$\|R(\rho,\hat E_r)\|_2$")
+    norm.set_title("Integrated ambipolar landscape")
+    note = rf"$N_\theta={GRID.n_theta}$, $N_\zeta={GRID.n_zeta}$, $N_\xi={GRID.n_xi}$" "\n"
+    note += f"$N_\\rho={rho.size}$, $N_\\nu={nu_v.size}$, $N_{{E_r}}={er_axis.size}$"
+    text_box(norm, note, 0.04, 0.95, fontsize=9)
 
     fig.savefig(output_prefix.with_suffix(".png"))
     plt.close(fig)
